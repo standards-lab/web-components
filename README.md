@@ -76,9 +76,9 @@ documents each module in full, and its example pages.
 
 ### Settings and Help
 
-The components bind no key, so the page binds S and ? itself, as `examples/components.html` does. Two
-glyph buttons in the header's `.header-actions` open the dialogs with `command="show-modal"`, and
-the foundation's `keys.js` binds each to its key through `data-keys`. Help is a `.dialog-fit`
+The components bind no key, so the page binds S and ? itself, as `examples/components.html` does.
+Two glyph buttons in the header's `.header-actions` open the dialogs with `command="show-modal"`,
+and the foundation's `keys.js` binds each to its key through `data-keys`. Help is a `.dialog-fit`
 dialog holding `sl-shortcuts`, and Settings is a `.dialog-wide` dialog holding `sl-settings`; each
 has a `.dialog-header` whose Close shows the Esc hint. Close and Escape close either dialog with no
 script, and focus returns to the element that held it. The page links the foundation's
@@ -173,7 +173,7 @@ Tasks run through [mise](https://mise.jdx.dev):
 
 ```
 mise run install                          # the pinned tools, and node_modules with the foundation, the icons, and the tooling at their tags; reads the network
-mise run check                            # lint, lint-context, lint-references, types, build, and both test tiers; reads no network
+mise run check                            # the linters, lint-context and lint-references, the type-checks, the build, and both test tiers; reads no network
 mise run build                            # src/ into dist/
 mise run examples                         # serve the example pages, the components page and the specimen pages, on dist/
 mise run screenshots                      # capture each specimen page at the defaults, zen, regular, and mono, light and dark, in tiles, inline in kitty

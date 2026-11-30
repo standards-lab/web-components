@@ -14,17 +14,17 @@ tags, so `scripts/preflight.sh` looks for each in `node_modules` beside lit and 
 Chrome for Testing publishes no checksums, so each chrome-headless-shell bump takes the sha256 and
 size from the download by hand. mise caches a download by its checksum, so a version bumped without
 its own sha256 installs the old build; preflight compares the installed browser's version with the
-pin and fails, naming the sha256, when they differ. Each step of the check and each task that runs a
-tool, through `scripts/preflight.sh`, fails naming `mise run install` when a tool it needs is
+pin and fails, naming the sha256, when they differ. Through `scripts/preflight.sh`, each step of
+the check and each task that runs a tool fails naming `mise run install` when a tool it needs is
 missing.
 
 ## Tasks and their configuration
 
-`mise-tasks/check` runs the step scripts in `scripts/check/` in turn, the linters, the source and
-test type-checks, the build, then the steps that read `dist/`, and stops at the first that fails.
+`mise-tasks/check` runs the step scripts in `scripts/check/` in turn (the linters, the source and
+test type-checks, the build, then the steps that read `dist/`) and stops at the first that fails.
 Under `MISE_ENV=agent`, which the Claude settings set, `mise.agent.toml` adds a `check:<step>` task
-in `.agent/mise-tasks/check/` for each step script, so an agent runs one step alone; one that reads
-`dist/` depends on `build`.
+in `.agent/mise-tasks/check/` for each step script, so an agent runs one step alone; a step that
+reads `dist/` depends on `build`.
 
 The browser type-check reads `dist/`: the browser cases' in-page modules read the declarations the
 build ships. The test type-check doesn't: the tests import nothing from `dist/`.

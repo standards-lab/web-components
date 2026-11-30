@@ -11,14 +11,15 @@ the behavior and layout each one holds to.
   and `release.test.ts` checks a `pnpm pack` of the `dist/` that `mise run build` writes, as it
   stands and in scratch copies with one fault each.
 - The browser tier runs on `dist/` in the pinned chrome-headless-shell, on the pages under
-  `test/fixtures/` and the specimen pages under `examples/`. `test/browser/support/served.ts` is what
-  the browser tier, `mise run examples`, and the screenshots description all serve, so the list is kept
-  once. Of the served packages, lit's own dependencies (lit-html, lit-element, and
+  `test/fixtures/` and the specimen pages under `examples/`. `test/browser/support/served.ts` is
+  what the browser tier, `mise run examples`, and the screenshots description all serve, so the
+  list is kept once. Of the served packages, lit's own dependencies (lit-html, lit-element, and
   `@lit/reactive-element`) sit beside it in pnpm's store and the server brings them with it; the
   foundation and the icons are the installs the components' `dist/` imports by name, reached as a
   consumer reaches them.
 - `test/browser/support/types.js` is run by no page: tsc checks it with the in-page modules against
-  the same `dist/`, so a declaration that narrows what a consumer may write fails the check's browser type-check.
+  the same `dist/`, so a declaration that narrows what a consumer may write fails the check's
+  browser type-check.
 
 ## Every browser case
 
@@ -48,8 +49,8 @@ the behavior and layout each one holds to.
   `register-full.js`.
 - `themes.test.ts` reads the specimen pages from `examples/` as it reads the profiles, so a page a
   component adds is covered with no edit. One case pins that the registry lists at least the four
-  built-in colors, so an empty read can't pass with nothing checked. `examples/components.html` is left
-  out: it links only the lean entry, so it shows one profile.
+  built-in colors, so an empty read can't pass with nothing checked. `examples/components.html` is
+  left out: it links only the lean entry, so it shows one profile.
 - Text in a fully transparent color shows nothing, as a hidden mark does, so it takes no color
   token.
 - The stage timeline and the shortcuts list hold no control, so the focus ring cases skip their
@@ -166,5 +167,6 @@ the behavior and layout each one holds to.
 - A value import of a declaration file is caught in each value form, an inline `type` specifier
   among them, since `verbatimModuleSyntax` keeps that import.
 - The allowed imports use names that hold dots, which a rule must tell from `.` and `..` segments.
-- The check's ESLint step runs ESLint with `-c` on the repository's config, whose patterns then match from the
-  tree, the working directory, and whose plugins load from the repository's `node_modules`.
+- The check's ESLint step runs ESLint with `-c` on the repository's config, whose patterns then
+  match from the tree, the working directory, and whose plugins load from the repository's
+  `node_modules`.
