@@ -9,6 +9,9 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 ### Changed
 
 - The repository's tooling takes marathon 0.24.0, pnpm 12.23.0, and typescript-eslint 8.74.0.
+- `marked` is at 18.3.0.
+- The repository's tooling takes marathon 0.25.0, chrome-headless-shell 158.0.8127.88,
+  `@types/node` 26.6.11, ESLint 10.16.0, eslint-plugin-boundaries 7.4.5, and jdx/mise-action v5.4.0.
 
 ## [0.2.0] - 2026-11-22
 
