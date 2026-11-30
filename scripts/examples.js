@@ -1,6 +1,6 @@
-// mise run demo: serves the repository through web-tooling's static server and prints the demo
-// pages' URLs, the components page and each component's specimen page, which load dist/, until
-// Ctrl-C.
+// mise run examples: serves the repository through web-tooling's static server and prints the
+// example pages' URLs, the components page and each component's specimen page, which load dist/,
+// until Ctrl-C.
 
 import { serve } from "@standards-lab/web-tooling/server.js";
 
@@ -24,7 +24,7 @@ for (const page of [
   "settings",
   "shortcuts",
 ]) {
-  console.log(`${server.origin}/demo/${page}.html`);
+  console.log(`${server.origin}/examples/${page}.html`);
 }
 process.once("SIGINT", async () => {
   await server.stop();

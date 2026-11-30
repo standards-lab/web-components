@@ -2,7 +2,7 @@
  * The specimen pages' layout, in its own layer after the foundation's, on the foundation's tokens.
  */
 
-@layer demo {
+@layer examples {
   main {
     inline-size: min(100% - 2 * var(--space-m), 80rem);
     margin-inline: auto;

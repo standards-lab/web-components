@@ -1,5 +1,5 @@
 // A static fixture of document listings in go-web-service's wire shape at commit 15e0bc3, for the
-// demo and the browser tier's components cases.
+// example pages and the browser tier's components cases.
 
 /**
  * go-web-sdk's paginated read: `page` omitted under a cursor, `total` uncounted, `next` at the end.

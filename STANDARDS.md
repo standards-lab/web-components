@@ -17,6 +17,9 @@ The architecture pages that apply, in the architecture repository:
 - `architecture/principles/validation-first.md`: a component checks what it is given, a content
   type, a JSON text, a URL in Markdown, before it renders it.
 - `architecture/principles/comments.md`: the five kinds of comment.
+- `architecture/principles/agent-separation.md`: the agent area in `.agent/`, the task layout in
+  `mise-tasks/` and `.agent/mise-tasks/`, the agent profile in `mise.agent.toml`, and
+  `MISE_ENV=agent` in the Claude settings' `env`.
 
 ## Design
 
@@ -60,4 +63,7 @@ The architecture pages that apply, in the architecture repository:
 - The browser tier tests `dist/`, and no server transforms what it serves.
 - Tests are TypeScript run under Node's type stripping, erasable syntax only, type-checked by
   `tsconfig.test.json`; browser-served fixtures stay `.js`.
-- A mise task runs one script or one command, and `check` is a depends list.
+- A one-line task stays inline in `mise.toml`, a multi-line one is a file task in `mise-tasks/`,
+  and the check's steps are scripts in `scripts/check/`, which `mise-tasks/check` runs in order
+  and each agent task in `.agent/mise-tasks/check/` wraps
+  (`architecture/principles/agent-separation.md`).

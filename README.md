@@ -72,11 +72,11 @@ the foundation's `page.css`:
 - `./*.css`: each component's sheet, which its module imports itself.
 
 [docs/components.md](https://github.com/standards-lab/web-components/blob/main/docs/components.md)
-documents each module in full, and its demo and specimen pages.
+documents each module in full, and its example pages.
 
 ### Settings and Help
 
-The components bind no key, so the page binds S and ? itself, as `demo/components.html` does. Two
+The components bind no key, so the page binds S and ? itself, as `examples/components.html` does. Two
 glyph buttons in the header's `.header-actions` open the dialogs with `command="show-modal"`, and
 the foundation's `keys.js` binds each to its key through `data-keys`. Help is a `.dialog-fit`
 dialog holding `sl-shortcuts`, and Settings is a `.dialog-wide` dialog holding `sl-settings`; each
@@ -165,7 +165,7 @@ fills the glyphs' markers:
 ```
 
 The Help heading takes focus as its dialog opens; the Settings heading doesn't, so `sl-settings`
-focuses its first row. `demo/settings.html` and `demo/shortcuts.html` carry the pattern too.
+focuses its first row. `examples/settings.html` and `examples/shortcuts.html` carry the pattern too.
 
 ## Development
 
@@ -175,7 +175,7 @@ Tasks run through [mise](https://mise.jdx.dev):
 mise run install                          # the pinned tools, and node_modules with the foundation, the icons, and the tooling at their tags; reads the network
 mise run check                            # lint, lint-context, lint-references, types, build, and both test tiers; reads no network
 mise run build                            # src/ into dist/
-mise run demo                             # serve the components demo page and the specimen pages on dist/
+mise run examples                         # serve the example pages, the components page and the specimen pages, on dist/
 mise run screenshots                      # capture each specimen page at the defaults, zen, regular, and mono, light and dark, in tiles, inline in kitty
 mise run screenshots --palette github     # the same, in the palette named; the facet flags combine
 mise run screenshots --space compact      # the same, in the space named
@@ -200,8 +200,9 @@ and profiles, and web-tooling's
 documents them. The check never runs it.
 
 The check lints with ESLint, Prettier, shellcheck, actionlint, and marathon's lint-context and
-lint-references. CI runs `mise run install` and the check on each pull request to main and each
-push to it.
+lint-references. It runs the step scripts in `scripts/check/` in turn and stops at the first that
+fails; an agent (`MISE_ENV=agent`) also has a `check:<step>` task for each. CI runs
+`mise run install` and the check on each pull request to main and each push to it.
 [docs/development.md](https://github.com/standards-lab/web-components/blob/main/docs/development.md)
 gives the reasoning behind the configuration and the scripts.
 

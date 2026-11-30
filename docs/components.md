@@ -169,12 +169,12 @@ the tests measure as they do.
 
 - `./*.css`: each component's sheet, which its module imports itself.
 
-## Demo
+## Examples
 
-`demo/components.html` puts the status badge, the entry, and the pagination on one page, with its
+`examples/components.html` puts the status badge, the entry, and the pagination on one page, with its
 import map, and the [Settings and Help pattern](../README.md#settings-and-help) in its header, which
-the settings and shortcuts pages carry too. `demo/glyphs.js` fills the pages' web-icons markers.
-Each component has a specimen page, `demo/<name>.html`, for `status-badge`, `entry`, `pagination`,
+the settings and shortcuts pages carry too. `examples/glyphs.js` fills the pages' web-icons markers.
+Each component has a specimen page, `examples/<name>.html`, for `status-badge`, `entry`, `pagination`,
 `artifact-viewer`, `chat-thread`, `composer`, `upload-dropzone`, `stage-timeline`, `event-log`,
 `search-results`, `document-list`, `drawer`, `settings`, and `shortcuts`. A specimen page shows
 every state of its component, labelled, then again in a section 20rem wide, and, for a component

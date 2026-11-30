@@ -1,5 +1,5 @@
 // The type guards: values that hold to the declarations dist/ ships, so a declaration that
-// narrows what a consumer may write fails `types:browser`.
+// narrows what a consumer may write fails the check's browser type-check.
 
 /** @import { LogEvent } from "../../../dist/event-log.js" */
 

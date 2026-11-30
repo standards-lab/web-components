@@ -1,5 +1,5 @@
 // The capture description web-tooling's web-screenshots bin reads for mise run screenshots: each
-// specimen page under demo/, whole in tiles; the drawer's page in its viewport at a wide and a
+// specimen page under examples/, whole in tiles; the drawer's page in its viewport at a wide and a
 // narrow width in four states, and its modal drawer open at the wide width, then with its Close
 // reached by Tab and its hint shown; the settings' page whole, then with the Settings dialog opened
 // by S, wide and narrow, focus in its rows; the shortcuts' page whole, then with the Help dialog
@@ -182,24 +182,24 @@ const pages: DescribedPage[] = (
     ["document-list", "the document list"],
   ] satisfies [name: string, caption: string][]
 )
-  .map(([name, caption]): DescribedPage => ({ name, caption, path: `demo/${name}.html` }))
+  .map(([name, caption]): DescribedPage => ({ name, caption, path: `examples/${name}.html` }))
   .concat(
     {
       name: "drawer",
       caption: "the drawer",
-      path: "demo/drawer.html",
+      path: "examples/drawer.html",
       states: drawerStates,
     },
     {
       name: "settings",
       caption: "the settings",
-      path: "demo/settings.html",
+      path: "examples/settings.html",
       states: settingsStates,
     },
     {
       name: "shortcuts",
       caption: "the shortcuts",
-      path: "demo/shortcuts.html",
+      path: "examples/shortcuts.html",
       states: shortcutsStates,
     },
   );

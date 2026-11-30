@@ -3,12 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>settings specimen</title>
+    <title>shortcuts specimen</title>
     <link rel="stylesheet" href="/deps/@standards-lab/web-foundation/dist/page-full.css" />
     <link rel="stylesheet" href="/deps/@standards-lab/web-foundation/dist/glyph-button.css" />
     <link rel="stylesheet" href="/deps/@standards-lab/web-foundation/dist/dialog.css" />
     <link rel="stylesheet" href="/deps/@standards-lab/web-foundation/dist/layout.css" />
-    <link rel="stylesheet" href="demo.css" />
+    <link rel="stylesheet" href="examples.css" />
     <script type="importmap">
       {
         "imports": {
@@ -35,11 +35,12 @@
       import "../dist/shortcuts.js";
       import { specimens } from "./specimen.js";
 
-      const settings = () => document.createElement("sl-settings");
-      specimens(
-        [{ label: "The reader's settings at the defaults: the system scheme, character keys on", build: settings }],
-        { label: "Focused by Tab: the color row's checked radio", build: settings },
-      );
+      specimens([
+        {
+          label: "Outside a dialog: every binding on the page",
+          build: () => document.createElement("sl-shortcuts"),
+        },
+      ]);
     </script>
   </head>
   <body>
@@ -77,12 +78,22 @@
       </div>
     </header>
     <main>
-      <h1>Settings</h1>
+      <h1 id="top">Shortcuts</h1>
       <p>
-        <code>sl-settings</code>, the reader's theme and keyboard settings, applied and stored at
-        once. Press <kbd>S</kbd>, or the header's Settings button, for it in the Settings dialog,
-        <code>.dialog-wide</code>; Close, or <kbd>Esc</kbd>, closes it.
+        <code>sl-shortcuts</code>, the keyboard shortcuts of the dialog that holds it, as a table.
+        Press <kbd>?</kbd>, or the header's Help button, for it in the Help dialog,
+        <code>.dialog-fit</code>; Close, or <kbd>Esc</kbd>, closes it.
       </p>
+
+      <section id="bindings">
+        <h2>Bindings</h2>
+        <p>The page's own bindings, besides the header's <kbd>?</kbd> and <kbd>S</kbd>.</p>
+        <p>
+          <label for="filter">Filter</label>
+          <input type="search" id="filter" data-keys="/" />
+          <a href="#top" data-keys="g t">Back to the top</a>
+        </p>
+      </section>
 
       <section id="states">
         <h2>States</h2>
@@ -91,13 +102,6 @@
 
       <section id="narrow" class="narrow">
         <h2>States at 20rem</h2>
-        <div class="states"></div>
-      </section>
-
-      <section id="focus">
-        <h2>Focus visible</h2>
-        <p>The settings' first row, reached by the keyboard.</p>
-        <span tabindex="-1" data-focus-start="1"></span>
         <div class="states"></div>
       </section>
     </main>

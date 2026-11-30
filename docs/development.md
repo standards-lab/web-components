@@ -14,17 +14,27 @@ tags, so `scripts/preflight.sh` looks for each in `node_modules` beside lit and 
 Chrome for Testing publishes no checksums, so each chrome-headless-shell bump takes the sha256 and
 size from the download by hand. mise caches a download by its checksum, so a version bumped without
 its own sha256 installs the old build; preflight compares the installed browser's version with the
-pin and fails, naming the sha256, when they differ.
+pin and fails, naming the sha256, when they differ. Each step of the check and each task that runs a
+tool, through `scripts/preflight.sh`, fails naming `mise run install` when a tool it needs is
+missing.
 
-`types:browser` depends on `build`: the browser cases' in-page modules read the declarations the
-build ships. `types:test` doesn't: the tests import nothing from `dist/`.
+## Tasks and their configuration
+
+`mise-tasks/check` runs the step scripts in `scripts/check/` in turn, the linters, the source and
+test type-checks, the build, then the steps that read `dist/`, and stops at the first that fails.
+Under `MISE_ENV=agent`, which the Claude settings set, `mise.agent.toml` adds a `check:<step>` task
+in `.agent/mise-tasks/check/` for each step script, so an agent runs one step alone; one that reads
+`dist/` depends on `build`.
+
+The browser type-check reads `dist/`: the browser cases' in-page modules read the declarations the
+build ships. The test type-check doesn't: the tests import nothing from `dist/`.
 
 ## TypeScript
 
-- `tsconfig.json` builds `src/` into `dist/`, and `mise run types` checks the same sources with
-  `--noEmit`. The foundation is read as a consumer reads it, through the install of the peer at the
-  top level, here its devDependency: its shipped `.d.ts`, and the ambient `"*.css"` declaration its
-  `./css` types subpath holds.
+- `tsconfig.json` builds `src/` into `dist/`, and the check's source type-check checks the same
+  sources with `--noEmit`. The foundation is read as a consumer reads it, through the install of
+  the peer at the top level, here its devDependency: its shipped `.d.ts`, and the ambient `"*.css"`
+  declaration its `./css` types subpath holds.
 - `tsconfig.test.json` checks the Node-side tests and their helpers, which `node --test` runs under
   Node's type stripping, and the screenshots description, which the tooling's bin loads under the
   same stripping: the base's strictness and erasable syntax, on Node's module resolution and its
