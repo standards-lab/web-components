@@ -17,6 +17,8 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
   page loads with `ERR_NETWORK_CHANGED`. The machine now needs `unshare`, `ip`, and unprivileged
   user namespaces, and the CI and release workflows allow them on the Ubuntu runner before the
   check.
+- The browser tier takes web-tooling 0.2.1, which adds macOS support to `launch()`, unisolated
+  there; this repository's development stays Linux-only, its chrome-headless-shell pin linux-x64.
 - The repository's tasks take the agent-separation layout: `check` is a file task in `mise-tasks/`
   that runs the step scripts in `scripts/check/` in order, stopping at the first failure; the
   `lint`, `types`, `test`, and `preflight` tasks are gone, and under `MISE_ENV=agent`, which the
