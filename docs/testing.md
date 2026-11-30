@@ -11,7 +11,7 @@ the behavior and layout each one holds to.
   and `release.test.ts` checks a `pnpm pack` of the `dist/` that `mise run build` writes, as it
   stands and in scratch copies with one fault each.
 - The browser tier runs on `dist/` in the pinned chrome-headless-shell, on the pages under
-  `test/fixtures/` and the specimen pages under `examples/`. web-tooling's `launch()` runs the
+  `test/fixtures/` and the specimen pages under `examples/`. On Linux, web-tooling's `launch()` runs the
   browser in a network namespace of its own, reaching only the loopback servers, so the machine
   needs `unshare`, `ip`, and unprivileged user namespaces, as web-tooling's
   [README](https://github.com/standards-lab/web-tooling#readme) gives. `test/browser/support/served.ts` is
