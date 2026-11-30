@@ -1,4 +1,4 @@
-// The demo pages' glyphs: each empty marker, `<svg data-icon="octicon/<name>">`, replaced as the
+// The example pages' glyphs: each empty marker, `<svg data-icon="octicon/<name>">`, replaced as the
 // module loads by the web-icons module's svg, as web-icons' iconFill() fills a Vite page's markers
 // at build. The page's import map names each icon's module: question-16, gear-16, and x-16.
 

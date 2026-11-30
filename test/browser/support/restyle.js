@@ -2,7 +2,7 @@
 // roots.
 
 import elements from "@standards-lab/web-foundation/baseline/elements.css" with { type: "css" };
-import { directories } from "../../../demo/documents.js";
+import { directories } from "../../../examples/documents.js";
 import { settle, version } from "./probe.js";
 
 /** @import { EntryItem } from "../../../dist/entry.js" */

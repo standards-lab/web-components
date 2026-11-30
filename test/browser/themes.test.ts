@@ -45,7 +45,7 @@ const choices: Choice[] = [
   ...types.map((type) => ({ type })),
 ].flatMap((profile) => schemes.map((scheme) => ({ ...DEFAULTS, ...profile, scheme })));
 
-const pages = readdirSync(join(import.meta.dirname, "../../demo"))
+const pages = readdirSync(join(import.meta.dirname, "../../examples"))
   .filter((file) => file.endsWith(".html") && file !== "components.html")
   .map((file) => file.slice(0, -".html".length))
   .sort();
@@ -125,7 +125,7 @@ describe("themes", { timeout: 120_000 }, () => {
   });
 
   async function open(name: string): Promise<Page> {
-    const page = await browser.open(`${server.origin}/demo/${name}.html`);
+    const page = await browser.open(`${server.origin}/examples/${name}.html`);
     await page.evaluate(RENDERED);
     return page;
   }

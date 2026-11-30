@@ -1,4 +1,4 @@
-// What the components serve to a browser: the repository root, whose demo/ and test/fixtures/
+// What the components serve to a browser: the repository root, whose examples/ and test/fixtures/
 // pages load the built dist/, and the packages the pages' import maps name under /deps/.
 // See docs/testing.md
 

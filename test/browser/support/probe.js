@@ -1,10 +1,10 @@
 // The components probe: renders the pagination holding one entry per fixture item, drives it
 // through its contract alone, and reports every case as a line.
 
-import { continued, directories, files, pageSizes } from "../../../demo/documents.js";
+import { continued, directories, files, pageSizes } from "../../../examples/documents.js";
 
 /** @import { EntryItem } from "../../../dist/entry.js" */
-/** @import { Page } from "../../../demo/documents.js" */
+/** @import { Page } from "../../../examples/documents.js" */
 
 /**
  * @typedef {HTMLElement & {

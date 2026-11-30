@@ -1,4 +1,5 @@
-// The Node-side tests, their helpers, and scripts/ TypeScript, type-checked and never emitted.
+// The Node-side tests, their helpers, scripts/ TypeScript, and the agent area, type-checked and never
+// emitted.
 // See docs/development.md
 {
   "extends": "./tsconfig.json",
@@ -10,5 +11,6 @@
     "noEmit": true,
     "rootDir": "."
   },
-  "include": ["test/**/*.ts", "scripts/**/*.ts"]
+  "include": ["test/**/*.ts", "scripts/**/*.ts", ".agent/**/*.ts"],
+  "exclude": [".agent/state"]
 }

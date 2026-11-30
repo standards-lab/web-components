@@ -393,7 +393,7 @@ describe("components", { timeout: 60_000 }, () => {
       }: { registered: Record<string, string[]>; rendered: Rendered[]; errors: unknown[] } =
         await page.evaluate(`(async () => {
         const registry = await import("@standards-lab/web-foundation/registry.js");
-        const { directories, files } = await import("/demo/documents.js");
+        const { directories, files } = await import("/examples/documents.js");
         await Promise.all(["drawer", "document-list", "search-results", "event-log", "stage-timeline", "upload-dropzone", "composer", "chat-thread", "artifact-viewer", "pagination", "entry", "status-badge", "shortcuts", "settings"].map(
           (module) => import("/dist/" + module + ".js")));
         const keys = await import("@standards-lab/web-foundation/keys.js");
@@ -581,7 +581,7 @@ describe("components", { timeout: 60_000 }, () => {
     measure: string,
     over: Profile[] = profiles,
   ): Promise<Measured<T>[]> {
-    const page = await browser.open(`${server.origin}/demo/${specimen}.html`);
+    const page = await browser.open(`${server.origin}/examples/${specimen}.html`);
     try {
       return await page.evaluate(`(async () => {
         const tags = ${JSON.stringify(tags)}.filter((tag) => document.querySelector(tag));
@@ -1037,7 +1037,7 @@ describe("components", { timeout: 60_000 }, () => {
   });
 
   test("selected, reflected, frames the entry in the accent color, moving nothing", async () => {
-    const page = await browser.open(`${server.origin}/demo/entry.html`);
+    const page = await browser.open(`${server.origin}/examples/entry.html`);
     try {
       interface Look {
         attribute: boolean;
@@ -1098,7 +1098,7 @@ describe("components", { timeout: 60_000 }, () => {
   });
 
   test("a selected entry focused by Tab shows its focus ring alone, and its frame once focus leaves", async () => {
-    const page = await browser.open(`${server.origin}/demo/entry.html`);
+    const page = await browser.open(`${server.origin}/examples/entry.html`);
     try {
       await page.cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
       await page.evaluate(`customElements.whenDefined("sl-entry").then(() =>

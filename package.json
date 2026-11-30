@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "lit": "3.3.3",
-    "marked": "18.2.1"
+    "marked": "18.3.0"
   },
   "peerDependencies": {
     "@standards-lab/web-foundation": "^0.4.0",
@@ -27,10 +27,10 @@
     "@standards-lab/web-foundation": "github:standards-lab/web-foundation#v0.4.0",
     "@standards-lab/web-icons": "github:standards-lab/web-icons#v0.1.0",
     "@standards-lab/web-tooling": "github:standards-lab/web-tooling#v0.1.0",
-    "@types/node": "26.6.6",
-    "eslint": "10.15.0",
+    "@types/node": "26.6.11",
+    "eslint": "10.16.0",
     "eslint-import-resolver-typescript": "4.4.5",
-    "eslint-plugin-boundaries": "7.4.4",
+    "eslint-plugin-boundaries": "7.4.5",
     "eslint-plugin-import-x": "4.18.1",
     "globals": "17.14.0",
     "prettier": "3.10.1",

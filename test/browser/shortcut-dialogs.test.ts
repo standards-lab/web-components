@@ -71,7 +71,7 @@ const shown = (
     };
   })()`);
 
-describe("the Settings and Help pattern on the demo pages", { timeout: 60_000 }, () => {
+describe("the Settings and Help pattern on the example pages", { timeout: 60_000 }, () => {
   let server: Server;
   let browser: Browser;
   before(async () => {
@@ -84,7 +84,7 @@ describe("the Settings and Help pattern on the demo pages", { timeout: 60_000 },
   });
 
   async function open(name: string): Promise<Page> {
-    const page = await browser.open(`${server.origin}/demo/${name}.html`);
+    const page = await browser.open(`${server.origin}/examples/${name}.html`);
     await page.cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
     await page.evaluate(`Promise.all(["sl-settings", "sl-shortcuts"].map((tag) =>
       customElements.whenDefined(tag)))`);
