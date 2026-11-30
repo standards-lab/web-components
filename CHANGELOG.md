@@ -12,6 +12,11 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
   chrome-headless-shell 158.0.8127.88, `@types/node` 26.6.11, ESLint 10.16.0,
   eslint-plugin-boundaries 7.4.5, and jdx/mise-action v5.4.0.
 - `marked` is at 18.3.0.
+- The browser tier takes web-tooling 0.2.0, whose `launch()` runs the browser in a network
+  namespace of its own, so a link or address change on the machine no longer aborts the tests'
+  page loads with `ERR_NETWORK_CHANGED`. The machine now needs `unshare`, `ip`, and unprivileged
+  user namespaces, and the CI and release workflows allow them on the Ubuntu runner before the
+  check.
 - The repository's tasks take the agent-separation layout: `check` is a file task in `mise-tasks/`
   that runs the step scripts in `scripts/check/` in order, stopping at the first failure; the
   `lint`, `types`, `test`, and `preflight` tasks are gone, and under `MISE_ENV=agent`, which the

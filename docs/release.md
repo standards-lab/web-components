@@ -35,6 +35,9 @@ the tag's tree to the pack, file for file; and creates the GitHub release from t
 - **CI** runs the check on each pull request to main and each push to it. `mise run install` first
   installs every pin `mise.toml` names, the chrome-headless-shell the browser tier runs in
   included, and `node_modules`, the foundation, the icons, and the tooling at their release tags.
+  Before the check, it allows unprivileged user namespaces, which the Ubuntu runner's AppArmor
+  refuses until `kernel.apparmor_restrict_unprivileged_userns` is 0, so the browser tier's
+  browser gets its network namespace. Release does the same before its check.
 - **Release** checks out every branch and tag, so the pack commit's parent and main are both at
   hand. The parent must be main's merge commit, so it has two parents of its own. The tagged tree
   must be the tarball's `package/`, file for file. The release action releases the tag its `ref`
