@@ -27,7 +27,6 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 - `sl-chat-thread` renders a user's `input_text` as Markdown with its line breaks kept, HTML shown
   as its text, where it showed plain text; the assistant's Markdown still joins a paragraph's
   lines.
-
 - The repository's tooling takes marathon 0.25.0, pnpm 12.23.0, typescript-eslint 8.74.0,
   chrome-headless-shell 158.0.8127.88, `@types/node` 26.6.11, ESLint 10.16.0,
   eslint-plugin-boundaries 7.4.5, and jdx/mise-action v5.4.0.

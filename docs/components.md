@@ -148,9 +148,9 @@ the tests measure as they do.
   output that are valid JSON formatted from their own tokens by the foundation's `format.js`. A
   `subagent_result` item, the thread's own, `{type, id?, name, status, href?, label?, content?,
   error?}`, shows in either mode as a collapsed line, "Sub-agent", its name, and its status as
-  given, holding its link, `label` or else `href`, then its error or its Markdown content; one
-  whose name or status isn't non-empty text, or whose other fields aren't text where given, is
-  skipped. Children slotted as `after`, such as a form the conversation waits on, sit in the frame
+  given, holding its link, `label` or else `href`, and none for a blank `href`, then its error or
+  its Markdown content; one whose name or status isn't non-empty text, or whose other fields
+  aren't text where given, is skipped. Children slotted as `after`, such as a form the conversation waits on, sit in the frame
   after the items and scroll with them. A thread its consumer holds to a height scrolls inside,
   opening at its end and following the newest item, its last item's growth, and the slotted
   children's, only from its end or on a user's message; unheld, it is as tall as its content and

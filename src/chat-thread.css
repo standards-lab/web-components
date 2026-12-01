@@ -140,5 +140,6 @@ summary,
   color: var(--fg-2);
 }
 .after {
-  padding: 0 var(--space-s) var(--space-s);
+  padding-inline: var(--space-s);
+  padding-block-end: var(--space-s);
 }

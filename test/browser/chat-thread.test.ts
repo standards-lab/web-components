@@ -807,7 +807,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
     assert.equal(view.elements, 0);
   });
 
-  test("a sub-agent's error shows as its text; with no content or error it says so; a link the Markdown wouldn't make is its label", async () => {
+  test("a sub-agent's error shows as its text; with no content or error it says so; a link the Markdown wouldn't make is its label; a blank href is no link", async () => {
     const view = await page.evaluate(`(async () => {
       const thread = document.createElement("sl-chat-thread");
       thread.items = [
@@ -815,6 +815,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
         ${JSON.stringify(result({ id: "sr_n", href: undefined, label: undefined, content: "" }))},
         ${JSON.stringify(result({ id: "sr_j", href: "javascript:alert(1)" }))},
         ${JSON.stringify(result({ id: "sr_u", label: "" }))},
+        ${JSON.stringify(result({ id: "sr_b", href: " ", label: "" }))},
       ];
       document.querySelector("main").replaceChildren(thread);
       await thread.updateComplete;
@@ -856,6 +857,14 @@ describe("chat thread", { timeout: 60_000 }, () => {
         line: "Sub-agent harbor-review finished",
         anchors: 1,
         link: "/contexts/harbor/items/an_1",
+        error: null,
+        markdown: true,
+        empty: null,
+      },
+      {
+        line: "Sub-agent harbor-review finished",
+        anchors: 0,
+        link: null,
         error: null,
         markdown: true,
         empty: null,

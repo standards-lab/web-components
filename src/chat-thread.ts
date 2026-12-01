@@ -114,15 +114,16 @@ export interface SubagentResultItem {
   error?: string;
 }
 
-/** An item the thread shows; an item of any other type, or a sub-agent result malformed, is
- * skipped. */
+/**
+ * An item the thread shows; an item of any other type, or a malformed sub-agent result, is skipped.
+ */
 export type ThreadItem =
   MessageItem | ReasoningItem | FunctionCallItem | FunctionCallOutputItem | SubagentResultItem;
 
 type LineItem = ReasoningItem | FunctionCallItem | FunctionCallOutputItem;
 
-function text(value: unknown, filled = false): value is string {
-  return typeof value === "string" && (!filled || value.trim() !== "");
+function filled(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
 }
 
 function optional(value: unknown): value is string | undefined {
@@ -131,8 +132,8 @@ function optional(value: unknown): value is string | undefined {
 
 function wellFormed(item: SubagentResultItem): boolean {
   return (
-    text(item.name, true) &&
-    text(item.status, true) &&
+    filled(item.name) &&
+    filled(item.status) &&
     optional(item.id) &&
     optional(item.href) &&
     optional(item.label) &&
@@ -171,12 +172,12 @@ function end(frame: HTMLElement) {
  * details holds its content alone; with a summary and no content, the line stands alone, with
  * nothing to expand. A sub-agent's result shows in either mode, collapsed in a native details whose
  * line reads "Sub-agent", its name, and its status, and which holds its link, then its error or its
- * content rendered as Markdown; one whose name or status isn't text, or whose other fields aren't
- * text where given, is skipped, and a link to a URL the Markdown wouldn't link is its label alone.
- * Item and part types the thread doesn't know are skipped. A word longer than the thread's line
- * breaks to fit, except in a Markdown table, whose cells keep their words whole and which scrolls
- * sideways in its own box when wider than the thread. Display-only: it sends no event and binds no
- * key.
+ * content rendered as Markdown; one whose name or status isn't non-empty text, or whose other
+ * fields aren't text where given, is skipped; a blank link is none, and a link to a URL the
+ * Markdown wouldn't link is its label alone. Item and part types the thread doesn't know are
+ * skipped. A word longer than the thread's line breaks to fit, except in a Markdown table, whose
+ * cells keep their words whole and which scrolls sideways in its own box when wider than the
+ * thread. Display-only: it sends no event and binds no key.
  *
  * The items are an ordered list of articles, not a log: order is the thread's meaning, and a list
  * tells assistive technology how many items there are and where each sits. A log's live region
@@ -431,12 +432,11 @@ export class ChatThread extends LitElement {
 
   #result(item: SubagentResultItem) {
     const label = item.label?.trim() ? item.label : item.href;
-    const link =
-      item.href === undefined
-        ? nothing
-        : html`<p class="link">${
-            linkable(item.href) ? html`<a rel="noreferrer" href=${item.href}>${label}</a>` : label
-          }</p>`;
+    const link = item.href?.trim()
+      ? html`<p class="link">${
+          linkable(item.href) ? html`<a rel="noreferrer" href=${item.href}>${label}</a>` : label
+        }</p>`
+      : nothing;
     const error = item.error?.trim() ? html`<p class="error">${item.error}</p>` : nothing;
     const content = item.content?.trim()
       ? html`<div class="markdown">${markdown(item.content)}</div>`
