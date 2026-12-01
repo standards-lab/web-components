@@ -26,6 +26,14 @@ Under `MISE_ENV=agent`, which the Claude settings set, `mise.agent.toml` adds a 
 in `.agent/mise-tasks/check/` for each step script, so an agent runs one step alone; a step that
 reads `dist/` depends on `build`.
 
+The comments step reads the TS, JS, CSS, shell, and TOML files `git ls-files` lists, so `dist/`,
+`node_modules/`, and the lockfile stay out of it, and fails on any comment line longer than 100
+columns, naming the file and line. Prettier's `printWidth` wraps code but never rewraps a comment,
+and ESLint's `max-len` would read only the JS and TS and cost a devDependency, so the step is a
+shell script with awk that counts columns in characters. A comment is a `//` line or a trailing
+`//` after whitespace, a line within a `/* */` block, or, in shell and TOML, a `#` line or a
+trailing `#` after whitespace. The step skips a `#MISE` line, which holds a task's description.
+
 The browser type-check reads `dist/`: the browser cases' in-page modules read the declarations the
 build ships. The test type-check doesn't: the tests import nothing from `dist/`.
 

@@ -113,6 +113,9 @@ each sheet is laid out as it is.
   `show()` returns.
 - The heading takes focus as the dialog opens, by its `tabindex="-1"` and `autofocus`, because
   `autofocus` on the dialog itself does nothing in Chromium.
+- The `initial-focus` control is focused just after `showModal()`, not marked `autofocus`: the
+  dialog's search for `autofocus` runs in flat-tree order and meets the heading before the slot,
+  and `autofocus` in the page's own markup would take focus as the page loads, docked too.
 
 ## Entry
 

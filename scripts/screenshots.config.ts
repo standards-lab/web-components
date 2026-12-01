@@ -19,7 +19,7 @@ import { DEFAULTS, colors, spaces, types } from "../test/browser/support/profile
 import { served } from "../test/browser/support/served.ts";
 
 const docked = { width: 1280, height: 800 };
-const undocked = { width: 480, height: 800 };
+const narrow = { width: 390, height: 844 };
 
 const openedByEnter =
   (dir: "ltr" | "rtl"): Step =>
@@ -118,7 +118,7 @@ const drawerStates: DescribedState[] = [
   {
     name: "drawer-frameless-open",
     caption: "the drawer, frameless and open below 48rem, its frame and heading kept",
-    viewport: undocked,
+    viewport: narrow,
     full: false,
     open: async (page) => {
       await frameless(page);
@@ -128,20 +128,20 @@ const drawerStates: DescribedState[] = [
   {
     name: "drawer-closed",
     caption: "the drawer, closed below 48rem",
-    viewport: undocked,
+    viewport: narrow,
     full: false,
   },
   {
     name: "drawer-open",
     caption: "the drawer, open below 48rem",
-    viewport: undocked,
+    viewport: narrow,
     full: false,
     open: openedByEnter("ltr"),
   },
   {
     name: "drawer-open-rtl",
     caption: "the drawer, open below 48rem, right to left",
-    viewport: undocked,
+    viewport: narrow,
     full: false,
     open: openedByEnter("rtl"),
   },
@@ -160,8 +160,6 @@ const drawerStates: DescribedState[] = [
     open: modalOpened(tabToHint),
   },
 ];
-
-const narrow = { width: 390, height: 844 };
 
 const settingsStates: DescribedState[] = [
   { name: "settings", caption: "the settings", full: true },

@@ -1,16 +1,30 @@
 /*
- * The pagination's shadow-root sheet: the summary, and the row of the page size, the steps, and
- * the page field, in the utilities' quiet type; it gives no control a look of its own.
+ * The pagination's shadow-root sheet: a flex column of the summary, the `before` slot, the page of
+ * entries, the one region that scrolls when the host is held, and the row of the page size, the
+ * steps, and the page field, in the utilities' quiet type; it gives no control a look of its own.
  * Unlayered, above the foundation's reset, elements, and utilities sheets; it reads only the
  * baseline tokens.
  * See docs/layout.md
  */
 
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+.summary,
+.before {
+  padding-inline: var(--focus-reach);
 }
 .summary {
   margin-block-end: var(--space-2xs);
+}
+.page {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+  padding: var(--focus-reach);
+  scroll-padding: var(--focus-reach);
 }
 .pagination {
   display: flex;
@@ -19,7 +33,7 @@
   justify-content: space-between;
   gap: var(--space-xs);
   margin-block-start: var(--space-xs);
-  padding-block-start: var(--space-xs);
+  padding: var(--space-xs) var(--focus-reach) 0;
   border-block-start: var(--line-s) solid var(--border);
 }
 .page-size,

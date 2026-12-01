@@ -14,15 +14,15 @@ Each release is a tag, `v<version>`, of
 [standards-lab/web-components](https://github.com/standards-lab/web-components), whose tree is the
 package as `pnpm pack` builds it: `package.json`, this README, the LICENSE, and `dist/`, the build.
 The build lives only in the tag's tree, so the tag installs with no build step, and its manifest
-has no scripts. It depends on lit 3.3.3 and marked 18.2.1, and takes the foundation as a peer at
-`^0.4.0` and the icons at `^0.1.0`: a consumer declares each beside the components, so the page
+has no scripts. It depends on lit 3.3.3 and marked 18.4.0, and takes the foundation as a peer at
+`^0.5.0` and the icons at `^0.1.0`: a consumer declares each beside the components, so the page
 and the components share one copy of each, and a restyle of the foundation's sheets by package
 name reaches the components' shadow roots too. Install all three by their tags:
 
 ```
-pnpm add github:standards-lab/web-components#v0.3.0 github:standards-lab/web-foundation#v0.4.0 github:standards-lab/web-icons#v0.1.0
-bun add github:standards-lab/web-components#v0.3.0 github:standards-lab/web-foundation#v0.4.0 github:standards-lab/web-icons#v0.1.0
-npm install --allow-git=root github:standards-lab/web-components#v0.3.0 github:standards-lab/web-foundation#v0.4.0 github:standards-lab/web-icons#v0.1.0
+pnpm add github:standards-lab/web-components#v0.4.0 github:standards-lab/web-foundation#v0.5.0 github:standards-lab/web-icons#v0.1.0
+bun add github:standards-lab/web-components#v0.4.0 github:standards-lab/web-foundation#v0.5.0 github:standards-lab/web-icons#v0.1.0
+npm install --allow-git=root github:standards-lab/web-components#v0.4.0 github:standards-lab/web-foundation#v0.5.0 github:standards-lab/web-icons#v0.1.0
 ```
 
 npm 12 refuses git dependencies unless `--allow-git` allows them; `root` allows the ones the
@@ -57,7 +57,7 @@ the foundation's `page.css`:
 - `./pagination.js`: `sl-pagination`, a page of entries between its summary and its controls.
 - `./drawer.js`: `sl-drawer`, its children docked inline on a wide viewport, in a modal drawer
   below, or in the modal drawer at every width with `modal`; `frameless` docks them with no frame
-  and no visible heading.
+  and no visible heading, and `initial-focus` names the child the modal drawer opens on.
 - `./shortcuts.js`: `sl-shortcuts`, the keyboard shortcuts of the dialog that holds it, as a table.
 - `./settings.js`: `sl-settings`, the reader's theme and keyboard settings, applied and stored at
   once.
@@ -82,11 +82,11 @@ documents each module in full, and its example pages.
 The components bind no key, so the page binds S and ? itself, as `examples/components.html` does.
 Two glyph buttons in the header's `.header-actions` open the dialogs with `command="show-modal"`,
 and the foundation's `keys.js` binds each to its key through `data-keys`. Help is a `.dialog-fit`
-dialog holding `sl-shortcuts`, and Settings is a `.dialog-wide` dialog holding `sl-settings`; each
-has a `.dialog-header` whose Close shows the Esc hint. Close and Escape close either dialog with no
-script, and focus returns to the element that held it. The page links the foundation's
-`glyph-button.css`, `dialog.css`, and `layout.css` after its entry, and web-icons' `iconFill()`
-fills the glyphs' markers:
+dialog holding `sl-shortcuts`, and Settings is a `.dialog-wide` dialog holding `sl-settings`, each
+in a `.dialog-body` that scrolls under a `.dialog-header` whose Close shows the Esc hint. Close and
+Escape close either dialog with no script, and focus returns to the element that held it. The page
+links the foundation's `glyph-button.css`, `dialog.css`, and `layout.css` after its entry, and
+web-icons' `iconFill()` fills the glyphs' markers:
 
 ```html
 <header>
@@ -139,7 +139,9 @@ fills the glyphs' markers:
     </button>
     <div id="help-close-hint" class="glyph-hint" popover="hint" aria-hidden="true">Close</div>
   </header>
-  <sl-shortcuts></sl-shortcuts>
+  <div class="dialog-body">
+    <sl-shortcuts></sl-shortcuts>
+  </div>
 </dialog>
 <dialog id="settings" class="dialog-wide" aria-labelledby="settings-title">
   <header class="dialog-header">
@@ -158,7 +160,9 @@ fills the glyphs' markers:
     </button>
     <div id="settings-close-hint" class="glyph-hint" popover="hint" aria-hidden="true">Close</div>
   </header>
-  <sl-settings></sl-settings>
+  <div class="dialog-body">
+    <sl-settings></sl-settings>
+  </div>
 </dialog>
 <script type="module">
   import "@standards-lab/web-foundation/keys.js";
@@ -203,7 +207,8 @@ and profiles, and web-tooling's
 documents them. The check never runs it.
 
 The check lints with ESLint, Prettier, shellcheck, actionlint, and marathon's lint-context and
-lint-references. It runs the step scripts in `scripts/check/` in turn and stops at the first that
+lint-references, and holds every comment line in the tracked code, stylesheets, shell, and TOML to
+100 columns. It runs the step scripts in `scripts/check/` in turn and stops at the first that
 fails; an agent (`MISE_ENV=agent`) also has a `check:<step>` task for each. CI runs
 `mise run install` and the check on each pull request to main and each push to it.
 [docs/development.md](https://github.com/standards-lab/web-components/blob/main/docs/development.md)

@@ -55,7 +55,7 @@ interface AXNode {
 
 const DOCK = 768;
 const WIDE = 1280;
-const NARROW = 480;
+const NARROW = 390;
 const HEIGHT = 800;
 const CLOSE = `document.querySelector("sl-drawer").shadowRoot.querySelector("header button")`;
 
@@ -762,8 +762,40 @@ describe("drawer", { timeout: 60_000 }, () => {
     });
   }
 
+  for (const [how, attributes, focused] of [
+    ["naming its filter", 'initial-focus="filter"', "filter"],
+    ["naming no control", "", "drawer h2"],
+    ["naming an id no child has", 'initial-focus="absent"', "drawer h2"],
+  ] as const) {
+    test(`with initial-focus ${how}, the modal drawer opens on ${focused}, never Close`, async () => {
+      await mount(NARROW, {}, "", HEIGHT, { attributes });
+      await openByKeyboard();
+      const shown = await read();
+      assert.deepEqual([shown.dialogOpen, shown.modal, shown.focused], [true, true, focused]);
+      await press("Escape", 27);
+      await closedHeard(1);
+      assert.equal((await read()).focused, "opener", "Escape returns focus to the opener");
+    });
+  }
+
+  test("with initial-focus naming its filter, the docked drawer takes no focus, connected or shown", async () => {
+    await page.evaluate(`document.activeElement?.blur()`);
+    await mount(WIDE, {}, "", HEIGHT, { attributes: 'initial-focus="filter"' });
+    assert.equal((await read()).focused, null, "connecting takes no focus");
+    await page.evaluate(`document.querySelector("sl-drawer").show()`);
+    const shown = await read();
+    assert.deepEqual([shown.mode, shown.open, shown.focused], ["docked", false, null]);
+  });
+
+  test("with the initialFocus property naming a child, the modal drawer opens on that child", async () => {
+    await mount(NARROW, { initialFocus: "count" });
+    await openByKeyboard();
+    const shown = await read();
+    assert.deepEqual([shown.dialogOpen, shown.modal, shown.focused], [true, true, "count"]);
+  });
+
   for (const [width, height] of [
-    [480, 800],
+    [NARROW, HEIGHT],
     [375, 667],
   ] as const) {
     test(`open at ${width}×${height}, the dialog's box is the viewport's, edge to edge`, async () => {

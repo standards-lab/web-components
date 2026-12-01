@@ -25,8 +25,8 @@ The architecture pages that apply, in the architecture repository:
 - `architecture/standards/web-elemental/principles/app-keys.md`: no component binds a key; only the
   app binds keys.
 - `architecture/standards/web-elemental/principles/dialog-focus.md`: `sl-drawer` opens on its
-  heading, and `sl-settings` focuses its checked radio unless its dialog marks something
-  `autofocus`.
+  heading unless it names a slotted control to open on, and `sl-settings` focuses its checked
+  radio unless its dialog marks something `autofocus`.
 
 ## Design
 

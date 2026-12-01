@@ -53,8 +53,8 @@
       <p><label><input type="checkbox" id="frameless" /> Frameless</label></p>
 
       <div class="app">
-        <sl-drawer label="Documents" dock="48rem" id="documents">
-          <input type="search" class="app-filter" aria-label="Filter documents" placeholder="Filter" />
+        <sl-drawer label="Documents" dock="48rem" id="documents" initial-focus="documents-filter">
+          <input type="search" id="documents-filter" class="app-filter" aria-label="Filter documents" placeholder="Filter" />
           <ul class="app-documents">
             <li><a dir="auto" href="#nda-2026">nda-2026.pdf</a></li>
             <li><a dir="auto" href="#retainer">retainer.docx</a></li>

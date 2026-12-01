@@ -6,6 +6,7 @@ import type { Browser, Page } from "@standards-lab/web-tooling/browser.js";
 import { serve } from "@standards-lab/web-tooling/server.js";
 import type { Server } from "@standards-lab/web-tooling/server.js";
 
+import { assertHeld, measureHeld } from "./support/held.ts";
 import { served } from "./support/served.ts";
 
 interface Shown {
@@ -116,6 +117,12 @@ describe("search results", { timeout: 60_000 }, () => {
       snippet: "…a weekly REPORT, not a monthly report.",
     },
   ];
+
+  test("held shorter than their content, the matches scroll under the status line, which stays in view; unheld, they are as tall as their content", async () => {
+    await mount({ query: "report", items: matches });
+    const held = await measureHeld(page, "sl-search-results", ".matches", [".status"], "li");
+    assertHeld(held, "the results");
+  });
 
   test("idle, before any query, the status line prompts, and no list shows", async () => {
     await mount();

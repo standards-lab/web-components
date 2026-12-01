@@ -23,9 +23,9 @@
     margin-block-start: var(--space-xl);
   }
 
-  /* The narrow section: every state again, in a narrow column's width. */
+  /* The narrow section: every state again, in the narrow case's width, 390px at text 100%. */
   .narrow {
-    max-inline-size: 20rem;
+    max-inline-size: 390px;
   }
 
   /* The states and the fit section's figures, stacked. */

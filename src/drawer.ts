@@ -52,7 +52,9 @@ export type CloseDetail = Record<string, never>;
  * the dialog opens, focus moves to its heading, by the heading's `tabindex="-1"` and `autofocus`,
  * not to the Close button, so the Close shows its hint only when tabbed to or hovered; the
  * heading, no control, shows no focus outline and is out of the Tab order, so Tab from it reaches
- * the Close button. The header stays in view while the children scroll below it. The Close
+ * the Close button. With `initial-focus` naming the id of a control among its children, the drawer
+ * focuses that control as it opens instead, or still its heading when no child has that id; docked,
+ * it focuses nothing. The header stays in view while the children scroll below it. The Close
  * button, Escape, `close()`, `toggle()`, or `open` set false closes it, and the dialog returns
  * focus to the element that held it when it opened. Under reduced motion it opens and closes at
  * once. `open` in the markup, or set before the element is connected, opens the drawer as the page
@@ -83,6 +85,7 @@ export class Drawer extends LitElement {
     frameless: { type: Boolean, reflect: true },
     dock: { type: String },
     label: { type: String },
+    initialFocus: { type: String, attribute: "initial-focus" },
   } satisfies PropertyDeclarations;
 
   /** Whether the modal drawer is open; reflected to `open`, and always false while docked. */
@@ -95,6 +98,8 @@ export class Drawer extends LitElement {
   declare dock: string;
   /** The heading of the docked aside and of the drawer, which names each. */
   declare label: string;
+  /** The id of the child the modal drawer focuses as it opens, in place of its heading. */
+  declare initialFocus: string;
 
   readonly #internals = this.attachInternals();
   #query: MediaQueryList | null = null;
@@ -108,6 +113,7 @@ export class Drawer extends LitElement {
     this.frameless = false;
     this.dock = "48rem";
     this.label = "";
+    this.initialFocus = "";
   }
 
   get #dialog(): HTMLDialogElement | null {
@@ -194,6 +200,9 @@ export class Drawer extends LitElement {
     if (!dialog) return;
     if (this.open && !this.#modal) {
       dialog.showModal();
+      if (this.initialFocus) {
+        this.querySelector<HTMLElement>(`#${CSS.escape(this.initialFocus)}`)?.focus();
+      }
       this.#modal = true;
       emit<OpenDetail>(this, "open", {});
     } else if (!this.open && this.#modal) {

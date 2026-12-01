@@ -4,6 +4,47 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-01
+
+This minor release breaks a consumer on web-foundation 0.4: the foundation peer is `^0.5.0`. It
+also changes how the frameless lists lay out: `sl-pagination`, `sl-document-list`, and
+`sl-search-results` scroll their list inside a host whose height is held, where the page scrolled
+past them, and `sl-pagination` insets its list and the rows around it by `--focus-reach`, so a page
+that measured or padded around them checks its layout.
+
+### Added
+
+- `sl-drawer` gains the `initial-focus` attribute, the `initialFocus` property, which names the id
+  of a child control for the modal drawer to focus as it opens, in place of its heading. With no
+  child of that id, the drawer opens on its heading; docked, it focuses nothing. The drawer
+  specimen's Documents drawer names its filter.
+- A browser test opens every example page's dialogs and drawers and checks that each opens on its
+  first control that edits or chooses, or else on its heading, and never on Close.
+- The check gains a comments step, `scripts/check/comments.sh`, which fails on any comment line
+  longer than 100 columns in the tracked TS, JS, CSS, shell, and TOML files, naming the file and
+  line; it skips `#MISE` lines. The comment lines it found are rewrapped.
+- `sl-pagination` gains a `before` slot, whose children sit on lines of their own between the
+  summary and the entries, outside the page that scrolls.
+
+### Changed
+
+- **Breaking:** the foundation peer is `@standards-lab/web-foundation` at `^0.5.0`, up from
+  `^0.4.0`, and the development pin is its v0.5.0 tag; a consumer on 0.4 takes 0.5 beside the
+  components.
+- The example pages' Help and Settings dialogs hold `sl-shortcuts` and `sl-settings` in the
+  foundation's `.dialog-body`, which scrolls under the dialog's header, as the README's markup does.
+- The repository's tooling takes pnpm 12.25.1 and globals 17.15.0.
+- `sl-pagination`, `sl-document-list`, and `sl-search-results` fill a host whose height is held,
+  by a size on the host or a sized flex or grid parent, and scroll their list inside it while the
+  summary, the status line, and the pagination's controls stay in view. When the host's height
+  isn't held, each is as tall as its content. Each is a flex column whose list, and the rows above
+  and below it, are inset by the focus outline's reach, so a focused item's outline stays whole
+  inside the scroller.
+- `sl-document-list`'s status line, when it doesn't join the summary, sits in the pagination's
+  `before` slot, so it stays in view as the entries scroll.
+- The specimen pages' narrow section is 390px wide, the narrow case at text 100%, in place of
+  20rem.
+
 ## [0.3.0] - 2026-11-30
 
 ### Added
@@ -119,6 +160,7 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.4.0]: https://github.com/standards-lab/web-components/releases/tag/v0.4.0
 [0.3.0]: https://github.com/standards-lab/web-components/releases/tag/v0.3.0
 [0.2.0]: https://github.com/standards-lab/web-components/releases/tag/v0.2.0
 [0.1.0]: https://github.com/standards-lab/web-components/releases/tag/v0.1.0

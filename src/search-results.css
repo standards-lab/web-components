@@ -1,16 +1,20 @@
 /*
- * The search results' shadow-root sheet: the utilities' status line over the bare list of
- * matches, each a button of the name and field, on the utilities' head row, over the snippet.
+ * The search results' shadow-root sheet: a flex column of the utilities' status line over the
+ * bare list of matches, the one region that scrolls when the host is held, each a button of the
+ * name and field, on the utilities' head row, over the snippet.
  * Unlayered, above the foundation's reset, elements, and utilities sheets; it reads only the
  * baseline tokens.
  * See docs/layout.md
  */
 
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
 }
 .status {
   margin: 0;
+  padding-inline: var(--focus-reach);
   font-family: var(--font-ui);
   overflow-wrap: anywhere;
 }
@@ -21,9 +25,14 @@
   color: var(--red);
 }
 .matches {
+  flex: 1 1 auto;
   display: grid;
   gap: var(--space-2xs);
+  min-block-size: 0;
   margin: var(--space-xs) 0 0;
+  overflow: auto;
+  padding: var(--focus-reach);
+  scroll-padding: var(--focus-reach);
 }
 .match {
   display: grid;

@@ -47,13 +47,13 @@ export interface ArtifactViewOf {
  * The view a content type shows in, and the content it takes, so a consumer knows what to fetch.
  * Only the type and subtype count, read without case and without parameters, so
  * `Text/Markdown; charset=utf-8` is Markdown. Text, a string: text/markdown renders as Markdown;
- * application/json, or any type whose subtype ends in +json, as JSON; any other text/ type, text/html
- * among them, and each of `TEXT_TYPES`, as preformatted text, never as a page or a URL. A Blob:
- * application/pdf in a frame, and an image/, audio/, or video/ type in its element, but
+ * application/json, or any type whose subtype ends in +json, as JSON; any other text/ type,
+ * text/html among them, and each of `TEXT_TYPES`, as preformatted text, never as a page or a URL. A
+ * Blob: application/pdf in a frame, and an image/, audio/, or video/ type in its element, but
  * image/svg+xml, a document that can run script when opened on its own, which shows its source as
  * text. A native view's type and subtype must each be an HTTP token, so `image/png,text/html` is no
- * image; a text/ type is text however it is written, `text/plain,x` included, since text never
- * gets a URL. Anything else, an empty type included, is `unknown`: its content is a Blob, and the
+ * image; a text/ type is text however it is written, `text/plain,x` included, since text never gets
+ * a URL. Anything else, an empty type included, is `unknown`: its content is a Blob, and the
  * viewer, which can see its bytes where this can't, shows it as text when they are text.
  */
 export function viewOf(contentType: string): ArtifactViewOf {

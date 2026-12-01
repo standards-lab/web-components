@@ -1,5 +1,6 @@
 // A release's shape: a pack of the build checked against the sources, package.json's files and
-// exports as Node resolves them, the Apache 2.0 LICENSE its manifest declares, and its dependencies.
+// exports as Node resolves them, the Apache 2.0 LICENSE its manifest declares, and its
+// dependencies.
 // See docs/release.md
 
 import { execFileSync } from "node:child_process";
@@ -101,7 +102,9 @@ const caretRange = /^\^\d+\.\d+\.\d+$/;
 const releaseTag = (repository: string) =>
   new RegExp(`^github:${repository}#(v\\d+\\.\\d+\\.\\d+)$`);
 
-/** Whether the caret range, ^x.y.z, admits the version, x.y.z or its tag vx.y.z, as npm reads it. */
+/**
+ * Whether the caret range, ^x.y.z, admits the version, x.y.z or its tag vx.y.z, as npm reads it.
+ */
 export function caretAdmits(range: string, version: string): boolean {
   const [major, minor, patch] = range.slice(1).split(".").map(Number);
   const [vMajor, vMinor, vPatch] = version.replace(/^v/, "").split(".").map(Number);
@@ -171,7 +174,9 @@ function peerProblems(
   return problems;
 }
 
-/** What keeps root, a pack's package/, from being the release its package.json declares for `src`. */
+/**
+ * What keeps root, a pack's package/, from being the release its package.json declares for `src`.
+ */
 export function releaseProblems(root: string, src: string): string[] {
   const manifest = readManifest(root);
   const packed = listFiles(root);
