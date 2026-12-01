@@ -4,14 +4,33 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0] - 2026-11-30
+
+### Added
+
+- `sl-drawer`'s `frameless` attribute, which draws the docked aside with no border, radius, or
+  padding and hides its heading visually, though the heading still names the aside; the modal
+  drawer keeps its frame and visible heading.
+- `sl-chat-thread`'s `after` slot: children slotted as `after`, such as a form the conversation
+  waits on, sit in the thread's frame after its items and scroll with them, and the thread follows
+  their growth as it follows the last item's, only while the reader is at the frame's end.
+- `sl-chat-thread`'s `subagent_result` item, `{type, id?, name, status, href?, label?, content?,
+  error?}`: a sub-agent's result, shown with verbose on or off as a collapsed line, "Sub-agent", its
+  name, and its status, holding its link, then its error or its content rendered as Markdown; one
+  whose name or status isn't non-empty text, or whose other fields aren't text where given, is
+  skipped.
+- `markdown()`'s `breaks` option, which keeps a paragraph's single line break, and `linkable(url)`,
+  whether a URL may be a link's href, from `./markdown.js`.
 
 ### Changed
 
+- `sl-chat-thread` renders a user's `input_text` as Markdown with its line breaks kept, HTML shown
+  as its text, where it showed plain text; the assistant's Markdown still joins a paragraph's
+  lines.
 - The repository's tooling takes marathon 0.25.0, pnpm 12.23.0, typescript-eslint 8.74.0,
   chrome-headless-shell 158.0.8127.88, `@types/node` 26.6.11, ESLint 10.16.0,
   eslint-plugin-boundaries 7.4.5, and jdx/mise-action v5.4.0.
-- `marked` is at 18.3.0.
+- `marked` is at 18.4.0, and the repository takes Node 26.14.0.
 - The browser tier takes web-tooling 0.2.0, whose `launch()` runs the browser in a network
   namespace of its own, so a link or address change on the machine no longer aborts the tests'
   page loads with `ERR_NETWORK_CHANGED`. The machine now needs `unshare`, `ip`, and unprivileged
@@ -26,6 +45,13 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
   lists `.agent/state/` in place of `.claude/briefs/`, and the tools check `.agent/`.
 - The demo pages are the example pages: `demo/` is `examples/`, `mise run demo` is
   `mise run examples`, and their stylesheet is `examples/examples.css`, in the `examples` layer.
+
+### Fixed
+
+- `sl-chat-thread` goes on following when a delta arrives after content grew below the reader's
+  place and before the thread followed that growth, where it read the reader as scrolled up.
+- In `sl-chat-thread`, a Markdown table's cells keep their words whole, no longer breaking them
+  mid-word, and a table wider than the thread scrolls sideways in its own box.
 
 ## [0.2.0] - 2026-11-22
 
@@ -93,5 +119,6 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.3.0]: https://github.com/standards-lab/web-components/releases/tag/v0.3.0
 [0.2.0]: https://github.com/standards-lab/web-components/releases/tag/v0.2.0
 [0.1.0]: https://github.com/standards-lab/web-components/releases/tag/v0.1.0

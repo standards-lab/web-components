@@ -1,7 +1,8 @@
 /*
  * The chat thread's shadow-root sheet: the utilities' scrolling frame around the bare list of
- * items, each message's place and label row, a verbose item's line, a refusal's mark, and the
- * streaming indicator's dot, which the motion sheet's pulse runs.
+ * items and the slotted children after it, each message's place and label row, a verbose item's
+ * and a sub-agent result's line, a refusal's and a result error's mark, and the streaming
+ * indicator's dot, which the motion sheet's pulse runs.
  * Unlayered, above the foundation's reset, elements, utilities, and motion sheets; it reads only
  * the baseline tokens.
  * See docs/layout.md
@@ -62,7 +63,8 @@ summary,
 .summary-text {
   overflow-wrap: anywhere;
 }
-.summary-text::before {
+.summary-text::before,
+.outcome::before {
   content: "·\a0" / "";
   color: var(--fg-3);
 }
@@ -71,7 +73,8 @@ summary,
   font-weight: 600;
 }
 .kind,
-.status {
+.status,
+.outcome {
   display: inline-block;
 }
 .id {
@@ -95,10 +98,15 @@ summary,
   display: block;
   max-inline-size: max-content;
   overflow-x: auto;
+  overflow-wrap: normal;
 }
-.refusal {
+.refusal,
+.error {
   padding-inline-start: var(--space-s);
   border-inline-start: var(--line-m) solid var(--orange);
+}
+.error {
+  border-inline-start-color: var(--red);
 }
 .refusal > .label {
   color: var(--orange);
@@ -124,7 +132,14 @@ summary,
 .verbose .text + .text {
   margin-block-start: var(--space-2xs);
 }
+.result > .content > * + * {
+  margin-block-start: var(--space-s);
+}
 .empty-thread {
   padding: var(--space-xs) var(--space-s);
   color: var(--fg-2);
+}
+.after {
+  padding-inline: var(--space-s);
+  padding-block-end: var(--space-s);
 }

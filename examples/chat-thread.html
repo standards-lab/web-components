@@ -136,6 +136,46 @@
         },
       ];
 
+      const asked = [
+        user(
+          [
+            "Rerun `classify` on `run-01J9X4R7Q2M8ZK3T5V6W`, then:",
+            "",
+            "- compare its **labels** with the last run's",
+            "- list what changed",
+            "",
+            "Keep it short.",
+            "One line per label.",
+          ].join("\n"),
+        ),
+        assistant("msg_01J9X4R7QF", "The rerun's labels match the last run's, except **invoice**, now **receipt**."),
+      ];
+
+      const subagent = {
+        type: "subagent_result",
+        id: "sr_01J9X4R7QG",
+        name: "harbor-review",
+        status: "finished",
+        href: "https://example.com/contexts/harbor/items/an_01J9X4R7QH",
+        label: "Harbor review",
+        content: [
+          "The harbor's two contexts agree on the **berth schedule**:",
+          "",
+          "- `berth-4` is booked through Friday",
+          "- `berth-7` is free from Thursday",
+        ].join("\n"),
+      };
+      const delegated = [
+        user("Ask a sub-agent to review the harbor's schedule."),
+        assistant("msg_01J9X4R7QJ", "I started a sub-agent over **/projects/harbor**; its result follows."),
+        subagent,
+        assistant("msg_01J9X4R7QK", "Berth 7 is free from Thursday."),
+      ];
+      const failedResult = [
+        user("Ask a sub-agent to review the harbor's schedule."),
+        { ...subagent, status: "failed", href: undefined, label: undefined, content: undefined, error: "The target context /projects/harbor no longer exists." },
+      ];
+
       const long = Array.from({ length: 6 }, (_, turn) => [
         user(`Step ${turn + 1}: what happened in stage ${(turn % 2) + 1}?`),
         assistant(
@@ -151,6 +191,23 @@
         ),
       ]).flat();
 
+      const table = [
+        user("List the run's outputs with their stages and sizes."),
+        assistant(
+          "msg_01J9X4R7QE",
+          [
+            "The run `run-01J9X4R7Q2M8ZK3T5V6W` wrote four outputs:",
+            "",
+            "| Item | Stage | Description | Format | Size | Status |",
+            "| :--- | :--- | :--- | :--- | ---: | :--- |",
+            "| summary.md | summarize | The run's summary, reviewed | Markdown | 1.5 kB | Completed |",
+            "| stages.csv | classify | Each stage's timing | CSV | 48 kB | Completed |",
+            "| labels.json | classify | Classification labels | JSON | 12 kB | Completed |",
+            "| report.pdf | summarize | The printable report | PDF | 2.4 MB | Incomplete |",
+          ].join("\n"),
+        ),
+      ];
+
       const thread = (fields) => () => make("sl-chat-thread", fields);
       const states = [
         ["Empty", []],
@@ -160,8 +217,11 @@
         ["A refusal", refusal],
         ["Incomplete: the reply stopped before finishing", incomplete],
         ["Failed: the reply failed part way", failed],
+        ["A user's message as Markdown: code, a list, and its line breaks kept", asked],
         ["Reasoning and tool calls", tools],
+        ["A sub-agent's result, a collapsed line between the replies", delegated],
         ["An unknown item and an unknown part among known ones, skipped", unknown],
+        ["A wide table, scrolling sideways in its own box where the thread is narrower, its cells' words whole", table],
         ["Long content: held to 16rem by the page, scrolling inside the thread, opened at its end", long, "held"],
       ].flatMap(([label, items, className = ""]) =>
         [false, true].map((verbose) => ({
@@ -238,6 +298,22 @@
         { label: "Reasoning and tool calls, each opened; verbose on", build: opened({ items: tools, verbose: true }) },
         ...reasoningStates,
       );
+      states.splice(
+        states.findIndex(({ label }) => label.startsWith("A sub-agent's result")) + 2,
+        0,
+        { label: "A sub-agent's result, opened: its link and its content", build: opened({ items: delegated }) },
+        { label: "A sub-agent's result that failed, opened: its error", build: opened({ items: failedResult }) },
+      );
+      const decision = () =>
+        make("form", { slot: "after", className: "decision" }, [
+          make("p", { textContent: "Allow start_subagent over /projects/harbor?" }),
+          make("button", { type: "button", textContent: "Deny" }),
+          make("button", { type: "button", textContent: "Allow" }),
+        ]);
+      states.push({
+        label: "A decision form slotted after the items, in a held thread opened at its end",
+        build: () => make("sl-chat-thread", { items: [...long, user("Review the harbor.")], className: "held" }, [decision()]),
+      });
       specimens(states, {
         label: "Focused by Tab: the scrolling frame",
         build: thread({ items: long, className: "held" }),

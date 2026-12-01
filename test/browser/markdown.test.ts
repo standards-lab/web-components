@@ -20,10 +20,11 @@ describe("markdown", { timeout: 60_000 }, () => {
     page = await browser.open(`${server.origin}/test/fixtures/components.html`);
     await page.evaluate(`window.verdict.then(async () => {
       const { render } = await import("lit");
-      const { markdown } = await import("/dist/markdown.js");
-      window.rendered = (source) => {
+      const { linkable, markdown } = await import("/dist/markdown.js");
+      window.linkable = linkable;
+      window.rendered = (source, options) => {
         const container = document.createElement("div");
-        render(markdown(source), container);
+        render(markdown(source, options), container);
         return container.innerHTML.replace(/<!--[^]*?-->/g, "");
       };
     })`);
@@ -200,6 +201,33 @@ describe("markdown", { timeout: 60_000 }, () => {
       assert.equal(await rendered(source), "<p>a <strong>b</strong></p>");
     });
   }
+
+  test("with breaks, a paragraph's single line break is kept, as a br; without, it isn't", async () => {
+    const source = "one\ntwo\n\n- three\n  four";
+    assert.equal(
+      await page.evaluate(`window.rendered(${JSON.stringify(source)}, { breaks: true })`),
+      "<p>one<br>two</p><ul><li>three<br>four</li></ul>",
+    );
+    assert.equal(await rendered(source), "<p>one\ntwo</p><ul><li>three\nfour</li></ul>");
+  });
+
+  test("linkable admits the URLs a link is an anchor to, and refuses the rest", async () => {
+    const urls = {
+      "https://example.com": true,
+      "HTTP://example.com": true,
+      "mailto:me@example.com": true,
+      "/docs/x.md": true,
+      "#part": true,
+      "javascript:alert(1)": false,
+      " javascript:alert(1)": false,
+      "data:text/html,x": false,
+      "custom:thing": false,
+    };
+    const admitted: boolean[] = await page.evaluate(
+      `${JSON.stringify(Object.keys(urls))}.map((url) => window.linkable(url))`,
+    );
+    assert.deepEqual(admitted, Object.values(urls));
+  });
 
   test("renders an autolink to a refused scheme as its text", async () => {
     assert.equal(await rendered("<javascript:alert(1)>"), "<p>javascript:alert(1)</p>");

@@ -20,9 +20,9 @@ and the components share one copy of each, and a restyle of the foundation's she
 name reaches the components' shadow roots too. Install all three by their tags:
 
 ```
-pnpm add github:standards-lab/web-components#v0.2.0 github:standards-lab/web-foundation#v0.4.0 github:standards-lab/web-icons#v0.1.0
-bun add github:standards-lab/web-components#v0.2.0 github:standards-lab/web-foundation#v0.4.0 github:standards-lab/web-icons#v0.1.0
-npm install --allow-git=root github:standards-lab/web-components#v0.2.0 github:standards-lab/web-foundation#v0.4.0 github:standards-lab/web-icons#v0.1.0
+pnpm add github:standards-lab/web-components#v0.3.0 github:standards-lab/web-foundation#v0.4.0 github:standards-lab/web-icons#v0.1.0
+bun add github:standards-lab/web-components#v0.3.0 github:standards-lab/web-foundation#v0.4.0 github:standards-lab/web-icons#v0.1.0
+npm install --allow-git=root github:standards-lab/web-components#v0.3.0 github:standards-lab/web-foundation#v0.4.0 github:standards-lab/web-icons#v0.1.0
 ```
 
 npm 12 refuses git dependencies unless `--allow-git` allows them; `root` allows the ones the
@@ -56,16 +56,19 @@ the foundation's `page.css`:
 - `./entry.js`: `sl-entry`, one directory or file of a document hierarchy, as a button.
 - `./pagination.js`: `sl-pagination`, a page of entries between its summary and its controls.
 - `./drawer.js`: `sl-drawer`, its children docked inline on a wide viewport, in a modal drawer
-  below, or in the modal drawer at every width with `modal`.
+  below, or in the modal drawer at every width with `modal`; `frameless` docks them with no frame
+  and no visible heading.
 - `./shortcuts.js`: `sl-shortcuts`, the keyboard shortcuts of the dialog that holds it, as a table.
 - `./settings.js`: `sl-settings`, the reader's theme and keyboard settings, applied and stored at
   once.
-- `./markdown.js`: `markdown(source)`, a Markdown string as a Lit template of plain elements.
+- `./markdown.js`: `markdown(source, { breaks })`, a Markdown string as a Lit template of plain
+  elements, and `linkable(url)`, whether a URL may be a link's href.
 - `./artifact-viewer.js`: `sl-artifact-viewer`, one artifact's content by its content type.
 - `./event-log.js`: `sl-event-log`, events as a log in the order given.
 - `./search-results.js`: `sl-search-results`, a search's matches under a status line.
 - `./document-list.js`: `sl-document-list`, a page of documents, an `sl-entry` per document.
-- `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order.
+- `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, and its `after` slot's
+  children after them.
 - `./composer.js`: `sl-composer`, a multi-line text field and its send control.
 - `./upload-dropzone.js`: `sl-upload-dropzone`, a zone that takes files, and the app's uploads.
 - `./stage-timeline.js`: `sl-stage-timeline`, a run's stages as an ordered list of steps.
@@ -190,7 +193,7 @@ mise run currency                         # report every tool, package, and acti
 ```
 
 `mise run screenshots` captures each specimen page light and dark, in vertical tiles at most
-1200px tall; it captures the drawer's page in its viewport at each of its six states, and the
+1200px tall; it captures the drawer's page in its viewport at each of its eight states, and the
 settings and shortcuts pages again with their dialogs open. It runs the
 `web-screenshots` bin of [web-tooling](https://github.com/standards-lab/web-tooling), the
 devDependency the browser tier's driver and server also come from, over the capture description

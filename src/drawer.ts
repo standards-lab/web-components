@@ -4,7 +4,7 @@
 // the one heading that names them, over a body holding the slot. The mode is the viewport's, by a
 // media query on `dock`, unless `modal` is set; a switch swaps only the shadow root's wrapper and
 // its slot, so the slotted content, the host's own children, is never moved, disconnected, or
-// re-created.
+// re-created. With `frameless`, the docked aside draws no frame and its heading is visually hidden.
 // See docs/internals.md
 
 import { html, LitElement, type PropertyDeclarations, type PropertyValues } from "lit";
@@ -68,6 +68,9 @@ export type CloseDetail = Record<string, never>;
  * `modal`, reflected, makes the drawer a modal dialog at every width, as below `dock`, and `dock`
  * is ignored while it is set. Setting or removing `modal` is a switch too: it closes an open drawer
  * silently, whether or not the mode changes.
+ * `frameless`, reflected, takes the docked aside's frame away: no border, no radius, and no padding
+ * around the children, and its header is visually hidden, the heading still naming the aside for
+ * assistive technology. The modal drawer keeps its frame and visible heading either way.
  * Each mode renders only its own header, so the shadow tree holds one heading at a time. The mode
  * is the custom state `docked` or `drawer`, which a page may style.
  */
@@ -77,6 +80,7 @@ export class Drawer extends LitElement {
   static properties = {
     open: { type: Boolean, reflect: true },
     modal: { type: Boolean, reflect: true },
+    frameless: { type: Boolean, reflect: true },
     dock: { type: String },
     label: { type: String },
   } satisfies PropertyDeclarations;
@@ -85,9 +89,11 @@ export class Drawer extends LitElement {
   declare open: boolean;
   /** Whether the drawer is a modal dialog at every width, ignoring `dock`; reflected to `modal`. */
   declare modal: boolean;
+  /** Whether the docked aside draws no frame and hides its heading visually; reflected. */
+  declare frameless: boolean;
   /** The width at which the drawer docks, and wider: a CSS length, read in a media query. */
   declare dock: string;
-  /** The visible heading of the docked aside and of the drawer, which names each. */
+  /** The heading of the docked aside and of the drawer, which names each. */
   declare label: string;
 
   readonly #internals = this.attachInternals();
@@ -99,6 +105,7 @@ export class Drawer extends LitElement {
     super();
     this.open = false;
     this.modal = false;
+    this.frameless = false;
     this.dock = "48rem";
     this.label = "";
   }
@@ -221,7 +228,9 @@ export class Drawer extends LitElement {
   render() {
     if (!this.#narrow) {
       return html`<aside aria-labelledby="title">
-        <header class="dialog-header"><h2 id="title">${this.label}</h2></header>
+        <header class=${this.frameless ? "dialog-header visually-hidden" : "dialog-header"}>
+          <h2 id="title">${this.label}</h2>
+        </header>
         <div class="body"><slot></slot></div>
       </aside>`;
     }

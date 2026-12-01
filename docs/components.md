@@ -40,8 +40,11 @@ the tests measure as they do.
   swaps only the wrapper, so the slotted content is never moved, disconnected, or re-created: an
   open drawer docks, and docked content becomes a closed drawer. It slides only when the reader
   allows motion. `modal`, a reflected boolean, makes it the modal dialog at every width, ignoring
-  `dock`; setting or removing it is a switch too, so it closes an open drawer silently. Its mode is
-  the custom state `docked` or `drawer`, which a page may style.
+  `dock`; setting or removing it is a switch too, so it closes an open drawer silently.
+  `frameless`, a reflected boolean, draws the docked aside with no border, radius, or padding and
+  hides its heading visually, though the heading still names the aside; the modal drawer keeps its
+  frame and visible heading either way. Its mode is the custom state `docked` or `drawer`, which a page
+  may style.
 - `./shortcuts.js`: `sl-shortcuts`, the page's keyboard shortcuts for a help dialog, as a plain-text
   table of Keys and Action: exactly what the foundation's `bindings(dialog)` gives for the dialog
   that holds it, `bindings(null)` outside one, in its order, each key in a `kbd` as the keys
@@ -68,10 +71,11 @@ the tests measure as they do.
 
 ## Rendering
 
-- `./markdown.js`: `markdown(source)`, a Markdown string as a Lit template of plain elements, by
-  marked's lexer: raw HTML shows as text, an image as its alt text, and a link is an anchor only
-  to an http, https, or mailto URL or a relative one. It is the one module that imports marked,
-  which an import map then maps too.
+- `./markdown.js`: `markdown(source, { breaks })`, a Markdown string as a Lit template of plain
+  elements, by marked's lexer: raw HTML shows as text, an image as its alt text, and a link is an
+  anchor only to an http, https, or mailto URL or a relative one, which `linkable(url)` tells; with
+  `breaks`, a paragraph's single line break is kept as a `br`. It is the one module that imports
+  marked, which an import map then maps too.
 
 ## Inspection
 
@@ -137,15 +141,22 @@ the tests measure as they do.
 ## Conversation
 
 - `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, a structural subset of
-  Open Responses: a user's text as plain text, the assistant's as rendered Markdown, a refusal
-  labelled, and a streaming reply re-rendered in place; with `verbose`, reasoning, function calls,
-  and their outputs too, each collapsed in a native details, a reasoning item's summary on its
-  line and its content inside, and a call's arguments and its output that are valid JSON
-  formatted from their own tokens by the foundation's `format.js`. A thread its consumer holds
-  to a height scrolls inside, opening at its end and following the newest item only from its end
-  or on a user's message; unheld, it is as tall as its content and follows nothing, so a consumer
-  that wants it followed holds it. It exports its item types and sends no event. It imports
-  `./markdown.js`, so its page maps marked too.
+  Open Responses: a user's text as rendered Markdown with its line breaks kept, the assistant's as
+  rendered Markdown, a refusal labelled, and a streaming reply re-rendered in place; with
+  `verbose`, reasoning, function calls, and their outputs too, each collapsed in a native details,
+  a reasoning item's summary on its line and its content inside, and a call's arguments and its
+  output that are valid JSON formatted from their own tokens by the foundation's `format.js`. A
+  `subagent_result` item, which the thread adds to Open Responses, `{type, id?, name, status,
+  href?, label?, content?, error?}`, shows in either mode as a collapsed line, "Sub-agent", its
+  name, and its status as given, holding its link, `label` or else `href`, and none for a blank
+  `href`, then its error or its Markdown content; one whose name or status isn't non-empty text,
+  or whose other fields aren't text where given, is skipped. Children slotted as `after`, such as
+  a form the conversation waits on, sit in the frame after the items and scroll with them. A
+  thread its consumer holds to a height scrolls inside,
+  opening at its end and following the newest item, its last item's growth, and the slotted
+  children's, only from its end or on a user's message; unheld, it is as tall as its content and
+  follows nothing, so a consumer that wants it followed holds it. It exports its item types and
+  sends no event. It imports `./markdown.js`, so its page maps marked too.
 - `./composer.js`: `sl-composer`, a multi-line text field that grows to eight lines, and its
   send control, which a stop control replaces while `busy`; it dispatches `send` with the text,
   then clears the field, and `stop`. Its `send()` does what activating send does, so an app that
@@ -183,8 +194,9 @@ screenshot script focuses the focus section's `[data-focus-start]` mark, which t
 script, then presses Tab as many times as the mark's value says, so `:focus-visible` matches. A page
 whose component draws its own frame drops the dashed one, so a capture shows the component's frame
 alone. The drawer's mode is the viewport's, so its page is an app's frame instead, its states the
-page's at two widths: docked at 1280px, and closed, open, and open right to left at 480px. Its
-Outline drawer is `modal`, and its captures open it at 1280px, then reach its Close by Tab. The
-settings and shortcuts captures add each page's dialog, opened by its key. The specimen pages link
-the foundation's `page-full.css` and import its `register-full.js`, so a profile applies by its
-attribute on the root.
+page's at two widths: docked, and docked and frameless, at 1280px, and closed, open, open right to
+left, and frameless and open at 480px; its Frameless checkbox sets the Documents drawer's
+`frameless`. Its Outline drawer is `modal`, and its captures open it at 1280px, then reach its
+Close by Tab. The settings and shortcuts captures add each page's dialog, opened by its key. The
+specimen pages link the foundation's `page-full.css` and import its `register-full.js`, so a
+profile applies by its attribute on the root.

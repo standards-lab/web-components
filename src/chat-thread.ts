@@ -2,7 +2,8 @@
 // inside one frame that scrolls when its consumer constrains its block size. The items are a
 // structural subset of Open Responses (spec 2026-04-24): messages, reasoning, function calls, and
 // their outputs, by the spec's JSON field names, so a response's output or a conversation's
-// history fits as it is.
+// history fits as it is; a sub-agent's result is an item of the thread's own, shaped as they are.
+// Content slotted as `after` follows the items inside the frame.
 // See docs/internals.md
 
 import {
@@ -21,7 +22,7 @@ import motion from "@standards-lab/web-foundation/motion.css" with { type: "css"
 import utilities from "@standards-lab/web-foundation/utilities.css" with { type: "css" };
 import { define } from "@standards-lab/web-foundation/dom.js";
 import { tryFormatJson } from "@standards-lab/web-foundation/format.js";
-import { markdown } from "./markdown.ts";
+import { linkable, markdown } from "./markdown.ts";
 import styles from "./chat-thread.css" with { type: "css" };
 
 /** The tag the element defines. */
@@ -33,7 +34,7 @@ export const tagName = "sl-chat-thread";
  */
 export type ItemStatus = "in_progress" | "completed" | "incomplete" | "failed";
 
-/** Text a user gave the model: an `input_text` part, shown as plain text. */
+/** Text a user gave the model: an `input_text` part, rendered as Markdown, its line breaks kept. */
 export interface InputTextPart {
   type: "input_text";
   text: string;
@@ -98,8 +99,48 @@ export interface FunctionCallOutputItem {
   output: string | readonly InputTextPart[];
 }
 
-/** An item the thread shows; an item of any other type is skipped. */
-export type ThreadItem = MessageItem | ReasoningItem | FunctionCallItem | FunctionCallOutputItem;
+/**
+ * A `subagent_result` item: a sub-agent's result, by its display name and its status as text to
+ * show, with an optional link, its `href` and `label`, and its Markdown `content` or its `error`.
+ */
+export interface SubagentResultItem {
+  type: "subagent_result";
+  id?: string;
+  name: string;
+  status: string;
+  href?: string;
+  label?: string;
+  content?: string;
+  error?: string;
+}
+
+/**
+ * An item the thread shows; an item of any other type, or a malformed sub-agent result, is skipped.
+ */
+export type ThreadItem =
+  MessageItem | ReasoningItem | FunctionCallItem | FunctionCallOutputItem | SubagentResultItem;
+
+type LineItem = ReasoningItem | FunctionCallItem | FunctionCallOutputItem;
+
+function filled(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+function optional(value: unknown): value is string | undefined {
+  return value === undefined || typeof value === "string";
+}
+
+function wellFormed(item: SubagentResultItem): boolean {
+  return (
+    filled(item.name) &&
+    filled(item.status) &&
+    optional(item.id) &&
+    optional(item.href) &&
+    optional(item.label) &&
+    optional(item.content) &&
+    optional(item.error)
+  );
+}
 
 function pretty(text: string): string {
   const json = tryFormatJson(text);
@@ -122,19 +163,29 @@ function end(frame: HTMLElement) {
 }
 
 /**
- * Shows a conversation's items in order: a user's text as plain text, the assistant's as rendered
- * Markdown, and a refusal as a labelled refusal. A message still in progress reads as streaming,
- * and as its text grows it re-renders in place, the items above it untouched; an incomplete or a
- * failed message is labelled so. With `verbose` set, reasoning, function calls, and their outputs
- * show too, each collapsed in a native details; otherwise they are hidden. A reasoning item's line
- * carries its summary after its kind and status, and its details holds its content alone; with a
- * summary and no content, the line stands alone, with nothing to expand. Item and part types the
- * thread doesn't know are skipped. Display-only: it sends no event and binds no key.
+ * Shows a conversation's items in order: a user's text as rendered Markdown with its line breaks
+ * kept, the assistant's as rendered Markdown, and a refusal as a labelled refusal. A message still
+ * in progress reads as streaming, and as its text grows it re-renders in place, the items above it
+ * untouched; an incomplete or a failed message is labelled so. With `verbose` set, reasoning,
+ * function calls, and their outputs show too, each collapsed in a native details; otherwise they
+ * are hidden. A reasoning item's line carries its summary after its kind and status, and its
+ * details holds its content alone; with a summary and no content, the line stands alone, with
+ * nothing to expand. A sub-agent's result shows in either mode, collapsed in a native details whose
+ * line reads "Sub-agent", its name, and its status, and which holds its link, then its error or its
+ * content rendered as Markdown; one whose name or status isn't non-empty text, or whose other
+ * fields aren't text where given, is skipped; a blank link is none, and a link to a URL the
+ * Markdown wouldn't link is its label alone. Item and part types the thread doesn't know are
+ * skipped. A word longer than the thread's line breaks to fit, except in a Markdown table, whose
+ * cells keep their words whole and which scrolls sideways in its own box when wider than the
+ * thread. Display-only: it sends no event and binds no key.
  *
  * The items are an ordered list of articles, not a log: order is the thread's meaning, and a list
  * tells assistive technology how many items there are and where each sits. A log's live region
  * would announce every word of a streaming reply; a consumer that wants an announcement adds a
  * status of its own.
+ *
+ * The children slotted as `after`, such as a form the conversation waits on, sit in the frame after
+ * the items, so they scroll with them.
  *
  * When its consumer constrains its block size, the frame scrolls, and it follows the newest item,
  * as the event log does: an update, an item added or a streaming reply's text grown, scrolls the
@@ -143,12 +194,12 @@ function end(frame: HTMLElement) {
  * again. A conversation reads from its newest item, so the first items shown open at the end, and a
  * user's message added to the end, the one the reader just sent, alone or with the reply's first
  * text, brings the frame to its end wherever the reader was. The last item grown with no update,
- * a details the reader opens in it or an image that loads, is followed the same way: while the
- * reader is at the frame's end, its end stays in view, and a reader who scrolled up keeps their
- * place. Only the last item's growth follows: an item above it grown, a details the reader opens
- * there, behaves natively, the summary clicked staying where it was and its content opening below
- * it, and leaves the reader short of the end. The scroll is instant, never smooth, under any
- * motion preference.
+ * a details the reader opens in it or an image that loads, and the slotted children added or
+ * grown, are followed the same way: while the reader is at the frame's end, its end stays in view,
+ * and a reader who scrolled up keeps their place. Only the last item's growth follows: an item
+ * above it grown, a details the reader opens there, behaves natively, the summary clicked staying
+ * where it was and its content opening below it, and leaves the reader short of the end. The
+ * scroll is instant, never smooth, under any motion preference.
  * The thread follows only in its own frame: unconstrained, it is as tall as its content and its
  * consumer's scroll moves it, which the thread never scrolls, so a consumer that wants it followed
  * holds it to a height.
@@ -171,6 +222,8 @@ export class ChatThread extends LitElement {
   #height = 0;
 
   #content: Element | null = null;
+
+  #after: Element | null = null;
 
   #last: Element | null = null;
 
@@ -195,6 +248,7 @@ export class ChatThread extends LitElement {
     const frame = this.renderRoot.querySelector<HTMLElement>(".frame");
     if (!frame) return;
     this.#content = null;
+    this.#after = null;
     this.#observe(frame);
     this.#seen(frame);
   }
@@ -214,7 +268,7 @@ export class ChatThread extends LitElement {
       .some((item) => item?.type === "message" && item.role === "user");
     this.#follow =
       (changed.has("items") || changed.has("verbose")) &&
-      (frame === null || before.length === 0 || sent || atEnd(frame));
+      (frame === null || before.length === 0 || sent || atEnd(frame) || atEnd(frame, this.#height));
   }
 
   protected override updated() {
@@ -234,17 +288,29 @@ export class ChatThread extends LitElement {
   }
 
   #measured() {
-    return this.#last?.getBoundingClientRect().height ?? 0;
+    const height = (element: Element | null) => element?.getBoundingClientRect().height ?? 0;
+    return height(this.#last) + height(this.#after);
   }
 
   #observe(frame: HTMLElement) {
     const content = frame.firstElementChild;
     this.#last = content?.matches("ol") ? content.lastElementChild : content;
+    const after = frame.lastElementChild;
+    if (after !== this.#after) {
+      if (this.#after) this.#resized.unobserve(this.#after);
+      this.#after = after;
+      if (after) this.#resized.observe(after);
+    }
     if (content === this.#content) return;
     if (this.#content) this.#resized.unobserve(this.#content);
     this.#content = content;
     if (content) this.#resized.observe(content);
   }
+
+  #slotted = (event: Event) => {
+    const slot = event.target as HTMLSlotElement;
+    slot.parentElement!.hidden = slot.assignedElements().length === 0;
+  };
 
   #status(status: ItemStatus | undefined) {
     const label = status ? STATUS_LABELS[status] : undefined;
@@ -261,7 +327,7 @@ export class ChatThread extends LitElement {
     const parts = (item.content ?? []).map((part) => {
       switch (part?.type) {
         case "input_text":
-          return html`<p class="text">${part.text}</p>`;
+          return html`<div class="markdown">${markdown(part.text ?? "", { breaks: true })}</div>`;
         case "output_text":
           return html`<div class="markdown">${markdown(part.text ?? "")}</div>`;
         case "refusal":
@@ -281,7 +347,7 @@ export class ChatThread extends LitElement {
     </article>`;
   }
 
-  #line(item: ThreadItem, kind: string, names: TemplateResult[], described: TemplateResult[]) {
+  #line(item: LineItem, kind: string, names: TemplateResult[], described: TemplateResult[]) {
     const status = this.#status(item.status);
     const parts = [html`<span class="kind text-nowrap">${kind}</span>`, ...names];
     if (status !== nothing) parts.push(status);
@@ -290,7 +356,7 @@ export class ChatThread extends LitElement {
   }
 
   #details(
-    item: ThreadItem,
+    item: LineItem,
     kind: string,
     names: TemplateResult[],
     body: unknown,
@@ -364,6 +430,31 @@ export class ChatThread extends LitElement {
     );
   }
 
+  #result(item: SubagentResultItem) {
+    const label = item.label?.trim() ? item.label : item.href;
+    const link = item.href?.trim()
+      ? html`<p class="link">${
+          linkable(item.href) ? html`<a rel="noreferrer" href=${item.href}>${label}</a>` : label
+        }</p>`
+      : nothing;
+    const error = item.error?.trim() ? html`<p class="error">${item.error}</p>` : nothing;
+    const content = item.content?.trim()
+      ? html`<div class="markdown">${markdown(item.content)}</div>`
+      : nothing;
+    const empty =
+      error === nothing && content === nothing
+        ? html`<p class="empty text-quiet-s">No result.</p>`
+        : nothing;
+    return html`<details class="result">
+      <summary class="text-quiet-s"
+        ><span class="kind text-nowrap">Sub-agent</span> <span class="name text-break"
+          >${item.name}</span
+        > <span class="outcome text-nowrap">${item.status}</span></summary
+      >
+      <div class="content">${link}${error}${content}${empty}</div>
+    </details>`;
+  }
+
   render() {
     const names = new Map<string, string>();
     const shown: { key: string; kind: string; view: TemplateResult }[] = [];
@@ -387,6 +478,9 @@ export class ChatThread extends LitElement {
             shown.push({ key, kind: "verbose", view: this.#output(item, names.get(item.call_id)) });
           }
           return;
+        case "subagent_result":
+          if (wellFormed(item)) shown.push({ key, kind: "result", view: this.#result(item) });
+          return;
       }
     });
     return html`<div class="frame scroll-frame" tabindex="0" role="region" aria-label="Conversation">
@@ -401,6 +495,7 @@ export class ChatThread extends LitElement {
           </ol>`
           : html`<p class="empty-thread">No messages yet.</p>`
       }
+      <div class="after" hidden><slot name="after" @slotchange=${this.#slotted}></slot></div>
     </div>`;
   }
 }
