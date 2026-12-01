@@ -35,6 +35,9 @@
         drawer.addEventListener("open", expanded);
         drawer.addEventListener("close", expanded);
       }
+      document.querySelector("#frameless").addEventListener("change", (event) => {
+        document.querySelector("#documents").frameless = event.target.checked;
+      });
     </script>
   </head>
   <body>
@@ -43,8 +46,11 @@
       <p>
         <code>sl-drawer</code>, docked beside the content at 48rem and wider, and below it a
         modal drawer over the whole viewport, sliding in from the inline-start edge. The Outline
-        drawer is <code>modal</code>, a modal drawer at every width.
+        drawer is <code>modal</code>, a modal drawer at every width. Frameless, the docked
+        Documents drawer draws no border, radius, or padding, and its heading is visually hidden;
+        the modal drawer keeps both.
       </p>
+      <p><label><input type="checkbox" id="frameless" /> Frameless</label></p>
 
       <div class="app">
         <sl-drawer label="Documents" dock="48rem" id="documents">

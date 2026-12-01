@@ -20,9 +20,9 @@ and the components share one copy of each, and a restyle of the foundation's she
 name reaches the components' shadow roots too. Install all three by their tags:
 
 ```
-pnpm add github:standards-lab/web-components#v0.2.0 github:standards-lab/web-foundation#v0.4.0 github:standards-lab/web-icons#v0.1.0
-bun add github:standards-lab/web-components#v0.2.0 github:standards-lab/web-foundation#v0.4.0 github:standards-lab/web-icons#v0.1.0
-npm install --allow-git=root github:standards-lab/web-components#v0.2.0 github:standards-lab/web-foundation#v0.4.0 github:standards-lab/web-icons#v0.1.0
+pnpm add github:standards-lab/web-components#v0.3.0 github:standards-lab/web-foundation#v0.4.0 github:standards-lab/web-icons#v0.1.0
+bun add github:standards-lab/web-components#v0.3.0 github:standards-lab/web-foundation#v0.4.0 github:standards-lab/web-icons#v0.1.0
+npm install --allow-git=root github:standards-lab/web-components#v0.3.0 github:standards-lab/web-foundation#v0.4.0 github:standards-lab/web-icons#v0.1.0
 ```
 
 npm 12 refuses git dependencies unless `--allow-git` allows them; `root` allows the ones the
@@ -56,7 +56,8 @@ the foundation's `page.css`:
 - `./entry.js`: `sl-entry`, one directory or file of a document hierarchy, as a button.
 - `./pagination.js`: `sl-pagination`, a page of entries between its summary and its controls.
 - `./drawer.js`: `sl-drawer`, its children docked inline on a wide viewport, in a modal drawer
-  below, or in the modal drawer at every width with `modal`.
+  below, or in the modal drawer at every width with `modal`; `frameless` docks them with no frame
+  and no visible heading.
 - `./shortcuts.js`: `sl-shortcuts`, the keyboard shortcuts of the dialog that holds it, as a table.
 - `./settings.js`: `sl-settings`, the reader's theme and keyboard settings, applied and stored at
   once.
@@ -190,7 +191,7 @@ mise run currency                         # report every tool, package, and acti
 ```
 
 `mise run screenshots` captures each specimen page light and dark, in vertical tiles at most
-1200px tall; it captures the drawer's page in its viewport at each of its six states, and the
+1200px tall; it captures the drawer's page in its viewport at each of its eight states, and the
 settings and shortcuts pages again with their dialogs open. It runs the
 `web-screenshots` bin of [web-tooling](https://github.com/standards-lab/web-tooling), the
 devDependency the browser tier's driver and server also come from, over the capture description

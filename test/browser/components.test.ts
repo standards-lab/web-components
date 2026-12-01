@@ -1522,8 +1522,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        62,
-        `${profile}: 29 states twice, the three fits, and the focus state`,
+        66,
+        `${profile}: 31 states twice, the three fits, and the focus state`,
       );
       const wrapped = (narrow: boolean) =>
         shown.filter((thread) => thread.narrow === narrow).flatMap((thread) => thread.wrapped);

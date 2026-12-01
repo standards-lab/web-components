@@ -1,6 +1,6 @@
 /*
- * The drawer's shadow-root sheet: the docked aside's frame and the modal dialog covering the
- * viewport, each a dialog header over a scrolling body, and the dialog's slide, in the motion
+ * The drawer's shadow-root sheet: the docked aside's frame, none when `frameless`, and the modal
+ * dialog covering the viewport, each a dialog header over a scrolling body, and the dialog's slide, in the motion
  * sheet's --duration-m.
  * Unlayered, above the foundation's reset, elements, utilities, glyph-button, dialog, and motion
  * sheets; it reads only the baseline tokens.
@@ -23,6 +23,18 @@ aside {
   border-radius: var(--radius-md);
   background-color: var(--bg-1);
   color: var(--fg);
+}
+:host([frameless]) aside {
+  border: 0;
+  border-radius: 0;
+}
+:host([frameless]) aside > header {
+  padding: 0;
+  border: 0;
+}
+:host([frameless]) aside > .body {
+  padding: 0;
+  scroll-padding: 0;
 }
 dialog {
   position: fixed;

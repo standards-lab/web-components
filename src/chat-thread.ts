@@ -129,7 +129,9 @@ function end(frame: HTMLElement) {
  * show too, each collapsed in a native details; otherwise they are hidden. A reasoning item's line
  * carries its summary after its kind and status, and its details holds its content alone; with a
  * summary and no content, the line stands alone, with nothing to expand. Item and part types the
- * thread doesn't know are skipped. Display-only: it sends no event and binds no key.
+ * thread doesn't know are skipped. A word longer than the thread's line breaks to fit, except in a
+ * Markdown table, whose cells keep their words whole and which scrolls sideways in its own box when
+ * wider than the thread. Display-only: it sends no event and binds no key.
  *
  * The items are an ordered list of articles, not a log: order is the thread's meaning, and a list
  * tells assistive technology how many items there are and where each sits. A log's live region

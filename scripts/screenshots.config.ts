@@ -1,11 +1,12 @@
 // The capture description web-tooling's web-screenshots bin reads for mise run screenshots: each
 // specimen page under examples/, whole in tiles; the drawer's page in its viewport at a wide and a
-// narrow width in four states, and its modal drawer open at the wide width, then with its Close
-// reached by Tab and its hint shown; the settings' page whole, then with the Settings dialog opened
-// by S, wide and narrow, focus in its rows; the shortcuts' page whole, then with the Help dialog
-// opened by ?, its Close reached by Tab and its hint shown; the palette, space, and type facets at
-// the foundation's defaults; --all's profiles; each page's registered profiles; and the repository
-// served as the browser tier serves it.
+// narrow width in four states, docked and frameless, frameless and open below the dock, and its
+// modal drawer open at the wide width, then with its Close reached by Tab and its hint shown; the
+// settings' page whole, then with the Settings dialog opened by S, wide and narrow, focus in its
+// rows; the shortcuts' page whole, then with the Help dialog opened by ?, its Close reached by Tab
+// and its hint shown; the palette, space, and type facets at the foundation's defaults; --all's
+// profiles; each page's registered profiles; and the repository served as the browser tier serves
+// it.
 
 import type {
   DescribedPage,
@@ -93,12 +94,36 @@ const pressed =
     await then?.(page);
   };
 
+const frameless: Step = async (page) => {
+  await page.evaluate(`(async () => {
+    document.querySelector("#frameless").click();
+    await document.querySelector("#documents").updateComplete;
+  })()`);
+};
+
 const drawerStates: DescribedState[] = [
   {
     name: "drawer-docked",
     caption: "the drawer, docked at 48rem and wider",
     viewport: docked,
     full: false,
+  },
+  {
+    name: "drawer-frameless",
+    caption: "the drawer, docked and frameless at 48rem and wider",
+    viewport: docked,
+    full: false,
+    open: frameless,
+  },
+  {
+    name: "drawer-frameless-open",
+    caption: "the drawer, frameless and open below 48rem, its frame and heading kept",
+    viewport: undocked,
+    full: false,
+    open: async (page) => {
+      await frameless(page);
+      await openedByEnter("ltr")(page);
+    },
   },
   {
     name: "drawer-closed",

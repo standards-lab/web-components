@@ -339,6 +339,69 @@ describe("chat thread", { timeout: 60_000 }, () => {
     );
   });
 
+  test("in a narrow thread a table's cells keep their words whole and a wide table scrolls in its own box, while a paragraph's long word breaks to fit", async () => {
+    const word = "x".repeat(120);
+    const header = ["Item", "Quantity", "Description", "Supplier", "Warehouse", "Status"];
+    const text = [
+      word,
+      "",
+      `| ${header.join(" | ")} |`,
+      `|${" --- |".repeat(header.length)}`,
+      "| Widget | 12 | Bracket | Northwind | Central | Shipped |",
+    ].join("\n");
+    const measure = (
+      width: string,
+    ): Promise<{
+      frameScrolls: boolean;
+      tableScrolls: boolean;
+      tableInside: boolean;
+      paragraphLines: number;
+      paragraphInside: boolean;
+      cells: [string, number][];
+    }> =>
+      page.evaluate(`(async () => {
+        const thread = Object.assign(document.createElement("sl-chat-thread"), {
+          items: [${JSON.stringify(assistant("msg_1", text))}],
+        });
+        thread.style.inlineSize = "${width}";
+        document.querySelector("main").replaceChildren(thread);
+        await thread.updateComplete;
+        const root = thread.shadowRoot;
+        const frame = root.querySelector(".frame");
+        const table = root.querySelector(".markdown table");
+        const paragraph = root.querySelector(".markdown p");
+        const lines = (element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return new Set(
+            [...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top)),
+          ).size;
+        };
+        const right = frame.getBoundingClientRect().left + frame.clientLeft + frame.clientWidth;
+        return {
+          frameScrolls: frame.scrollWidth > frame.clientWidth,
+          tableScrolls: table.scrollWidth > table.clientWidth,
+          tableInside: table.getBoundingClientRect().right <= right + 0.5,
+          paragraphLines: lines(paragraph),
+          paragraphInside: paragraph.getBoundingClientRect().right <= right + 0.5,
+          cells: [...table.querySelectorAll("th, td")].map((cell) => [cell.textContent, lines(cell)]),
+        };
+      })()`);
+    const narrow = await measure("16rem");
+    assert.equal(narrow.frameScrolls, false, "the thread never widens");
+    assert.equal(narrow.tableScrolls, true, "the table scrolls sideways");
+    assert.equal(narrow.tableInside, true, "the table's box stays inside the thread");
+    assert.ok(narrow.paragraphLines > 1, `the long word wraps: ${narrow.paragraphLines}`);
+    assert.equal(narrow.paragraphInside, true);
+    assert.deepEqual(
+      narrow.cells.filter(([, lines]) => lines !== 1),
+      [],
+      "each one-word cell is one line, its word whole",
+    );
+    const wide = await measure("80rem");
+    assert.deepEqual([wide.frameScrolls, wide.tableScrolls], [false, false]);
+  });
+
   test("a reasoning item's summary is on its line, after the kind, and its content alone inside", async () => {
     const view = await shown({
       verbose: true,

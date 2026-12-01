@@ -304,6 +304,82 @@ describe("drawer", { timeout: 60_000 }, () => {
     );
   });
 
+  const frame = (): Promise<{
+    aside: string[];
+    header: number[];
+    body: string;
+    child: number[];
+    host: number[];
+  }> =>
+    page.evaluate(`(() => {
+      const drawer = document.querySelector("sl-drawer");
+      const root = drawer.shadowRoot;
+      const aside = getComputedStyle(root.querySelector("aside"));
+      const header = root.querySelector("header").getBoundingClientRect();
+      const child = document.querySelector("#filter").getBoundingClientRect();
+      const host = drawer.getBoundingClientRect();
+      return {
+        aside: [aside.borderTopWidth, aside.borderInlineStartWidth, aside.borderTopLeftRadius],
+        header: [header.width, header.height],
+        body: getComputedStyle(root.querySelector(".body")).padding,
+        child: [child.left, child.top],
+        host: [host.left, host.top],
+      };
+    })()`);
+
+  test("docked and frameless, the aside draws no border, radius, or padding, its heading visually hidden and still its name", async () => {
+    await mount(WIDE, {}, "", HEIGHT, { attributes: "frameless" });
+    const { host, ...shown } = await frame();
+    assert.deepEqual(shown, {
+      aside: ["0px", "0px", "0px"],
+      header: [1, 1],
+      body: "0px",
+      child: host,
+    });
+    assert.deepEqual(await headings(), {
+      texts: ["Documents"],
+      inWrapper: true,
+      visible: true,
+      labelledby: "title",
+      label: null,
+    });
+    assert.deepEqual(await exposed("complementary"), ["Documents"]);
+    assert.deepEqual(await exposed("heading"), ["Documents"]);
+  });
+
+  test("frameless reflects from the property, and removed the docked aside's frame and visible heading return", async () => {
+    await mount(WIDE);
+    const framed = await frame();
+    assert.notEqual(framed.aside[0], "0px");
+    assert.ok(framed.header[1] > 1, "the header takes a row");
+    await page.evaluate(`document.querySelector("sl-drawer").frameless = true`);
+    await page.evaluate(`document.querySelector("sl-drawer").updateComplete`);
+    assert.equal(
+      await page.evaluate(`document.querySelector("sl-drawer").hasAttribute("frameless")`),
+      true,
+    );
+    assert.deepEqual((await frame()).header, [1, 1]);
+    await page.evaluate(`document.querySelector("sl-drawer").frameless = false`);
+    await page.evaluate(`document.querySelector("sl-drawer").updateComplete`);
+    assert.deepEqual(await frame(), framed);
+  });
+
+  test("frameless, the modal drawer keeps its frame's padding and its visible heading", async () => {
+    await mount(NARROW, {}, "", HEIGHT, { attributes: "frameless" });
+    await openByKeyboard();
+    const shown: { header: number; body: string } = await page.evaluate(`(() => {
+      const root = document.querySelector("sl-drawer").shadowRoot;
+      return {
+        header: root.querySelector("header").getBoundingClientRect().height,
+        body: getComputedStyle(root.querySelector(".body")).padding,
+      };
+    })()`);
+    assert.ok(shown.header > 1, `the header takes a row: ${shown.header}`);
+    assert.notEqual(shown.body, "0px");
+    assert.deepEqual(await exposed("dialog"), ["Documents"]);
+    assert.equal((await read()).focused, "drawer h2");
+  });
+
   for (const [mode, width] of [
     ["docked", WIDE],
     ["drawer", NARROW],

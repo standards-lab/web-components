@@ -40,8 +40,11 @@ the tests measure as they do.
   swaps only the wrapper, so the slotted content is never moved, disconnected, or re-created: an
   open drawer docks, and docked content becomes a closed drawer. It slides only when the reader
   allows motion. `modal`, a reflected boolean, makes it the modal dialog at every width, ignoring
-  `dock`; setting or removing it is a switch too, so it closes an open drawer silently. Its mode is
-  the custom state `docked` or `drawer`, which a page may style.
+  `dock`; setting or removing it is a switch too, so it closes an open drawer silently.
+  `frameless`, a reflected boolean, draws the docked aside with no border, radius, or padding and
+  hides its heading visually, still the aside's accessible name; the modal drawer keeps its frame
+  and visible heading either way. Its mode is the custom state `docked` or `drawer`, which a page
+  may style.
 - `./shortcuts.js`: `sl-shortcuts`, the page's keyboard shortcuts for a help dialog, as a plain-text
   table of Keys and Action: exactly what the foundation's `bindings(dialog)` gives for the dialog
   that holds it, `bindings(null)` outside one, in its order, each key in a `kbd` as the keys
@@ -183,8 +186,9 @@ screenshot script focuses the focus section's `[data-focus-start]` mark, which t
 script, then presses Tab as many times as the mark's value says, so `:focus-visible` matches. A page
 whose component draws its own frame drops the dashed one, so a capture shows the component's frame
 alone. The drawer's mode is the viewport's, so its page is an app's frame instead, its states the
-page's at two widths: docked at 1280px, and closed, open, and open right to left at 480px. Its
-Outline drawer is `modal`, and its captures open it at 1280px, then reach its Close by Tab. The
-settings and shortcuts captures add each page's dialog, opened by its key. The specimen pages link
-the foundation's `page-full.css` and import its `register-full.js`, so a profile applies by its
-attribute on the root.
+page's at two widths: docked, and docked and frameless, at 1280px, and closed, open, open right to
+left, and frameless and open at 480px; its Frameless checkbox sets the Documents drawer's
+`frameless`. Its Outline drawer is `modal`, and its captures open it at 1280px, then reach its
+Close by Tab. The settings and shortcuts captures add each page's dialog, opened by its key. The
+specimen pages link the foundation's `page-full.css` and import its `register-full.js`, so a
+profile applies by its attribute on the root.

@@ -4,7 +4,13 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0] - 2026-11-30
+
+### Added
+
+- `sl-drawer`'s `frameless` attribute, which draws the docked aside with no border, radius, or
+  padding and hides its heading visually, still the aside's accessible name; the modal drawer keeps
+  its frame and visible heading.
 
 ### Changed
 
@@ -26,6 +32,11 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
   lists `.agent/state/` in place of `.claude/briefs/`, and the tools check `.agent/`.
 - The demo pages are the example pages: `demo/` is `examples/`, `mise run demo` is
   `mise run examples`, and their stylesheet is `examples/examples.css`, in the `examples` layer.
+
+### Fixed
+
+- In `sl-chat-thread`, a Markdown table's cells keep their words whole, no longer breaking them
+  mid-word, and a table wider than the thread scrolls sideways in its own box.
 
 ## [0.2.0] - 2026-11-22
 
@@ -93,5 +104,6 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.3.0]: https://github.com/standards-lab/web-components/releases/tag/v0.3.0
 [0.2.0]: https://github.com/standards-lab/web-components/releases/tag/v0.2.0
 [0.1.0]: https://github.com/standards-lab/web-components/releases/tag/v0.1.0

@@ -107,6 +107,9 @@ layout each one promises.
 - A function's name and a call's id, a `call_` id of 37 characters as a rule, move to the next line
   whole and break anywhere only when longer than the line, so a narrow thread shows them whole
   inside its frame. Inline code in a reply keeps whole the same way rather than break at a hyphen.
+- A reply's word longer than its line breaks anywhere, except in a table: the table's cells keep
+  their words whole, and a table wider than the thread scrolls sideways in its own box, as a code
+  block does, so the thread never widens.
 - A refusal's rule is in the warning hue, so it reads apart from the answer and from a quotation's
   neutral rule.
 - A streaming status's dot pulses unless motion is reduced.
@@ -114,6 +117,9 @@ layout each one promises.
 ## Drawer
 
 - `--drawer-from` is the edge the drawer hides past, by the writing direction.
+- A `frameless` docked aside drops its border, its radius, and the header's and body's padding, so
+  the children sit flush in the host's box; its header is visually hidden, a one-pixel clipped box
+  that takes no row, and its heading still names the aside.
 - The label takes the step the foundation gives an `h4`, `--text-l`: the heading of a contained
   surface, one above the body text and the entries' names it heads and two below a page's section
   `h2`, so it never competes with the page's `h1` or `h2`.

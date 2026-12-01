@@ -95,6 +95,7 @@ summary,
   display: block;
   max-inline-size: max-content;
   overflow-x: auto;
+  overflow-wrap: normal;
 }
 .refusal {
   padding-inline-start: var(--space-s);
