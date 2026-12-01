@@ -48,10 +48,11 @@ each sheet is laid out as it is.
 
 - An update follows the newest item when the frame was at its end before it, showed no items yet,
   or the update adds a user's message, the newest or the one before the reply's first text when the
-  consumer adds both at once. At its end is measured against the scroll height now and the one last
-  seen, either: content grown since the last update, the slotted children or an image, that the
-  observer hasn't yet followed, would otherwise leave a delta arriving before its callback reading
-  the reader as scrolled up, and the follow would stop.
+  consumer adds both at once. The frame is at its end when it is at the end of either the scroll
+  height now or the one last seen. Measured against the height now alone, content that grew since
+  the last update and that the observer hasn't followed yet, such as the slotted children or an
+  image, would make a delta arriving before the observer's callback read the reader as scrolled
+  up, and the thread would stop following.
 - The last item growing with no update, a details opened in it or an image that loads, is watched by
   a `ResizeObserver` on the frame's content rather than the details' `toggle` event: it sees every
   cause and leaves the details toggling natively. Its callback runs after layout, so the reader's
@@ -60,15 +61,16 @@ each sheet is laid out as it is.
   reader short of the new end, measures the next growth of the last item against the end as it now
   is. The scroll leaves the content's size alone, so it never loops the observer.
 - The `after` slot sits in a box of its own after the list, which the same observer watches, and
-  the growth it follows is the last item's and that box's together. The box is hidden while no
-  element is assigned, set on `slotchange` rather than rendered, so its padding takes no room and
-  its first child shows through the observer, followed as any growth is.
+  the growth it follows is the last item's and that box's together. The thread hides the box while
+  no element is assigned to the slot, setting `hidden` on `slotchange` rather than in its render,
+  so an empty box's padding takes no room and the first child slotted reaches the observer as a
+  growth it follows.
 - Connected again, the frame is measured and observed anew, so the observer's first callback finds
   the content as the reader does and scrolls nothing on its own. Detached, the frame has no layout
   to follow or measure.
-- A sub-agent result is checked before it renders: its name and status must be non-empty text, and
-  its id, link, label, content, and error text where given, or it is skipped as an unknown item is.
-  Its status is text to show, not an `ItemStatus`, so an app passes its own states through.
+- A sub-agent result is checked before it renders, and one that fails the check
+  ([Components](components.md#conversation)) is skipped as an unknown item is. Its status is text
+  to show, not an `ItemStatus`, so an app passes its own states through.
 - A reasoning item's summary parts join into one run; a part with no text yet, as one just begun
   streaming, is no summary. The standalone line puts no whitespace before its kind, which would
   widen it past the summaries' marker.

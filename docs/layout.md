@@ -98,8 +98,8 @@ layout each one promises.
 
 - A user's message sits at the inline end, short of the full width, on the first elevated surface;
   the assistant's spans the list. Neither has a border: the thread's frame is the one. A user's
-  Markdown renders in the bubble as an answer's does, a single paragraph the one the plain text
-  was, so the bubble keeps its layout.
+  Markdown renders in the bubble as an answer's does, and a message of one paragraph renders as
+  its plain text did, so the bubble keeps its layout.
 - A reasoning item with nothing to expand is a paragraph whose gutter is an inline list item with
   the summaries' own disclosure marker, undrawn, so its kind lines up with theirs. The gutter is
   hidden from the accessibility tree, so no marker is read for a disclosure that isn't one.
