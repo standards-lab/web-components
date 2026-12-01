@@ -61,6 +61,12 @@ the behavior and layout each one holds to.
   case.
 - `shortcut-dialogs.test.ts` runs on the example pages that carry the Settings and Help pattern, so
   the README's markup is held to working with the components.
+- `dialog-focus.test.ts` reads the example pages from `examples/`, as `themes.test.ts` does, and
+  finds each page's `dialog` and `sl-drawer` elements in it, so a dialog a page gains is covered
+  with no edit. It runs at 390px, where a drawer is modal, opens each by its opener, or by
+  `showModal()` or `show()` with none, and finds the expected focus by walking the dialog's flat
+  tree, slotted children and shadow roots, for its first field, radio, or tree row; a last case
+  pins that the pages hold both a native dialog and a drawer, so an empty read can't pass.
 
 ## Components
 

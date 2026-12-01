@@ -57,7 +57,7 @@ the foundation's `page.css`:
 - `./pagination.js`: `sl-pagination`, a page of entries between its summary and its controls.
 - `./drawer.js`: `sl-drawer`, its children docked inline on a wide viewport, in a modal drawer
   below, or in the modal drawer at every width with `modal`; `frameless` docks them with no frame
-  and no visible heading.
+  and no visible heading, and `initial-focus` names the child the modal drawer opens on.
 - `./shortcuts.js`: `sl-shortcuts`, the keyboard shortcuts of the dialog that holds it, as a table.
 - `./settings.js`: `sl-settings`, the reader's theme and keyboard settings, applied and stored at
   once.

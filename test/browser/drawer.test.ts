@@ -762,6 +762,43 @@ describe("drawer", { timeout: 60_000 }, () => {
     });
   }
 
+  for (const [how, attributes, focused] of [
+    ["naming its filter", 'initial-focus="filter"', "filter"],
+    ["naming no control", "", "drawer h2"],
+    ["naming an id no child has", 'initial-focus="absent"', "drawer h2"],
+  ] as const) {
+    test(`with initial-focus ${how}, the modal drawer opens on ${focused}, never Close`, async () => {
+      await mount(NARROW, {}, "", HEIGHT, { attributes });
+      await openByKeyboard();
+      const shown = await read();
+      assert.deepEqual([shown.dialogOpen, shown.modal, shown.focused], [true, true, focused]);
+      await press("Escape", 27);
+      await closedHeard(1);
+      assert.equal((await read()).focused, "opener", "Escape returns focus to the opener");
+    });
+  }
+
+  test("with initial-focus naming its filter, the docked drawer takes no focus, connected or shown", async () => {
+    await page.evaluate(`document.activeElement?.blur()`);
+    await mount(WIDE, {}, "", HEIGHT, { attributes: 'initial-focus="filter"' });
+    assert.equal((await read()).focused, null, "connecting takes no focus");
+    await page.evaluate(`document.querySelector("sl-drawer").show()`);
+    const shown = await read();
+    assert.deepEqual([shown.mode, shown.open, shown.focused], ["docked", false, null]);
+  });
+
+  test("the initial-focus attribute sets the initialFocus property, empty by default", async () => {
+    await mount(NARROW);
+    const values: [string, string] = await page.evaluate(`(async () => {
+      const drawer = document.querySelector("sl-drawer");
+      const before = drawer.initialFocus;
+      drawer.setAttribute("initial-focus", "filter");
+      await drawer.updateComplete;
+      return [before, drawer.initialFocus];
+    })()`);
+    assert.deepEqual(values, ["", "filter"]);
+  });
+
   for (const [width, height] of [
     [480, 800],
     [375, 667],

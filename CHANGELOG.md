@@ -8,6 +8,12 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 
 ### Added
 
+- `sl-drawer`'s `initial-focus` attribute, the `initialFocus` property: the id of a child control
+  the modal drawer focuses as it opens, in place of its heading. With no child of that id it opens
+  on its heading, and docked it focuses nothing. The drawer specimen's Documents drawer names its
+  filter.
+- A browser test that opens every example page's dialogs and drawers and checks each opens on its
+  first control that edits or chooses, or else its heading, and never on Close.
 - `sl-pagination`'s `before` slot: children slotted as `before` sit on lines of their own between
   the summary and the entries, outside the page that scrolls.
 

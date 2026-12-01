@@ -207,9 +207,7 @@ describe("themes", { timeout: 120_000 }, () => {
     const presses: number = await page.evaluate(
       name === "drawer"
         ? `(async () => {
-          const drawer = document.querySelector("sl-drawer");
-          drawer.dock = "999rem";
-          await drawer.updateComplete;
+          const drawer = document.querySelector("sl-drawer[modal]");
           drawer.show();
           await drawer.updateComplete;
           const dialog = drawer.shadowRoot.querySelector("dialog");
