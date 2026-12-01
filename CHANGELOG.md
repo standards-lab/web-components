@@ -4,7 +4,13 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-01
+
+This minor release breaks a consumer on web-foundation 0.4: the foundation peer is `^0.5.0`. It
+also changes how the frameless lists lay out: `sl-pagination`, `sl-document-list`, and
+`sl-search-results` scroll their list inside a host whose height is held, where the page scrolled
+past them, and `sl-pagination` insets its list and the rows around it by `--focus-reach`, so a page
+that measured or padded around them checks its layout.
 
 ### Added
 
@@ -154,6 +160,7 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.4.0]: https://github.com/standards-lab/web-components/releases/tag/v0.4.0
 [0.3.0]: https://github.com/standards-lab/web-components/releases/tag/v0.3.0
 [0.2.0]: https://github.com/standards-lab/web-components/releases/tag/v0.2.0
 [0.1.0]: https://github.com/standards-lab/web-components/releases/tag/v0.1.0
