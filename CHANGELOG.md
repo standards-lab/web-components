@@ -6,9 +6,23 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 
 ## [Unreleased]
 
+### Added
+
+- `sl-pagination`'s `before` slot: children slotted as `before` sit on lines of their own between
+  the summary and the entries, outside the page that scrolls.
+
 ### Changed
 
 - The repository's tooling takes pnpm 12.25.1 and globals 17.15.0.
+- `sl-pagination`, `sl-document-list`, and `sl-search-results` fill a host whose height is held,
+  by a size on the host or a sized flex or grid parent, and scroll their list inside it, the
+  summary, the status line, and the pagination's controls staying in view; unheld, each is as tall
+  as its content. Each is a flex column, and its list is inset by the focus outline's reach, with
+  the rows above and below it, so a focused item's outline stays whole inside the scroller.
+- `sl-document-list`'s status line, when it doesn't join the summary, sits in the pagination's
+  `before` slot, so it stays in view as the entries scroll.
+- The specimen pages' narrow section is 390px wide, the narrow case at text 100%, in place of
+  20rem.
 
 ## [0.3.0] - 2026-11-30
 

@@ -122,6 +122,9 @@ function count(shown: number, total: number): string {
  * the query, the state, and the matches as it learns them, as before, an empty answer included,
  * and needs no second query property; one that filters the matches shown by a new query sets them
  * again with it.
+ *
+ * Held to a height, by a size on the host or a sized flex or grid parent, the matches scroll
+ * under the status line, which stays in view; unheld, the results are as tall as their content.
  */
 export class SearchResults extends LitElement {
   static styles = [reset, elements, utilities, styles];

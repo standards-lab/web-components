@@ -19,8 +19,10 @@ the tests measure as they do.
   any parent, a shrink-to-fit one too, and stays inside its box down to 16rem, its supported minimum
   width.
 - `./pagination.js`: `sl-pagination`, a page of entries between its summary and its controls, a
-  `status` slot running on after the summary's text; it dispatches `page-change` and
-  `page-size-change`.
+  `status` slot running on after the summary's text, and a `before` slot on lines of its own
+  between the summary and the entries; it dispatches `page-change` and `page-size-change`. Held to
+  a height, the entries scroll while the summary, the `before` slot, and the controls stay in
+  view; unheld, it is as tall as its content.
 - `./drawer.js`: `sl-drawer`, its children in the default slot, in one of two shadow wrappers by
   the viewport. At `dock`, a CSS length, 48rem by default, and wider, read in the media query
   `(width < <dock>)` so that exactly `dock` docks, they sit in an `aside` docked inline as an
@@ -129,14 +131,18 @@ the tests measure as they do.
   case-insensitively as text for the query the matches were set with; its count names that query
   too, and says how many of a paged search's `total` it shows, while any are shown, and with none,
   "No matches" names the query the empty matches were set with; it dispatches `open` with a
-  match's id, and has loading and error states. It exports its match type and binds no key.
+  match's id, and has loading and error states. Held to a height, the matches scroll under the
+  status line, which stays in view; unheld, the results are as tall as their content. It exports
+  its match type and binds no key.
 - `./document-list.js`: `sl-document-list`, a page of documents composed of the components above,
   an `sl-entry` per document inside one `sl-pagination`, whose properties it takes under the same
   names and hands through; it frames the selected document's entry, hands a document's
   `status_tone` to its entry as its status tone, and has empty, loading, and error states, said
   on the pagination's summary line when it shows one. The entry's `open` and the pagination's
   `page-change` and `page-size-change` reach its listener as their parts sent them; it dispatches
-  none of its own. It exports its document type and binds no key.
+  none of its own. Held to a height, the entries scroll inside the pagination while its summary,
+  the status line, and its controls stay in view; unheld, it is as tall as its content. It exports
+  its document type and binds no key.
 
 ## Conversation
 
@@ -188,8 +194,9 @@ which the settings and shortcuts pages carry too. `examples/glyphs.js` fills the
 markers. Each component has a specimen page, `examples/<name>.html`, for `status-badge`, `entry`,
 `pagination`, `artifact-viewer`, `chat-thread`, `composer`, `upload-dropzone`, `stage-timeline`,
 `event-log`, `search-results`, `document-list`, `drawer`, `settings`, and `shortcuts`. A specimen
-page shows every state of its component, labelled, then again in a section 20rem wide, and, for a
-component that holds a control, one instance reached by the keyboard to show its focus ring: the
+page shows every state of its component, labelled, then again in a section 390px wide, the
+narrow case at text 100%, and, for a component that holds a control, one instance reached by the
+keyboard to show its focus ring: the
 screenshot script focuses the focus section's `[data-focus-start]` mark, which takes focus only by
 script, then presses Tab as many times as the mark's value says, so `:focus-visible` matches. A page
 whose component draws its own frame drops the dashed one, so a capture shows the component's frame

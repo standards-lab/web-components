@@ -44,8 +44,14 @@ export function summaryRange(
  * "Showing X–Y of N" summary and the controls: a page size selector, labelled by the `label` slot
  * ("Page Size" by default), previous and next buttons, and an editable page number clamped to the
  * page count. A child in the `status` slot follows the summary's text on its line, shown only
- * while the summary is (see `summaryRange`). The properties are the envelope's fields; the element never changes its own page,
- * it sends `page-change` and `page-size-change` and the host sets the next page's fields.
+ * while the summary is (see `summaryRange`); a child in the `before` slot sits on its own lines
+ * between the summary and the entries. The properties are the envelope's fields; the element
+ * never changes its own page, it sends `page-change` and `page-size-change` and the host sets the
+ * next page's fields.
+ *
+ * Held to a height, by a size on the host or a sized flex or grid parent, the entries scroll
+ * between the summary and the `before` slot above and the controls below, which stay in view;
+ * unheld, it is as tall as its content.
  */
 export class Pagination extends LitElement {
   static styles = [reset, elements, utilities, styles];
@@ -145,7 +151,8 @@ export class Pagination extends LitElement {
     const count = this.pageCount;
     return html`
       ${this.#renderSummary()}
-      <slot></slot>
+      <div class="before"><slot name="before"></slot></div>
+      <div class="page"><slot></slot></div>
       <div class="pagination">
         <label class="page-size">
           <span class="page-size-label text-quiet-s text-nowrap"><slot name="label">Page Size</slot></span>

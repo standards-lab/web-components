@@ -647,7 +647,7 @@ describe("components", { timeout: 60_000 }, () => {
       }) })`,
     );
     for (const { profile, shown } of results) {
-      assert.ok(shown.length >= 2, `${profile}: entries at full width and at 20rem`);
+      assert.ok(shown.length >= 2, `${profile}: entries at full width and at 390px`);
       const firsts = new Set(shown.map(({ first }) => first));
       assert.ok(firsts.has("time"), `${profile}: a directory's meta, opened by its time`);
       for (const { name, sizes, first, starts, under } of shown) {
@@ -669,7 +669,7 @@ describe("components", { timeout: 60_000 }, () => {
     }
   });
 
-  test("at 20rem, the entry's wrapped lines, its status's and its meta's, step by its row gap, in every profile", async () => {
+  test("at 390px, the entry's wrapped lines, its status's and its meta's, step by its row gap, in every profile", async () => {
     const measure = `() => ({ wrapped: (${ENTRIES})(".narrow").flatMap((entry) => {
       const root = entry.shadowRoot;
       const rowGap = parseFloat(getComputedStyle(root.querySelector(".entry")).rowGap);
@@ -705,7 +705,7 @@ describe("components", { timeout: 60_000 }, () => {
       for (const { profile, wrapped } of await measureSpecimen<{
         wrapped: { name: string; rowGap: number; steps: number[] }[];
       }>(specimen, measure)) {
-        assert.ok(wrapped.length > 0, `${specimen} under ${profile}: a meta row wraps at 20rem`);
+        assert.ok(wrapped.length > 0, `${specimen} under ${profile}: a meta row wraps at 390px`);
         for (const { name, rowGap, steps } of wrapped) {
           for (const step of steps) {
             assert.ok(
@@ -718,7 +718,7 @@ describe("components", { timeout: 60_000 }, () => {
     }
   });
 
-  test('at 20rem, "brand-guide.pdf" renders on one line, in every profile', async () => {
+  test('at 390px, "brand-guide.pdf" renders on one line, in every profile', async () => {
     const measure = `() => ({ lines: (${ENTRIES})(".narrow")
       .filter((entry) => entry.item.name === "brand-guide.pdf")
       .map((entry) => (${LINES})(entry.shadowRoot.querySelector(".name"))) })`;
@@ -727,7 +727,7 @@ describe("components", { timeout: 60_000 }, () => {
         specimen,
         measure,
       )) {
-        assert.ok(lines.length > 0, `${specimen} under ${profile}: brand-guide.pdf at 20rem`);
+        assert.ok(lines.length > 0, `${specimen} under ${profile}: brand-guide.pdf at 390px`);
         for (const count of lines) {
           assert.equal(count, 1, `${specimen} under ${profile}: brand-guide.pdf on ${count} lines`);
         }
@@ -735,7 +735,7 @@ describe("components", { timeout: 60_000 }, () => {
     }
   });
 
-  test("at 20rem, each meta value, the size and the time's date and clock, renders on one line, in every profile", async () => {
+  test("at 390px, each meta value, the size and the time's date and clock, renders on one line, in every profile", async () => {
     const measure = `() => ({ shown: (${ENTRIES})(".narrow").map((entry) => {
       const root = entry.shadowRoot;
       const time = root.querySelector("time");
@@ -751,7 +751,7 @@ describe("components", { timeout: 60_000 }, () => {
       for (const { profile, shown } of await measureSpecimen<{
         shown: { name: string; parts: string[]; lines: Lines[] }[];
       }>(specimen, measure)) {
-        assert.ok(shown.length > 0, `${specimen} under ${profile}: an entry at 20rem`);
+        assert.ok(shown.length > 0, `${specimen} under ${profile}: an entry at 390px`);
         for (const { name, parts, lines } of shown) {
           const where = `${specimen} under ${profile}, ${name}`;
           assert.deepEqual(parts, ["date", "clock"], `${where}: the time's parts`);
@@ -835,7 +835,7 @@ describe("components", { timeout: 60_000 }, () => {
     }
   });
 
-  test("at 20rem, the pagination's label and page count keep to one line, and its steps to one control's height, in every profile", async () => {
+  test("at 390px, the pagination's label and page count keep to one line, and its steps to one control's height, in every profile", async () => {
     const results = await measureSpecimen<{
       shown: { label: number; count: number | null; steps: number[]; control: number }[];
     }>(
@@ -854,7 +854,7 @@ describe("components", { timeout: 60_000 }, () => {
       }) })`,
     );
     for (const { profile, shown } of results) {
-      assert.ok(shown.length > 0, `${profile}: a pagination at 20rem`);
+      assert.ok(shown.length > 0, `${profile}: a pagination at 390px`);
       for (const { label, count, steps, control } of shown) {
         assert.equal(label, 1, `${profile}: "Page Size" on ${label} lines`);
         if (count !== null) assert.equal(count, 1, `${profile}: the page count on ${count} lines`);
@@ -925,7 +925,7 @@ describe("components", { timeout: 60_000 }, () => {
     }
   });
 
-  test("at 20rem, every state keeps within the column, a long name wrapping inside its entry, in every profile", async () => {
+  test("at 390px, every state keeps within the column, a long name wrapping inside its entry, in every profile", async () => {
     const measure = `() => {
       const list = document.querySelector(".narrow .states");
       return {
@@ -960,7 +960,7 @@ describe("components", { timeout: 60_000 }, () => {
           overflow <= 0,
           `${specimen} under ${profile}: the states overflow the column by ${overflow}`,
         );
-        assert.ok(spills.length > 0, `${specimen} under ${profile}: an entry at 20rem`);
+        assert.ok(spills.length > 0, `${specimen} under ${profile}: an entry at 390px`);
         for (const { name, by, status } of spills) {
           assert.ok(
             by <= 0.5,
@@ -1345,7 +1345,7 @@ describe("components", { timeout: 60_000 }, () => {
 
   const VIEWERS = `(section) => [...document.querySelectorAll(section + " sl-artifact-viewer")]`;
 
-  test("the artifact viewer's specimen renders every state, at full size or held, within 20rem, in every profile", async () => {
+  test("the artifact viewer's specimen renders every state, at full size or held, within 390px, in every profile", async () => {
     const measure = `() => {
       const list = document.querySelector(".narrow .states");
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -1406,7 +1406,7 @@ describe("components", { timeout: 60_000 }, () => {
         scrolls,
         outside,
       } of shown) {
-        const where = `${profile}, ${name}${narrow ? " at 20rem" : ""}`;
+        const where = `${profile}, ${name}${narrow ? " at 390px" : ""}`;
         assert.equal(header, !noHeader, `${where}: a header unless no-header`);
         assert.ok(content, `${where}: a region, a note, or a native element`);
         assert.equal(held, name === "run.log", `${where}: only run.log is held`);
@@ -1424,7 +1424,7 @@ describe("components", { timeout: 60_000 }, () => {
         `${profile}: run.log twice in the states and once focused`,
       );
       const [json] = shown.filter(({ name, narrow }) => name === "run.json" && narrow);
-      assert.ok(json.sideways, `${profile}: run.json's id line scrolls sideways at 20rem`);
+      assert.ok(json.sideways, `${profile}: run.json's id line scrolls sideways at 390px`);
       assert.equal(
         shown.filter(({ noHeader }) => noHeader).length,
         14,
@@ -1466,7 +1466,7 @@ describe("components", { timeout: 60_000 }, () => {
 
   const THREADS = `(section) => [...document.querySelectorAll(section + " sl-chat-thread")]`;
 
-  test("the chat thread's specimen renders every state, at full size or held, within 20rem, its ids whole, in every profile", async () => {
+  test("the chat thread's specimen renders every state, at full size or held, within 390px, its ids whole, in every profile", async () => {
     const measure = `() => {
       const list = document.querySelector(".narrow .states");
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -1529,19 +1529,19 @@ describe("components", { timeout: 60_000 }, () => {
         shown.filter((thread) => thread.narrow === narrow).flatMap((thread) => thread.wrapped);
       assert.deepEqual(wrapped(false), [], `${profile}: wrapped at full width`);
       assert.ok(
-        wrapped(true).includes("lookup_document_metadata_and_extracted_chunks"),
-        `${profile}: the long call's name wraps at 20rem`,
+        wrapped(true).includes("lookup_document_metadata_and_extracted_chunks_by_run_and_stage"),
+        `${profile}: the long call's name wraps at 390px`,
       );
       assert.equal(
         shown.filter(({ held }) => held).length,
         11,
-        `${profile}: the long content, the two streamed, and the slotted form, twice each in the states and at 20rem, and the long content once focused`,
+        `${profile}: the long content, the two streamed, and the slotted form, twice each in the states and at 390px, and the long content once focused`,
       );
       for (const [
         index,
         { narrow, frame, held, height, scrolls, outside, broken },
       ] of shown.entries()) {
-        const where = `${profile}, thread ${index}${narrow ? " at 20rem" : ""}`;
+        const where = `${profile}, thread ${index}${narrow ? " at 390px" : ""}`;
         assert.ok(frame, `${where}: a frame`);
         if (held) {
           assert.ok(Math.abs(height - 16) < 0.01, `${where}: held to ${height}rem, not 16rem`);
@@ -1586,7 +1586,7 @@ describe("components", { timeout: 60_000 }, () => {
   });
   const COMPOSERS = `(section) => [...document.querySelectorAll(section + " sl-composer")]`;
 
-  test("the composer's specimen renders every state within 20rem, its field grown to its text up to eight lines, in every profile", async () => {
+  test("the composer's specimen renders every state within 390px, its field grown to its text up to eight lines, in every profile", async () => {
     const measure = `() => {
       const list = document.querySelector(".narrow .states");
       const shown = (${COMPOSERS})("main").map((composer) => {
@@ -1643,13 +1643,13 @@ describe("components", { timeout: 60_000 }, () => {
       assert.equal(
         shown.filter(({ scrolls }) => scrolls).length,
         2,
-        `${profile}: the fourteen lines' field scrolls, in the states and at 20rem`,
+        `${profile}: the fourteen lines' field scrolls, in the states and at 390px`,
       );
       for (const [
         index,
         { narrow, busy, action, lines, oneLine, bottoms, outside, scrolls, sideways },
       ] of shown.entries()) {
-        const where = `${profile}, composer ${index}${narrow ? " at 20rem" : ""}`;
+        const where = `${profile}, composer ${index}${narrow ? " at 390px" : ""}`;
         assert.equal(action, busy ? "stop" : "send", `${where}: busy ${busy} shows ${action}`);
         assert.ok(lines >= 1 && lines <= 8, `${where}: the field is ${lines} lines tall`);
         if (scrolls)
@@ -1699,7 +1699,7 @@ describe("components", { timeout: 60_000 }, () => {
   });
   const DROPZONES = `(section) => [...document.querySelectorAll(section + " sl-upload-dropzone")]`;
 
-  test("the upload dropzone's specimen renders every state within 20rem, its names cut short and its sizes and labels whole, in every profile", async () => {
+  test("the upload dropzone's specimen renders every state within 390px, its names cut short and its sizes and labels whole, in every profile", async () => {
     const measure = `() => {
       const list = document.querySelector(".narrow .states");
       const lines = ${LINES};
@@ -1750,10 +1750,10 @@ describe("components", { timeout: 60_000 }, () => {
       assert.equal(
         shown.filter(({ over }) => over).length,
         2,
-        `${profile}: the drag-over state, in the states and at 20rem`,
+        `${profile}: the drag-over state, in the states and at 390px`,
       );
       for (const [index, { narrow, zone, outside, broken, heights }] of shown.entries()) {
-        const where = `${profile}, dropzone ${index}${narrow ? " at 20rem" : ""}`;
+        const where = `${profile}, dropzone ${index}${narrow ? " at 390px" : ""}`;
         assert.ok(zone, `${where}: a zone`);
         assert.deepEqual(outside, [], `${where}: parts outside the dropzone`);
         assert.deepEqual(broken, [], `${where}: broken across lines`);
@@ -1803,7 +1803,7 @@ describe("components", { timeout: 60_000 }, () => {
 
   const TIMELINES = `(section) => [...document.querySelectorAll(section + " sl-stage-timeline")]`;
 
-  test("the stage timeline's specimen renders every state within 20rem, its names, labels, and times whole, in every profile", async () => {
+  test("the stage timeline's specimen renders every state within 390px, its names, labels, and times whole, in every profile", async () => {
     const measure = `() => {
       const list = document.querySelector(".narrow .states");
       const lines = ${LINES};
@@ -1843,7 +1843,7 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(shown.length, 11, `${profile}: four states twice, and the three fits`);
       for (const [index, { narrow, steps, outside, broken, heights, details }] of shown.entries()) {
-        const where = `${profile}, timeline ${index}${narrow ? " at 20rem" : ""}`;
+        const where = `${profile}, timeline ${index}${narrow ? " at 390px" : ""}`;
         assert.equal(steps, 5, `${where}: the stages`);
         assert.deepEqual(outside, [], `${where}: parts outside the timeline`);
         assert.deepEqual(broken, [], `${where}: broken across lines`);
@@ -1891,7 +1891,7 @@ describe("components", { timeout: 60_000 }, () => {
 
   const LOGS = `(section) => [...document.querySelectorAll(section + " sl-event-log")]`;
 
-  test("the event log's specimen renders every state, at full size or held, within 20rem, its types, times, labels, and values on one line, its identifiers' text whole, in every profile", async () => {
+  test("the event log's specimen renders every state, at full size or held, within 390px, its types, times, labels, and values on one line, its identifiers' text whole, in every profile", async () => {
     const measure = `() => {
       const list = document.querySelector(".narrow .states");
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -1949,13 +1949,13 @@ describe("components", { timeout: 60_000 }, () => {
       assert.equal(
         shown.filter(({ held }) => held).length,
         2,
-        `${profile}: the many events once in the states and once at 20rem`,
+        `${profile}: the many events once in the states and once at 390px`,
       );
       for (const [
         index,
         { narrow, frame, held, height, scrolls, outside, broken, identifiers },
       ] of shown.entries()) {
-        const where = `${profile}, log ${index}${narrow ? " at 20rem" : ""}`;
+        const where = `${profile}, log ${index}${narrow ? " at 390px" : ""}`;
         assert.ok(frame, `${where}: a frame`);
         if (held) {
           assert.ok(Math.abs(height - 16) < 0.01, `${where}: held to ${height}rem, not 16rem`);
@@ -2100,7 +2100,7 @@ describe("components", { timeout: 60_000 }, () => {
 
   const SEARCHES = `(section) => [...document.querySelectorAll(section + " sl-search-results")]`;
 
-  test("the search results' specimen renders every state within 20rem, their field labels whole, in every profile", async () => {
+  test("the search results' specimen renders every state within 390px, their field labels whole, in every profile", async () => {
     const measure = `() => {
       const list = document.querySelector(".narrow .states");
       const lines = ${LINES};
@@ -2150,7 +2150,7 @@ describe("components", { timeout: 60_000 }, () => {
         `${profile}: eleven states twice, the three fits, and the focus state`,
       );
       for (const [index, { narrow, fit, status, outside, broken, beside }] of shown.entries()) {
-        const where = `${profile}, results ${index}${narrow ? " at 20rem" : ""}`;
+        const where = `${profile}, results ${index}${narrow ? " at 390px" : ""}`;
         assert.ok(status, `${where}: a status line`);
         assert.deepEqual(outside, [], `${where}: parts outside the results`);
         assert.deepEqual(broken, [], `${where}: a field label broken across lines`);
@@ -2229,7 +2229,7 @@ describe("components", { timeout: 60_000 }, () => {
     return parts.filter(([, element]) => element !== null);
   }`;
 
-  test("the document list's specimen renders every state within 20rem, its sizes and clocks whole, in every profile", async () => {
+  test("the document list's specimen renders every state within 390px, its sizes and clocks whole, in every profile", async () => {
     const measure = `() => {
       const list = document.querySelector(".narrow .states");
       const lines = ${LINES};
@@ -2259,7 +2259,9 @@ describe("components", { timeout: 60_000 }, () => {
               .map((part) => part.textContent),
           ),
           starts: [...new Set(entries.map((entry) => Math.round(entry.getBoundingClientRect().left)))],
-          edge: Math.round(root.querySelector("sl-pagination").getBoundingClientRect().left),
+          edge: Math.round(
+            root.querySelector("sl-pagination").shadowRoot.querySelector(".page-size").getBoundingClientRect().left,
+          ),
         };
       });
       return { overflow: list.scrollWidth - list.clientWidth, shown };
@@ -2286,7 +2288,7 @@ describe("components", { timeout: 60_000 }, () => {
         index,
         { narrow, status, paginations, outside, spills, broken, starts, edge },
       ] of shown.entries()) {
-        const where = `${profile}, list ${index}${narrow ? " at 20rem" : ""}`;
+        const where = `${profile}, list ${index}${narrow ? " at 390px" : ""}`;
         assert.ok(status, `${where}: a status line`);
         assert.equal(paginations, 1, `${where}: one pagination`);
         assert.deepEqual(outside, [], `${where}: parts outside the list`);
@@ -2294,7 +2296,7 @@ describe("components", { timeout: 60_000 }, () => {
         assert.deepEqual(broken, [], `${where}: a size or a clock broken across lines`);
         assert.ok(
           starts.every((start) => start === edge),
-          `${where}: entries start at ${starts}, the pagination at ${edge}`,
+          `${where}: entries start at ${starts}, the pagination's controls at ${edge}`,
         );
       }
       assert.ok(

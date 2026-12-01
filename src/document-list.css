@@ -1,13 +1,16 @@
 /*
- * The document list's shadow-root sheet: the status line, on the pagination's summary line or
- * a line of its own, the utilities' status line, and the list of entries, a bare list.
+ * The document list's shadow-root sheet: a flex column holding the pagination, the status line, on
+ * the pagination's summary line or a line of its own in its `before` slot, the utilities' status
+ * line, and the list of entries, a bare list, in the pagination's scrolling page.
  * Unlayered, above the foundation's reset, elements, and utilities sheets; it reads only the
  * baseline tokens.
  * See docs/layout.md
  */
 
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
 }
 .status {
   margin: 0;

@@ -6,6 +6,7 @@ import type { Browser, Page } from "@standards-lab/web-tooling/browser.js";
 import { serve } from "@standards-lab/web-tooling/server.js";
 import type { Server } from "@standards-lab/web-tooling/server.js";
 
+import { assertHeld, measureHeld } from "./support/held.ts";
 import { served } from "./support/served.ts";
 
 interface Heard {
@@ -196,6 +197,32 @@ describe("document list", { timeout: 60_000 }, () => {
   ];
   const paging = { page: 1, size: 3, total: 8, more: true, pageSizes: [3, 6, 12] };
 
+  test("held shorter than its content, the entries scroll while the summary and the controls stay in view; unheld, it is as tall as its content", async () => {
+    await mount({ ...paging, items: documents });
+    const fixed = ["sl-pagination >>> .summary", "sl-pagination >>> .pagination"];
+    const held = await measureHeld(
+      page,
+      "sl-document-list",
+      "sl-pagination >>> .page",
+      fixed,
+      "li",
+    );
+    assertHeld(held, "the list");
+  });
+
+  test("held with no summary to join, the status line on its own line stays in view with the controls", async () => {
+    await mount({ ...paging, page: null, total: null, state: "loading", items: documents });
+    const fixed = [".status", "sl-pagination >>> .pagination"];
+    const held = await measureHeld(
+      page,
+      "sl-document-list",
+      "sl-pagination >>> .page",
+      fixed,
+      "li",
+    );
+    assertHeld(held, "the list continued by cursor");
+  });
+
   test("one pagination holds the status line and the list, and an entry per document, its item mapped from it", async () => {
     await mount({ ...paging, items: documents });
     const { paginations, slotted, statusSlot, list, entries, summary } = await read();
@@ -336,7 +363,7 @@ describe("document list", { timeout: 60_000 }, () => {
     const { state, status, statusSlot, summary, list, entries } = await read();
     assert.equal(state, "ready");
     assert.deepEqual(status, ["status", "No documents.", "status ready status-line"]);
-    assert.deepEqual([summary, statusSlot], [null, ""]);
+    assert.deepEqual([summary, statusSlot], [null, "before"]);
     assert.equal(list, null);
     assert.deepEqual(entries, []);
   });
@@ -361,7 +388,7 @@ describe("document list", { timeout: 60_000 }, () => {
     let shown = await read();
     assert.equal(shown.state, "loading");
     assert.deepEqual(shown.status, ["status", "Loading documents…", "status loading status-line"]);
-    assert.equal(shown.statusSlot, "", "a first load has no summary to join");
+    assert.equal(shown.statusSlot, "before", "a first load has no summary to join");
     assert.equal(shown.list, null);
     await mount({ ...paging, items: documents });
     const ready = await read();
@@ -383,14 +410,14 @@ describe("document list", { timeout: 60_000 }, () => {
   test("with no summary to join, a page continued by cursor, the status is a line of its own, held blank, so loading moves no entry", async () => {
     await mount({ ...paging, page: null, total: null, items: documents });
     const ready = await read();
-    assert.deepEqual([ready.summary, ready.statusSlot, ready.status[1]], [null, "", ""]);
+    assert.deepEqual([ready.summary, ready.statusSlot, ready.status[1]], [null, "before", ""]);
     assert.ok(
       ready.statusHeight >= ready.line - 0.5,
       `the blank status line ${ready.statusHeight} tall`,
     );
     await update({ state: "loading" });
     const loading = await read();
-    assert.deepEqual([loading.statusSlot, loading.status[1]], ["", "Loading documents…"]);
+    assert.deepEqual([loading.statusSlot, loading.status[1]], ["before", "Loading documents…"]);
     assert.equal(loading.statusHeight, ready.statusHeight);
     assert.deepEqual(
       loading.entries.map(({ box }) => box),
@@ -407,7 +434,7 @@ describe("document list", { timeout: 60_000 }, () => {
     });
     const { state, status, statusSlot, list, entries, paginations } = await read();
     assert.equal(state, "error");
-    assert.equal(statusSlot, "", "an error on a line of its own, though the summary shows");
+    assert.equal(statusSlot, "before", "an error on a line of its own, though the summary shows");
     assert.deepEqual(status, [
       "status",
       "Couldn't load the documents. 503 Service Unavailable.",

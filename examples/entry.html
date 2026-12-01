@@ -24,7 +24,7 @@
     <script type="module">
       import "@standards-lab/web-foundation/register-full.js";
       import "../dist/entry.js";
-      import { directories, files } from "./documents.js";
+      import { continued, directories, files } from "./documents.js";
       import { figure, make, specimens } from "./specimen.js";
 
       const [directory] = directories.items;
@@ -47,6 +47,10 @@
               ...file,
               name: "quarterly-board-presentation_financial-statements_FINAL_revised-v3_approved-for-distribution.pdf",
             }),
+          },
+          {
+            label: "A long content type, the meta wrapping at its punctuation",
+            build: entry(continued.items[1]),
           },
           { label: "Status tone active: the accent hook's hue", build: toned("underway 3/5", "active") },
           { label: "Status tone complete: green", build: toned("complete", "complete") },
@@ -82,7 +86,7 @@
       </section>
 
       <section id="narrow" class="narrow">
-        <h2>States at 20rem</h2>
+        <h2>States at 390px</h2>
         <div class="states"></div>
       </section>
 

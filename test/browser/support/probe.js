@@ -311,7 +311,7 @@ function overflowCase(report, { cursor }) {
   };
   /** @param {Element} element */
   const fits = (element) => element.scrollWidth <= element.clientWidth;
-  const visibleParts = ":not(.kind)";
+  const visibleParts = ":not(.kind, wbr)";
   const overflowing = [
     ...(within(entry, cursor) ? [] : ["the entry past the pagination"]),
     ...(within(button, entry) ? [] : ["the button past the entry"]),

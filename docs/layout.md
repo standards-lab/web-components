@@ -36,8 +36,18 @@ layout each one promises.
   region that fits would only narrow it.
 - A component that draws no frame (the search results, the document list, the stage timeline) is
   a stack of native buttons or steps that the elements sheet already borders; a frame around them
-  would nest one frame in another. It is as tall as its content with no cap, and a consumer that
-  wants it held scrolls its own box.
+  would nest one frame in another. The stage timeline is as tall as its content with no cap, and a
+  consumer that wants it held scrolls its own box.
+- A frameless list that pages or searches (the pagination, and through it the document list, and
+  the search results) is a flex column of `min-block-size: 0` whose list is the one region that
+  scrolls, a flex child of `min-block-size: 0` with `overflow: auto`; its summary, status line, and
+  controls are its other rows. A consumer that constrains the host's block size, by a size on the
+  host or a sized flex or grid parent, holds it there, the list scrolling between the rows that
+  stay in view; unconstrained, it is as tall as its content.
+- That region's padding is the foundation's `--focus-reach`, and its scroll padding too, so a
+  focused button's outline, which the scroller clips, stays whole at its edges and when focus
+  scrolls it into view. The rows above and below take the same inline padding, so their text
+  starts at the list's buttons' edge.
 - A row whose label sits at the line's end (the artifact viewer's header, the entry's head, a
   search match's head) is a wrapping flex row: the name is `flex: 1 1 16ch` up to `max-content`, and
   the label's auto inline-start margin takes the space the name leaves, so the label leaves the
@@ -171,6 +181,8 @@ layout each one promises.
 
 - The status line and the list are the list's own, slotted into the pagination, so this sheet
   styles them; the entries and the pagination style themselves.
+- With no summary to join, and in the error state, the status is in the pagination's `before`
+  slot, a row above the scrolling page, so it stays in view as the entries scroll.
 - In the pagination's status slot, the status runs on after the summary's text, inheriting its type
   and color. Its label opens with a middle dot the content's empty alternative keeps from being
   read, and keeps whole, so a narrow line wraps the label, dot and all.
@@ -187,6 +199,8 @@ layout each one promises.
 
 ## Pagination
 
+- The summary, the `before` slot, the page of the default slot's children, and the controls' row
+  are the column's rows; only the page scrolls, and the controls' rule spans the host's width.
 - The page size label and the page count never break; a narrow pagination wraps its groups instead.
 - The page field is `content-box`, so the elements sheet's padding and border add to its `3ch`
   minimum rather than come out of it: up to page 999 it keeps one width, and past it the field grows

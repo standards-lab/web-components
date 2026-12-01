@@ -68,9 +68,14 @@ function entryItem(item: DocumentItem): FileItem {
  * While the pagination shows its summary, the status follows the summary's text on its line, in
  * the pagination's `status` slot, "Showing 1–3 of 8 · Loading documents…", so it takes no line of
  * its own and its text, coming and going, moves neither the entries nor the controls. With no
- * summary to join, and in the error state, it is a line of its own above the entries, a line tall
- * even when blank, for the same reason. While loading, documents already given stay listed, marked
- * busy, so a page change doesn't empty and refill the list; an error lists none.
+ * summary to join, and in the error state, it is a line of its own above the entries, in the
+ * pagination's `before` slot, a line tall even when blank, for the same reason. While loading,
+ * documents already given stay listed, marked busy, so a page change doesn't empty and refill the
+ * list; an error lists none.
+ *
+ * Held to a height, by a size on the host or a sized flex or grid parent, the entries scroll
+ * inside the pagination while its summary, the status line, and its controls stay in view;
+ * unheld, it is as tall as its content.
  */
 export class DocumentList extends LitElement {
   static styles = [reset, elements, utilities, styles];
@@ -152,7 +157,7 @@ export class DocumentList extends LitElement {
       .pageSizes=${this.pageSizes}
       .disabled=${this.disabled}
     >
-      <p class="status ${this.state}${joins ? "" : " status-line"}" role="status" slot=${joins ? "status" : nothing}>${this.#status(documents, joins)}</p>
+      <p class="status ${this.state}${joins ? "" : " status-line"}" role="status" slot=${joins ? "status" : "before"}>${this.#status(documents, joins)}</p>
       ${
         documents.length
           ? html`<ul class="documents list-bare" aria-label="Documents" aria-busy=${this.state === "loading" ? "true" : nothing}>
