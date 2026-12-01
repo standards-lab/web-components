@@ -11,7 +11,7 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 - The repository's tooling takes marathon 0.25.0, pnpm 12.23.0, typescript-eslint 8.74.0,
   chrome-headless-shell 158.0.8127.88, `@types/node` 26.6.11, ESLint 10.16.0,
   eslint-plugin-boundaries 7.4.5, and jdx/mise-action v5.4.0.
-- `marked` is at 18.3.0.
+- `marked` is at 18.4.0, and the repository takes Node 26.14.0.
 - The browser tier takes web-tooling 0.2.0, whose `launch()` runs the browser in a network
   namespace of its own, so a link or address change on the machine no longer aborts the tests'
   page loads with `ERR_NETWORK_CHANGED`. The machine now needs `unshare`, `ip`, and unprivileged
