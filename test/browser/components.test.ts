@@ -1495,7 +1495,7 @@ describe("components", { timeout: 60_000 }, () => {
               return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
             })
             .map((part) => part.localName + "." + part.className),
-          broken: [...root.querySelectorAll(".id, .name, .kind, .role, .status, .markdown code:not(pre code)")]
+          broken: [...root.querySelectorAll(".id, .name, .kind, .role, .status, .outcome, .markdown code:not(pre code)")]
             .filter((part) => lines(part) > 1 && !(part.matches(".id, .name") && fills(part)))
             .map((part) => part.textContent),
           wrapped: [...root.querySelectorAll(".id, .name")]
@@ -1522,8 +1522,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        66,
-        `${profile}: 31 states twice, the three fits, and the focus state`,
+        80,
+        `${profile}: 38 states twice, the three fits, and the focus state`,
       );
       const wrapped = (narrow: boolean) =>
         shown.filter((thread) => thread.narrow === narrow).flatMap((thread) => thread.wrapped);
@@ -1534,8 +1534,8 @@ describe("components", { timeout: 60_000 }, () => {
       );
       assert.equal(
         shown.filter(({ held }) => held).length,
-        9,
-        `${profile}: the long content and the two streamed, twice each in the states and at 20rem, and the long content once focused`,
+        11,
+        `${profile}: the long content, the two streamed, and the slotted form, twice each in the states and at 20rem, and the long content once focused`,
       );
       for (const [
         index,

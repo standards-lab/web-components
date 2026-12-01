@@ -11,17 +11,34 @@ import { styleMap } from "lit/directives/style-map.js";
 
 type Rendered = TemplateResult | string | typeof nothing | Rendered[];
 
+/** How `markdown()` reads its source: with `breaks`, each line break in a paragraph is kept. */
+export interface MarkdownOptions {
+  breaks?: boolean;
+}
+
 /**
  * The source as a template: headings, paragraphs, emphasis, strong, code spans, fenced and
  * indented code, ordered and unordered lists to any depth, task items, blockquotes, rules, links,
- * GFM tables and strikethrough, and line breaks. Raw HTML, block or inline, shows as its own text;
- * an image shows its alt text; a link is an anchor only to an http, https, or mailto URL or a
- * relative one. Partial source, an unclosed fence or a list still growing, renders what has
- * arrived, and rendering a longer source into the same container updates its DOM in place.
+ * GFM tables and strikethrough, and line breaks, a paragraph's single line break kept too with
+ * `breaks`. Raw HTML, block or inline, shows as its own text; an image shows its alt text; a link
+ * is an anchor only to an http, https, or mailto URL or a relative one. Partial source, an
+ * unclosed fence or a list still growing, renders what has arrived, and rendering a longer source
+ * into the same container updates its DOM in place.
  */
-export function markdown(source: string): TemplateResult {
-  const tokens = Lexer.lex(source, { ...getDefaults(), gfm: true, breaks: false });
+export function markdown(source: string, { breaks = false }: MarkdownOptions = {}): TemplateResult {
+  const tokens = Lexer.lex(source, { ...getDefaults(), gfm: true, breaks });
   return html`${blocks(tokens)}`;
+}
+
+const schemes = new Set(["http:", "https:", "mailto:"]);
+
+/** Whether a URL may be an anchor's href: an http, https, or mailto URL, or a relative one. */
+export function linkable(url: string): boolean {
+  try {
+    return schemes.has(new URL(url, "https://base.invalid/").protocol);
+  } catch {
+    return false;
+  }
 }
 
 function blocks(tokens: Token[]): Rendered[] {
@@ -142,20 +159,10 @@ function generic(token: Token): Rendered {
 function link({ href, title, tokens, text, autolink }: Tokens.Link): Rendered {
   const url = autolink ? href : decode(href);
   const content = autolink ? text : inline(tokens);
-  if (!safe(url)) return content;
+  if (!linkable(url)) return content;
   return html`<a rel="noreferrer" href=${url} title=${title ? decode(title) : nothing}
     >${content}</a
   >`;
-}
-
-const schemes = new Set(["http:", "https:", "mailto:"]);
-
-function safe(url: string): boolean {
-  try {
-    return schemes.has(new URL(url, "https://base.invalid/").protocol);
-  } catch {
-    return false;
-  }
 }
 
 function plain(tokens: Token[]): string {

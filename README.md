@@ -61,12 +61,14 @@ the foundation's `page.css`:
 - `./shortcuts.js`: `sl-shortcuts`, the keyboard shortcuts of the dialog that holds it, as a table.
 - `./settings.js`: `sl-settings`, the reader's theme and keyboard settings, applied and stored at
   once.
-- `./markdown.js`: `markdown(source)`, a Markdown string as a Lit template of plain elements.
+- `./markdown.js`: `markdown(source, { breaks })`, a Markdown string as a Lit template of plain
+  elements, and `linkable(url)`, whether a URL may be a link's href.
 - `./artifact-viewer.js`: `sl-artifact-viewer`, one artifact's content by its content type.
 - `./event-log.js`: `sl-event-log`, events as a log in the order given.
 - `./search-results.js`: `sl-search-results`, a search's matches under a status line.
 - `./document-list.js`: `sl-document-list`, a page of documents, an `sl-entry` per document.
-- `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order.
+- `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, and its `after` slot's
+  children after them.
 - `./composer.js`: `sl-composer`, a multi-line text field and its send control.
 - `./upload-dropzone.js`: `sl-upload-dropzone`, a zone that takes files, and the app's uploads.
 - `./stage-timeline.js`: `sl-stage-timeline`, a run's stages as an ordered list of steps.

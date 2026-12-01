@@ -152,15 +152,46 @@ describe("chat thread", { timeout: 60_000 }, () => {
     assert.deepEqual(view.frame, { tabindex: "0", role: "region", label: "Conversation" });
   });
 
-  test("a user's input_text is plain text, labelled User, its line breaks kept", async () => {
-    const view = await shown({ items: [user("# not a heading\n**not bold**")] });
+  test("a user's input_text renders as Markdown, labelled User, its line breaks kept", async () => {
+    const view = await shown({
+      items: [user("Run `mise run check`, then:\n\n- **one**\n- two\n\nline one\nline two")],
+    });
     assert.equal(view.list, "ol");
     assert.equal(view.items.length, 1);
     const [item] = view.items;
     assert.deepEqual([item.kind, item.element, item.label], ["user", "article", "User"]);
-    assert.deepEqual(item.plain, ["# not a heading\n**not bold**"]);
-    assert.equal(item.markdown, null);
+    assert.equal(
+      item.markdown,
+      "<p>Run <code>mise run check</code>, then:</p>" +
+        "<ul><li><strong>one</strong></li><li>two</li></ul>" +
+        "<p>line one<br>line two</p>",
+    );
+    assert.deepEqual(item.plain, []);
     assert.equal(item.status, null);
+  });
+
+  test("a user's raw HTML shows as its text, and an assistant's single line break doesn't break", async () => {
+    const view: { elements: number; text: string; answer: string } =
+      await page.evaluate(`(async () => {
+      const thread = document.createElement("sl-chat-thread");
+      thread.items = [
+        { type: "message", role: "user", content: [{ type: "input_text",
+          text: '<img src=x onerror="window.pwned=1"><b>bold</b>\\nnext' }] },
+        { type: "message", id: "m", role: "assistant", status: "completed",
+          content: [{ type: "output_text", text: "line one\\nline two" }] },
+      ];
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      const [asked, answered] = thread.shadowRoot.querySelectorAll(".markdown");
+      return {
+        elements: asked.querySelectorAll("img, b").length,
+        text: asked.textContent,
+        answer: answered.innerHTML.replace(/<!--[^>]*-->/g, ""),
+      };
+    })()`);
+    assert.equal(view.elements, 0);
+    assert.equal(view.text, '<img src=x onerror="window.pwned=1"><b>bold</b>next');
+    assert.equal(view.answer, "<p>line one\nline two</p>");
   });
 
   test("an assistant's output_text renders as Markdown, labelled Assistant", async () => {
@@ -606,9 +637,9 @@ describe("chat thread", { timeout: 60_000 }, () => {
     assert.deepEqual(
       view.view.items.map(({ kind, plain, markdown }) => [kind, plain, markdown]),
       [
-        ["user", ["one"], null],
+        ["user", [], "<p>one</p>"],
         ["assistant", [], "<p>two</p>"],
-        ["user", ["three"], null],
+        ["user", [], "<p>three</p>"],
       ],
     );
   });
@@ -705,6 +736,161 @@ describe("chat thread", { timeout: 60_000 }, () => {
       articles: [result.articles[0], result.articles[0]],
       kept: true,
     });
+  });
+
+  const result = (fields: Record<string, unknown> = {}) => ({
+    type: "subagent_result",
+    id: "sr_1",
+    name: "harbor-review",
+    status: "finished",
+    href: "/contexts/harbor/items/an_1",
+    label: "Harbor review",
+    content: "The harbor's **two** contexts agree.\n\n<b>raw</b>",
+    ...fields,
+  });
+
+  test("a sub-agent's result is a collapsed line, Sub-agent, its name, and its status, in either mode", async () => {
+    for (const verbose of [false, true]) {
+      const view = await shown({ items: [user("Review the harbor."), result()], verbose });
+      const [, item] = view.items;
+      assert.deepEqual(
+        [item.kind, item.element, item.label, item.names, item.open, item.line],
+        [
+          "result",
+          "details",
+          "Sub-agent",
+          ["harbor-review"],
+          false,
+          "Sub-agent harbor-review finished",
+        ],
+        `verbose ${verbose}`,
+      );
+    }
+    const separator: string = await page.evaluate(`getComputedStyle(
+      document.querySelector("sl-chat-thread").shadowRoot.querySelector(".outcome"), "::before").content`);
+    assert.equal(separator, '"·\u00a0" / ""');
+  });
+
+  test("a sub-agent's result line is named, in the accessibility tree, for its kind, its name, and its status", async () => {
+    await shown({ items: [result(), result({ id: "sr_2", status: "failed" })] });
+    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
+    const names = nodes
+      .filter((node) => !node.ignored && node.role?.value === "DisclosureTriangle")
+      .map((node) => node.name?.value ?? "");
+    assert.deepEqual(names, ["Sub-agent harbor-review finished", "Sub-agent harbor-review failed"]);
+  });
+
+  test("a sub-agent's result holds its link, then its content as Markdown, its raw HTML as text", async () => {
+    const view: { link: string; href: string | null; markdown: string; elements: number } =
+      await page.evaluate(`(async () => {
+        const thread = document.createElement("sl-chat-thread");
+        thread.items = [${JSON.stringify(result())}];
+        document.querySelector("main").replaceChildren(thread);
+        await thread.updateComplete;
+        const content = thread.shadowRoot.querySelector("details > .content");
+        const markdown = content.querySelector(".markdown");
+        return {
+          link: content.firstElementChild.outerHTML.replace(/<!--[^>]*-->/g, ""),
+          href: content.querySelector("a")?.getAttribute("href") ?? null,
+          markdown: markdown.innerHTML.replace(/<!--[^>]*-->/g, ""),
+          elements: markdown.querySelectorAll("b").length,
+        };
+      })()`);
+    assert.equal(
+      view.link,
+      '<p class="link"><a rel="noreferrer" href="/contexts/harbor/items/an_1">Harbor review</a></p>',
+    );
+    assert.equal(
+      view.markdown,
+      "<p>The harbor's <strong>two</strong> contexts agree.</p><p>&lt;b&gt;raw&lt;/b&gt;</p>",
+    );
+    assert.equal(view.elements, 0);
+  });
+
+  test("a sub-agent's error shows as its text; with no content or error it says so; a link the Markdown wouldn't make is its label", async () => {
+    const view = await page.evaluate(`(async () => {
+      const thread = document.createElement("sl-chat-thread");
+      thread.items = [
+        ${JSON.stringify(result({ id: "sr_e", status: "failed", content: undefined, error: "The target is gone." }))},
+        ${JSON.stringify(result({ id: "sr_n", href: undefined, label: undefined, content: "" }))},
+        ${JSON.stringify(result({ id: "sr_j", href: "javascript:alert(1)" }))},
+        ${JSON.stringify(result({ id: "sr_u", label: "" }))},
+      ];
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      return [...thread.shadowRoot.querySelectorAll("details > .content")].map((content) => ({
+        line: content.previousElementSibling.textContent.replace(/\\s+/g, " ").trim(),
+        anchors: content.querySelectorAll("a").length,
+        link: content.querySelector(".link")?.textContent ?? null,
+        error: content.querySelector(".error")?.textContent ?? null,
+        markdown: content.querySelector(".markdown") !== null,
+        empty: content.querySelector(".empty")?.textContent ?? null,
+      }));
+    })()`);
+    assert.deepEqual(view, [
+      {
+        line: "Sub-agent harbor-review failed",
+        anchors: 1,
+        link: "Harbor review",
+        error: "The target is gone.",
+        markdown: false,
+        empty: null,
+      },
+      {
+        line: "Sub-agent harbor-review finished",
+        anchors: 0,
+        link: null,
+        error: null,
+        markdown: false,
+        empty: "No result.",
+      },
+      {
+        line: "Sub-agent harbor-review finished",
+        anchors: 0,
+        link: "Harbor review",
+        error: null,
+        markdown: true,
+        empty: null,
+      },
+      {
+        line: "Sub-agent harbor-review finished",
+        anchors: 1,
+        link: "/contexts/harbor/items/an_1",
+        error: null,
+        markdown: true,
+        empty: null,
+      },
+    ]);
+  });
+
+  test("a sub-agent's result whose name or status isn't text, or another field not text, is skipped, with no error", async () => {
+    const malformed = [
+      result({ name: undefined }),
+      result({ name: "  " }),
+      result({ status: 2 }),
+      result({ status: "" }),
+      result({ href: 1 }),
+      result({ label: {} }),
+      result({ content: ["text"] }),
+      result({ error: true }),
+      result({ id: 7 }),
+    ];
+    const view: { errors: string[]; view: View } = await page.evaluate(`(async () => {
+      const errors = [];
+      const onError = (event) => errors.push(String(event.message));
+      window.addEventListener("error", onError);
+      const thread = document.createElement("sl-chat-thread");
+      thread.items = [...${JSON.stringify(malformed)}, ${JSON.stringify(result({ id: "sr_ok" }))}];
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      window.removeEventListener("error", onError);
+      return { errors, view: window.read(thread) };
+    })()`);
+    assert.deepEqual(view.errors, []);
+    assert.deepEqual(
+      view.view.items.map(({ kind, line }) => [kind, line]),
+      [["result", "Sub-agent harbor-review finished"]],
+    );
   });
 
   const followed = async (
@@ -1011,6 +1197,161 @@ describe("chat thread", { timeout: 60_000 }, () => {
       })()`);
     assert.ok(result.end > result.reattached, `the frame scrolls: ${JSON.stringify(result)}`);
     assert.equal(result.settled, result.reattached, "and keeps the place it reattached at");
+  });
+
+  const slotted = async (script: string): Promise<Record<string, unknown>> =>
+    page.evaluate(`(async () => {
+      const frames = () => new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const thread = document.createElement("sl-chat-thread");
+      thread.style.blockSize = "10rem";
+      thread.items = ${JSON.stringify(turns(4))};
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      await frames();
+      const frame = thread.shadowRoot.querySelector(".frame");
+      const after = frame.querySelector(".after");
+      const where = () => ({
+        top: Math.round(frame.scrollTop),
+        end: Math.round(frame.scrollHeight - frame.clientHeight),
+      });
+      const form = Object.assign(document.createElement("form"), { slot: "after" });
+      form.style.blockSize = "3rem";
+      ${script}
+    })()`);
+
+  test("the after slot's children sit in the frame after the items and scroll with them; empty, it takes no room", async () => {
+    const view = await slotted(`
+      const empty = { hidden: after.hidden, height: after.getBoundingClientRect().height, ...where() };
+      thread.append(form);
+      await frames();
+      const last = frame.querySelector("ol > li:last-child").getBoundingClientRect();
+      const placed = form.getBoundingClientRect();
+      return {
+        empty,
+        filled: { hidden: after.hidden, ...where() },
+        inFrame: form.assignedSlot?.closest(".frame") === frame,
+        below: placed.top >= last.bottom,
+        grew: Math.round(placed.height),
+      };
+    `);
+    const { empty, filled, inFrame, below, grew } = view as {
+      empty: { hidden: boolean; height: number } & Where;
+      filled: { hidden: boolean } & Where;
+      inFrame: boolean;
+      below: boolean;
+      grew: number;
+    };
+    assert.deepEqual([empty.hidden, empty.height], [true, 0], "empty, the slot takes no room");
+    assert.equal(empty.top, empty.end, "at its end");
+    assert.equal(filled.hidden, false);
+    assert.ok(inFrame, "the slotted form is in the frame");
+    assert.ok(below, "after the last item");
+    assert.ok(
+      filled.end >= empty.end + grew,
+      `the form adds to the scroll: ${JSON.stringify(view)}`,
+    );
+    assert.equal(filled.top, filled.end, "the frame followed it to its end");
+  });
+
+  test("held at its end, the slotted children growing keep the end in view; scrolled up, the reader keeps their place", async () => {
+    const view = (await slotted(`
+      thread.append(form);
+      await frames();
+      form.style.blockSize = "6rem";
+      await frames();
+      const grown = where();
+      frame.scrollTop -= 40;
+      await frames();
+      const up = where();
+      form.style.blockSize = "9rem";
+      await frames();
+      const kept = where();
+      frame.scrollTop = frame.scrollHeight;
+      await frames();
+      form.style.blockSize = "12rem";
+      await frames();
+      return { places: [grown, up, kept, where()] };
+    `)) as { places: Where[] };
+    const [grown, up, kept, again] = view.places;
+    assert.equal(grown.top, grown.end, "grown at its end, the frame follows");
+    assert.ok(up.top < up.end, `scrolled up: ${JSON.stringify(up)}`);
+    assert.ok(kept.end > up.end, "the form grew the scroll");
+    assert.equal(kept.top, up.top, "and the reader's place is kept");
+    assert.ok(again.end > kept.end, "back at the end, the form grew again");
+    assert.equal(again.top, again.end, "and the frame follows again");
+  });
+
+  test("a delta arriving as the slotted children grow, before the growth is followed, goes on following", async () => {
+    const view = (await slotted(`
+      thread.append(form);
+      await frames();
+      const places = [];
+      for (let count = 1; count <= 8; count++) {
+        form.style.blockSize = (3 + count) + "rem";
+        thread.items = [...thread.items.slice(0, 8), {
+          type: "message", id: "msg_s", role: "assistant", status: "in_progress",
+          content: [{ type: "output_text", text: "A streamed word. ".repeat(count * 4) }],
+        }];
+        await thread.updateComplete;
+        await frames();
+        places.push(where());
+      }
+      return { places };
+    `)) as { places: Where[] };
+    for (const [index, { top, end }] of view.places.entries()) {
+      assert.equal(top, end, `delta ${index}: at its end`);
+    }
+  });
+
+  const streamedFast = async (up: boolean): Promise<{ places: Where[]; left: number }> =>
+    page.evaluate(`(async () => {
+      const thread = document.createElement("sl-chat-thread");
+      thread.style.blockSize = "10rem";
+      const history = ${JSON.stringify([...turns(4), user("How did the run go?")])};
+      thread.items = history;
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      const frame = thread.shadowRoot.querySelector(".frame");
+      const places = [];
+      let left = -1;
+      const words = ${JSON.stringify(words)};
+      for (let count = 1; count <= 40; count++) {
+        if (${up} && count === 10) {
+          frame.scrollTop -= 60;
+          left = Math.round(frame.scrollTop);
+        }
+        const text = Array.from({ length: count }, (_, index) => words[index % words.length]).join(" ");
+        thread.items = [...history, { type: "message", id: "msg_f", role: "assistant",
+          status: "in_progress", content: [{ type: "output_text", text }] }];
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (count % 10 === 0) {
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          places.push({
+            top: Math.round(frame.scrollTop),
+            end: Math.round(frame.scrollHeight - frame.clientHeight),
+          });
+        }
+      }
+      return { places, left };
+    })()`);
+
+  test("held, the thread follows a reply streamed in deltas faster than frames", async () => {
+    const { places } = await streamedFast(false);
+    for (const [index, { top, end }] of places.entries()) {
+      assert.equal(top, end, `after ${(index + 1) * 10} deltas: at its end`);
+    }
+    assert.ok(places.at(-1)!.end > places[0].end, "the reply grew the scroll");
+  });
+
+  test("scrolled up by the reader as deltas stream in faster than frames, the thread keeps their place", async () => {
+    const { places, left } = await streamedFast(true);
+    const [, ...after] = places;
+    assert.ok(left >= 0 && left < places[0].end, `scrolled up to ${left}`);
+    for (const [index, { top, end }] of after.entries()) {
+      assert.equal(top, left, `after ${(index + 2) * 10} deltas: the place kept`);
+      assert.ok(end > top, "short of the end");
+    }
   });
 
   test("not held, the thread is as tall as its content and scrolls no container it doesn't own", async () => {

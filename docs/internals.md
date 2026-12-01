@@ -48,7 +48,10 @@ each sheet is laid out as it is.
 
 - An update follows the newest item when the frame was at its end before it, showed no items yet,
   or the update adds a user's message, the newest or the one before the reply's first text when the
-  consumer adds both at once.
+  consumer adds both at once. At its end is measured against the scroll height now and the one last
+  seen, either: content grown since the last update, the slotted children or an image, that the
+  observer hasn't yet followed, would otherwise leave a delta arriving before its callback reading
+  the reader as scrolled up, and the follow would stop.
 - The last item growing with no update, a details opened in it or an image that loads, is watched by
   a `ResizeObserver` on the frame's content rather than the details' `toggle` event: it sees every
   cause and leaves the details toggling natively. Its callback runs after layout, so the reader's
@@ -56,9 +59,16 @@ each sheet is laid out as it is.
   height. Every resize records the heights it leaves, so a growth above the end, which leaves the
   reader short of the new end, measures the next growth of the last item against the end as it now
   is. The scroll leaves the content's size alone, so it never loops the observer.
+- The `after` slot sits in a box of its own after the list, which the same observer watches, and
+  the growth it follows is the last item's and that box's together. The box is hidden while no
+  element is assigned, set on `slotchange` rather than rendered, so its padding takes no room and
+  its first child shows through the observer, followed as any growth is.
 - Connected again, the frame is measured and observed anew, so the observer's first callback finds
   the content as the reader does and scrolls nothing on its own. Detached, the frame has no layout
   to follow or measure.
+- A sub-agent result is checked before it renders: its name and status must be non-empty text, and
+  its id, link, label, content, and error text where given, or it is skipped as an unknown item is.
+  Its status is text to show, not an `ItemStatus`, so an app passes its own states through.
 - A reasoning item's summary parts join into one run; a part with no text yet, as one just begun
   streaming, is no summary. The standalone line puts no whitespace before its kind, which would
   widen it past the summaries' marker.
@@ -119,7 +129,9 @@ each sheet is laid out as it is.
 ## Markdown
 
 - Each call lexes on a fresh copy of marked's defaults, so no `marked.use()` or `setOptions()`
-  elsewhere on the page reaches this renderer.
+  elsewhere on the page reaches this renderer. `breaks` is off unless the caller asks: the chat
+  thread asks for a user's text, typed with its line breaks meant, and not for an answer, whose
+  Markdown wraps its paragraphs' lines as it pleases.
 - The lexer leaves named character references in text, link destinations, and titles for its own
   renderer's HTML to resolve, and text inside a raw block as written. They are resolved by the HTML
   parser in a `textarea`'s RCDATA, where no markup is parsed, of a document with no browsing

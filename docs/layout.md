@@ -97,7 +97,9 @@ layout each one promises.
 ## Chat thread
 
 - A user's message sits at the inline end, short of the full width, on the first elevated surface;
-  the assistant's spans the list. Neither has a border: the thread's frame is the one.
+  the assistant's spans the list. Neither has a border: the thread's frame is the one. A user's
+  Markdown renders in the bubble as an answer's does, a single paragraph the one the plain text
+  was, so the bubble keeps its layout.
 - A reasoning item with nothing to expand is a paragraph whose gutter is an inline list item with
   the summaries' own disclosure marker, undrawn, so its kind lines up with theirs. The gutter is
   hidden from the accessibility tree, so no marker is read for a disclosure that isn't one.
@@ -111,7 +113,16 @@ layout each one promises.
   their words whole, and a table wider than the thread scrolls sideways in its own box, as a code
   block does, so the thread never widens.
 - A refusal's rule is in the warning hue, so it reads apart from the answer and from a quotation's
-  neutral rule.
+  neutral rule; a sub-agent result's error takes the same rule in the failure hue.
+- A sub-agent result's line is a summary like a verbose item's, its status an inline block after a
+  middle dot, so the status never breaks inside itself and its name, like a function's, breaks only
+  when longer than the line. Its content keeps the reply's color, not a verbose item's quieter one:
+  it is the sub-agent's answer. Its link, error, and content stand a paragraph's space apart, as
+  the elements sheet sets paragraphs.
+- The `after` slot's box takes the list's inline padding and its block-end padding, the list's own
+  block-end padding standing as the gap between the last item and the slotted children, the same
+  as between items; it is hidden while nothing is slotted, so an empty slot adds nothing to the
+  frame.
 - A streaming status's dot pulses unless motion is reduced.
 
 ## Drawer

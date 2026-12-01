@@ -71,10 +71,11 @@ the tests measure as they do.
 
 ## Rendering
 
-- `./markdown.js`: `markdown(source)`, a Markdown string as a Lit template of plain elements, by
-  marked's lexer: raw HTML shows as text, an image as its alt text, and a link is an anchor only
-  to an http, https, or mailto URL or a relative one. It is the one module that imports marked,
-  which an import map then maps too.
+- `./markdown.js`: `markdown(source, { breaks })`, a Markdown string as a Lit template of plain
+  elements, by marked's lexer: raw HTML shows as text, an image as its alt text, and a link is an
+  anchor only to an http, https, or mailto URL or a relative one, which `linkable(url)` tells; with
+  `breaks`, a paragraph's single line break is kept as a `br`. It is the one module that imports
+  marked, which an import map then maps too.
 
 ## Inspection
 
@@ -140,15 +141,21 @@ the tests measure as they do.
 ## Conversation
 
 - `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, a structural subset of
-  Open Responses: a user's text as plain text, the assistant's as rendered Markdown, a refusal
-  labelled, and a streaming reply re-rendered in place; with `verbose`, reasoning, function calls,
-  and their outputs too, each collapsed in a native details, a reasoning item's summary on its
-  line and its content inside, and a call's arguments and its output that are valid JSON
-  formatted from their own tokens by the foundation's `format.js`. A thread its consumer holds
-  to a height scrolls inside, opening at its end and following the newest item only from its end
-  or on a user's message; unheld, it is as tall as its content and follows nothing, so a consumer
-  that wants it followed holds it. It exports its item types and sends no event. It imports
-  `./markdown.js`, so its page maps marked too.
+  Open Responses: a user's text as rendered Markdown with its line breaks kept, the assistant's as
+  rendered Markdown, a refusal labelled, and a streaming reply re-rendered in place; with
+  `verbose`, reasoning, function calls, and their outputs too, each collapsed in a native details,
+  a reasoning item's summary on its line and its content inside, and a call's arguments and its
+  output that are valid JSON formatted from their own tokens by the foundation's `format.js`. A
+  `subagent_result` item, the thread's own, `{type, id?, name, status, href?, label?, content?,
+  error?}`, shows in either mode as a collapsed line, "Sub-agent", its name, and its status as
+  given, holding its link, `label` or else `href`, then its error or its Markdown content; one
+  whose name or status isn't non-empty text, or whose other fields aren't text where given, is
+  skipped. Children slotted as `after`, such as a form the conversation waits on, sit in the frame
+  after the items and scroll with them. A thread its consumer holds to a height scrolls inside,
+  opening at its end and following the newest item, its last item's growth, and the slotted
+  children's, only from its end or on a user's message; unheld, it is as tall as its content and
+  follows nothing, so a consumer that wants it followed holds it. It exports its item types and
+  sends no event. It imports `./markdown.js`, so its page maps marked too.
 - `./composer.js`: `sl-composer`, a multi-line text field that grows to eight lines, and its
   send control, which a stop control replaces while `busy`; it dispatches `send` with the text,
   then clears the field, and `stop`. Its `send()` does what activating send does, so an app that
