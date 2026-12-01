@@ -37,10 +37,9 @@ the tests measure as they do.
   slot replaces "Close" for a translation. As it opens, focus lands on its heading,
   `tabindex="-1"` and `autofocus`, not on the Close button; the heading shows no focus outline and
   is out of the Tab order, so Tab from it reaches the Close button. `initial-focus`, the
-  `initialFocus` property, names the id of a control among its children for the modal drawer to
-  focus as it opens instead, a filter field say; with no child of that id, focus stays on the
-  heading, and docked, the drawer focuses nothing. The Close button, Escape,
-  `close()`, or `toggle()` closes it, and focus returns to what opened it. It dispatches `open`
+  `initialFocus` property, names the id of a child control, such as a filter field, for the modal
+  drawer to focus as it opens instead; with no child of that id, focus stays on the heading, and a
+  docked drawer focuses nothing. The Close button, Escape, `close()`, or `toggle()` closes it, and focus returns to what opened it. It dispatches `open`
   and `close` as the modal drawer opens and closes, never as the viewport crosses `dock`, which
   swaps only the wrapper, so the slotted content is never moved, disconnected, or re-created: an
   open drawer docks, and docked content becomes a closed drawer. It slides only when the reader
@@ -205,7 +204,7 @@ script, then presses Tab as many times as the mark's value says, so `:focus-visi
 whose component draws its own frame drops the dashed one, so a capture shows the component's frame
 alone. The drawer's mode is the viewport's, so its page is an app's frame instead, its states the
 page's at two widths: docked, and docked and frameless, at 1280px, and closed, open, open right to
-left, and frameless and open at 480px; its Frameless checkbox sets the Documents drawer's
+left, and frameless and open at 390px; its Frameless checkbox sets the Documents drawer's
 `frameless`, and its `initial-focus` names the filter, which the open drawer focuses. Its
 Outline drawer is `modal`, and its captures open it at 1280px, then reach its
 Close by Tab. The settings and shortcuts captures add each page's dialog, opened by its key. The

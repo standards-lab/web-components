@@ -55,7 +55,7 @@ interface AXNode {
 
 const DOCK = 768;
 const WIDE = 1280;
-const NARROW = 480;
+const NARROW = 390;
 const HEIGHT = 800;
 const CLOSE = `document.querySelector("sl-drawer").shadowRoot.querySelector("header button")`;
 
@@ -795,7 +795,7 @@ describe("drawer", { timeout: 60_000 }, () => {
   });
 
   for (const [width, height] of [
-    [480, 800],
+    [NARROW, HEIGHT],
     [375, 667],
   ] as const) {
     test(`open at ${width}×${height}, the dialog's box is the viewport's, edge to edge`, async () => {
