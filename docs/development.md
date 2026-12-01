@@ -26,13 +26,13 @@ Under `MISE_ENV=agent`, which the Claude settings set, `mise.agent.toml` adds a 
 in `.agent/mise-tasks/check/` for each step script, so an agent runs one step alone; a step that
 reads `dist/` depends on `build`.
 
-The comments step fails on any comment line longer than 100 columns in the TS, JS, CSS, shell, and
-TOML files `git ls-files` lists, naming the file and line, so `dist/`, `node_modules/`, and the
-lockfile stay out of it. Prettier's `printWidth` wraps code but never rewraps a comment, and
-ESLint's `max-len` would read only the JS and TS and cost a devDependency; the step is a shell
-script and awk, columns counted in characters. A comment is a `//` line or a trailing `//` after
-whitespace, a line within a `/* */` block, or a `#` line or a trailing `#` after whitespace in the
-shell and TOML; a `#MISE` line, which holds a task's description, is left out.
+The comments step reads the TS, JS, CSS, shell, and TOML files `git ls-files` lists, so `dist/`,
+`node_modules/`, and the lockfile stay out of it, and fails on any comment line longer than 100
+columns, naming the file and line. Prettier's `printWidth` wraps code but never rewraps a comment,
+and ESLint's `max-len` would read only the JS and TS and cost a devDependency, so the step is a
+shell script with awk that counts columns in characters. A comment is a `//` line or a trailing
+`//` after whitespace, a line within a `/* */` block, or, in shell and TOML, a `#` line or a
+trailing `#` after whitespace. The step skips a `#MISE` line, which holds a task's description.
 
 The browser type-check reads `dist/`: the browser cases' in-page modules read the declarations the
 build ships. The test type-check doesn't: the tests import nothing from `dist/`.

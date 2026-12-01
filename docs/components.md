@@ -39,12 +39,13 @@ the tests measure as they do.
   is out of the Tab order, so Tab from it reaches the Close button. `initial-focus`, the
   `initialFocus` property, names the id of a child control, such as a filter field, for the modal
   drawer to focus as it opens instead; with no child of that id, focus stays on the heading, and a
-  docked drawer focuses nothing. The Close button, Escape, `close()`, or `toggle()` closes it, and focus returns to what opened it. It dispatches `open`
-  and `close` as the modal drawer opens and closes, never as the viewport crosses `dock`, which
-  swaps only the wrapper, so the slotted content is never moved, disconnected, or re-created: an
-  open drawer docks, and docked content becomes a closed drawer. It slides only when the reader
-  allows motion. `modal`, a reflected boolean, makes it the modal dialog at every width, ignoring
-  `dock`; setting or removing it is a switch too, so it closes an open drawer silently.
+  docked drawer focuses nothing. The Close button, Escape, `close()`, or `toggle()` closes it, and
+  focus returns to what opened it. It dispatches `open` and `close` as the modal drawer opens and
+  closes, never as the viewport crosses `dock`, which swaps only the wrapper, so the slotted content
+  is never moved, disconnected, or re-created: an open drawer docks, and docked content becomes a
+  closed drawer. It slides only when the reader allows motion. `modal`, a reflected boolean, makes
+  it the modal dialog at every width, ignoring `dock`; setting or removing it is a switch too, so it
+  closes an open drawer silently.
   `frameless`, a reflected boolean, draws the docked aside with no border, radius, or padding and
   hides its heading visually, though the heading still names the aside; the modal drawer keeps its
   frame and visible heading either way. Its mode is the custom state `docked` or `drawer`, which a page
@@ -196,17 +197,16 @@ which the settings and shortcuts pages carry too. `examples/glyphs.js` fills the
 markers. Each component has a specimen page, `examples/<name>.html`, for `status-badge`, `entry`,
 `pagination`, `artifact-viewer`, `chat-thread`, `composer`, `upload-dropzone`, `stage-timeline`,
 `event-log`, `search-results`, `document-list`, `drawer`, `settings`, and `shortcuts`. A specimen
-page shows every state of its component, labelled, then again in a section 390px wide, the
-narrow case at text 100%, and, for a component that holds a control, one instance reached by the
-keyboard to show its focus ring: the
-screenshot script focuses the focus section's `[data-focus-start]` mark, which takes focus only by
-script, then presses Tab as many times as the mark's value says, so `:focus-visible` matches. A page
-whose component draws its own frame drops the dashed one, so a capture shows the component's frame
-alone. The drawer's mode is the viewport's, so its page is an app's frame instead, its states the
-page's at two widths: docked, and docked and frameless, at 1280px, and closed, open, open right to
-left, and frameless and open at 390px; its Frameless checkbox sets the Documents drawer's
-`frameless`, and its `initial-focus` names the filter, which the open drawer focuses. Its
-Outline drawer is `modal`, and its captures open it at 1280px, then reach its
-Close by Tab. The settings and shortcuts captures add each page's dialog, opened by its key. The
-specimen pages link the foundation's `page-full.css` and import its `register-full.js`, so a
-profile applies by its attribute on the root.
+page shows every state of its component, labelled, then again in a section 390px wide, the narrow
+case at text 100%, and, for a component that holds a control, one instance reached by the keyboard
+to show its focus ring: the screenshot script focuses the focus section's `[data-focus-start]` mark,
+which takes focus only by script, then presses Tab as many times as the mark's value says, so
+`:focus-visible` matches. A page whose component draws its own frame drops the dashed one, so a
+capture shows the component's frame alone. The drawer's mode is the viewport's, so its page is an
+app's frame instead, its states the page's at two widths: docked, and docked and frameless, at
+1280px, and closed, open, open right to left, and frameless and open at 390px; its Frameless
+checkbox sets the Documents drawer's `frameless`, and its `initial-focus` names the filter, which
+the open drawer focuses. Its Outline drawer is `modal`, and its captures open it at 1280px, then
+reach its Close by Tab. The settings and shortcuts captures add each page's dialog, opened by its
+key. The specimen pages link the foundation's `page-full.css` and import its `register-full.js`, so
+a profile applies by its attribute on the root.

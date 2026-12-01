@@ -8,26 +8,27 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 
 ### Added
 
-- `sl-drawer`'s `initial-focus` attribute, the `initialFocus` property: the id of a child control
-  the modal drawer focuses as it opens, in place of its heading. With no child of that id it opens
-  on its heading, and docked it focuses nothing. The drawer specimen's Documents drawer names its
-  filter.
-- A browser test that opens every example page's dialogs and drawers and checks each opens on its
-  first control that edits or chooses, or else its heading, and never on Close.
-- The check's comments step, `scripts/check/comments.sh`: it fails on any comment line longer than
-  100 columns in the tracked TS, JS, CSS, shell, and TOML files, naming the file and line, `#MISE`
-  lines aside. The comment lines it found are rewrapped.
-- `sl-pagination`'s `before` slot: children slotted as `before` sit on lines of their own between
-  the summary and the entries, outside the page that scrolls.
+- `sl-drawer` gains the `initial-focus` attribute, the `initialFocus` property, which names the id
+  of a child control for the modal drawer to focus as it opens, in place of its heading. With no
+  child of that id, the drawer opens on its heading; docked, it focuses nothing. The drawer
+  specimen's Documents drawer names its filter.
+- A browser test opens every example page's dialogs and drawers and checks that each opens on its
+  first control that edits or chooses, or else on its heading, and never on Close.
+- The check gains a comments step, `scripts/check/comments.sh`, which fails on any comment line
+  longer than 100 columns in the tracked TS, JS, CSS, shell, and TOML files, naming the file and
+  line; it skips `#MISE` lines. The comment lines it found are rewrapped.
+- `sl-pagination` gains a `before` slot, whose children sit on lines of their own between the
+  summary and the entries, outside the page that scrolls.
 
 ### Changed
 
 - The repository's tooling takes pnpm 12.25.1 and globals 17.15.0.
 - `sl-pagination`, `sl-document-list`, and `sl-search-results` fill a host whose height is held,
-  by a size on the host or a sized flex or grid parent, and scroll their list inside it, the
-  summary, the status line, and the pagination's controls staying in view; unheld, each is as tall
-  as its content. Each is a flex column, and its list is inset by the focus outline's reach, with
-  the rows above and below it, so a focused item's outline stays whole inside the scroller.
+  by a size on the host or a sized flex or grid parent, and scroll their list inside it while the
+  summary, the status line, and the pagination's controls stay in view. When the host's height
+  isn't held, each is as tall as its content. Each is a flex column whose list, and the rows above
+  and below it, are inset by the focus outline's reach, so a focused item's outline stays whole
+  inside the scroller.
 - `sl-document-list`'s status line, when it doesn't join the summary, sits in the pagination's
   `before` slot, so it stays in view as the entries scroll.
 - The specimen pages' narrow section is 390px wide, the narrow case at text 100%, in place of

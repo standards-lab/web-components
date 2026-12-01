@@ -38,12 +38,12 @@ layout each one promises.
   a stack of native buttons or steps that the elements sheet already borders; a frame around them
   would nest one frame in another. The stage timeline is as tall as its content with no cap, and a
   consumer that wants it held scrolls its own box.
-- A frameless list that pages or searches (the pagination, and through it the document list, and
-  the search results) is a flex column of `min-block-size: 0` whose list is the one region that
-  scrolls, a flex child of `min-block-size: 0` with `overflow: auto`; its summary, status line, and
-  controls are its other rows. A consumer that constrains the host's block size, by a size on the
-  host or a sized flex or grid parent, holds it there, the list scrolling between the rows that
-  stay in view; unconstrained, it is as tall as its content.
+- A frameless list that pages or searches (the pagination, the document list through it, and the
+  search results) is a flex column with `min-block-size: 0`. Its list is the one region that
+  scrolls, a flex child with `min-block-size: 0` and `overflow: auto`, and its summary, status
+  line, and controls are its other rows. A consumer that constrains the host's block size, by a
+  size on the host or a sized flex or grid parent, holds the component there, and the list scrolls
+  between rows that stay in view; unconstrained, the component is as tall as its content.
 - That region's padding is the foundation's `--focus-reach`, and its scroll padding too, so a
   focused button's outline, which the scroller clips, stays whole at its edges and when focus
   scrolls it into view. The rows above and below take the same inline padding, so their text
@@ -181,7 +181,7 @@ layout each one promises.
 
 - The status line and the list are the list's own, slotted into the pagination, so this sheet
   styles them; the entries and the pagination style themselves.
-- With no summary to join, and in the error state, the status is in the pagination's `before`
+- With no summary to join, and in the error state, the status sits in the pagination's `before`
   slot, a row above the scrolling page, so it stays in view as the entries scroll.
 - In the pagination's status slot, the status runs on after the summary's text, inheriting its type
   and color. Its label opens with a middle dot the content's empty alternative keeps from being
