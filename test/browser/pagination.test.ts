@@ -64,10 +64,24 @@ describe("pagination", { timeout: 60_000 }, () => {
     assertHeld(held, "the pagination with a before child");
     const [summary, slot] = held.held.fixed.map(([, box]) => box);
     assert.ok(summary[1] <= slot[0] && slot[1] <= held.held.region[0], "summary, before, page");
-    const shown: string[] = await page.evaluate(`(() => {
-      const before = document.querySelector("sl-pagination > [slot=before]");
-      return [before.assignedSlot.name, before.assignedSlot.parentElement.className];
-    })()`);
-    assert.deepEqual(shown, ["before", "before"]);
+    const scrolled: { before: number[]; after: number[]; summary: number; page: number } =
+      await page.evaluate(`(() => {
+        const pagination = document.querySelector("sl-pagination");
+        pagination.style.blockSize = "${(held.held.host[1] - held.held.host[0]).toString()}px";
+        const child = pagination.querySelector("[slot=before]");
+        const region = pagination.shadowRoot.querySelector(".page");
+        const box = () => [child.getBoundingClientRect().top, child.getBoundingClientRect().bottom];
+        const before = box();
+        region.scrollTop = region.scrollHeight;
+        return {
+          before,
+          after: box(),
+          summary: pagination.shadowRoot.querySelector(".summary").getBoundingClientRect().bottom,
+          page: region.getBoundingClientRect().top,
+        };
+      })()`);
+    const [top, bottom] = scrolled.before;
+    assert.ok(top >= scrolled.summary && bottom <= scrolled.page, "summary, the child, the page");
+    assert.deepEqual(scrolled.after, scrolled.before, "the child stays put as the entries scroll");
   });
 });

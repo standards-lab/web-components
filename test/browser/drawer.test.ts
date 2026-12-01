@@ -787,16 +787,11 @@ describe("drawer", { timeout: 60_000 }, () => {
     assert.deepEqual([shown.mode, shown.open, shown.focused], ["docked", false, null]);
   });
 
-  test("the initial-focus attribute sets the initialFocus property, empty by default", async () => {
-    await mount(NARROW);
-    const values: [string, string] = await page.evaluate(`(async () => {
-      const drawer = document.querySelector("sl-drawer");
-      const before = drawer.initialFocus;
-      drawer.setAttribute("initial-focus", "filter");
-      await drawer.updateComplete;
-      return [before, drawer.initialFocus];
-    })()`);
-    assert.deepEqual(values, ["", "filter"]);
+  test("with the initialFocus property naming a child, the modal drawer opens on that child", async () => {
+    await mount(NARROW, { initialFocus: "count" });
+    await openByKeyboard();
+    const shown = await read();
+    assert.deepEqual([shown.dialogOpen, shown.modal, shown.focused], [true, true, "count"]);
   });
 
   for (const [width, height] of [
