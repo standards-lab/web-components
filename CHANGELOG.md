@@ -22,6 +22,11 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 
 ### Changed
 
+- **Breaking:** the foundation peer is `@standards-lab/web-foundation` at `^0.5.0`, up from
+  `^0.4.0`, and the development pin is its v0.5.0 tag; a consumer on 0.4 takes 0.5 beside the
+  components.
+- The example pages' Help and Settings dialogs hold `sl-shortcuts` and `sl-settings` in the
+  foundation's `.dialog-body`, which scrolls under the dialog's header, as the README's markup does.
 - The repository's tooling takes pnpm 12.25.1 and globals 17.15.0.
 - `sl-pagination`, `sl-document-list`, and `sl-search-results` fill a host whose height is held,
   by a size on the host or a sized flex or grid parent, and scroll their list inside it while the

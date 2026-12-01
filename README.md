@@ -15,7 +15,7 @@ Each release is a tag, `v<version>`, of
 package as `pnpm pack` builds it: `package.json`, this README, the LICENSE, and `dist/`, the build.
 The build lives only in the tag's tree, so the tag installs with no build step, and its manifest
 has no scripts. It depends on lit 3.3.3 and marked 18.2.1, and takes the foundation as a peer at
-`^0.4.0` and the icons at `^0.1.0`: a consumer declares each beside the components, so the page
+`^0.5.0` and the icons at `^0.1.0`: a consumer declares each beside the components, so the page
 and the components share one copy of each, and a restyle of the foundation's sheets by package
 name reaches the components' shadow roots too. Install all three by their tags:
 
@@ -82,11 +82,11 @@ documents each module in full, and its example pages.
 The components bind no key, so the page binds S and ? itself, as `examples/components.html` does.
 Two glyph buttons in the header's `.header-actions` open the dialogs with `command="show-modal"`,
 and the foundation's `keys.js` binds each to its key through `data-keys`. Help is a `.dialog-fit`
-dialog holding `sl-shortcuts`, and Settings is a `.dialog-wide` dialog holding `sl-settings`; each
-has a `.dialog-header` whose Close shows the Esc hint. Close and Escape close either dialog with no
-script, and focus returns to the element that held it. The page links the foundation's
-`glyph-button.css`, `dialog.css`, and `layout.css` after its entry, and web-icons' `iconFill()`
-fills the glyphs' markers:
+dialog holding `sl-shortcuts`, and Settings is a `.dialog-wide` dialog holding `sl-settings`, each
+in a `.dialog-body` that scrolls under a `.dialog-header` whose Close shows the Esc hint. Close and
+Escape close either dialog with no script, and focus returns to the element that held it. The page
+links the foundation's `glyph-button.css`, `dialog.css`, and `layout.css` after its entry, and
+web-icons' `iconFill()` fills the glyphs' markers:
 
 ```html
 <header>
@@ -139,7 +139,9 @@ fills the glyphs' markers:
     </button>
     <div id="help-close-hint" class="glyph-hint" popover="hint" aria-hidden="true">Close</div>
   </header>
-  <sl-shortcuts></sl-shortcuts>
+  <div class="dialog-body">
+    <sl-shortcuts></sl-shortcuts>
+  </div>
 </dialog>
 <dialog id="settings" class="dialog-wide" aria-labelledby="settings-title">
   <header class="dialog-header">
@@ -158,7 +160,9 @@ fills the glyphs' markers:
     </button>
     <div id="settings-close-hint" class="glyph-hint" popover="hint" aria-hidden="true">Close</div>
   </header>
-  <sl-settings></sl-settings>
+  <div class="dialog-body">
+    <sl-settings></sl-settings>
+  </div>
 </dialog>
 <script type="module">
   import "@standards-lab/web-foundation/keys.js";
