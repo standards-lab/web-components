@@ -66,11 +66,11 @@ export type CloseDetail = Record<string, never>;
  * rem and em are the initial font size's, so a viewport of exactly `dock` docks; a length the
  * query can't read never matches, so the drawer stays docked.
  * `modal`, reflected, makes the drawer a modal dialog at every width, as below `dock`, and `dock`
- * is ignored while it is set.
+ * is ignored while it is set. Setting or removing `modal` is a switch too: it closes an open drawer
+ * silently, whether or not the mode changes.
  * `frameless`, reflected, takes the docked aside's frame away: no border, no radius, and no padding
  * around the children, and its header is visually hidden, the heading still naming the aside for
- * assistive technology. The modal drawer keeps its frame and visible heading either way. Setting or removing `modal` is a switch too: it closes an open drawer
- * silently, whether or not the mode changes.
+ * assistive technology. The modal drawer keeps its frame and visible heading either way.
  * Each mode renders only its own header, so the shadow tree holds one heading at a time. The mode
  * is the custom state `docked` or `drawer`, which a page may style.
  */
