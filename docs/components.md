@@ -42,8 +42,8 @@ the tests measure as they do.
   allows motion. `modal`, a reflected boolean, makes it the modal dialog at every width, ignoring
   `dock`; setting or removing it is a switch too, so it closes an open drawer silently.
   `frameless`, a reflected boolean, draws the docked aside with no border, radius, or padding and
-  hides its heading visually, still the aside's accessible name; the modal drawer keeps its frame
-  and visible heading either way. Its mode is the custom state `docked` or `drawer`, which a page
+  hides its heading visually, though the heading still names the aside; the modal drawer keeps its
+  frame and visible heading either way. Its mode is the custom state `docked` or `drawer`, which a page
   may style.
 - `./shortcuts.js`: `sl-shortcuts`, the page's keyboard shortcuts for a help dialog, as a plain-text
   table of Keys and Action: exactly what the foundation's `bindings(dialog)` gives for the dialog

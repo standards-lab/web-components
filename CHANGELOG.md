@@ -9,8 +9,8 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 ### Added
 
 - `sl-drawer`'s `frameless` attribute, which draws the docked aside with no border, radius, or
-  padding and hides its heading visually, still the aside's accessible name; the modal drawer keeps
-  its frame and visible heading.
+  padding and hides its heading visually, though the heading still names the aside; the modal
+  drawer keeps its frame and visible heading.
 
 ### Changed
 
