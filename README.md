@@ -203,7 +203,8 @@ and profiles, and web-tooling's
 documents them. The check never runs it.
 
 The check lints with ESLint, Prettier, shellcheck, actionlint, and marathon's lint-context and
-lint-references. It runs the step scripts in `scripts/check/` in turn and stops at the first that
+lint-references, and holds every comment line in the tracked code, stylesheets, shell, and TOML to
+100 columns. It runs the step scripts in `scripts/check/` in turn and stops at the first that
 fails; an agent (`MISE_ENV=agent`) also has a `check:<step>` task for each. CI runs
 `mise run install` and the check on each pull request to main and each push to it.
 [docs/development.md](https://github.com/standards-lab/web-components/blob/main/docs/development.md)

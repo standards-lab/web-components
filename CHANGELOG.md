@@ -14,6 +14,9 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
   filter.
 - A browser test that opens every example page's dialogs and drawers and checks each opens on its
   first control that edits or chooses, or else its heading, and never on Close.
+- The check's comments step, `scripts/check/comments.sh`: it fails on any comment line longer than
+  100 columns in the tracked TS, JS, CSS, shell, and TOML files, naming the file and line, `#MISE`
+  lines aside. The comment lines it found are rewrapped.
 - `sl-pagination`'s `before` slot: children slotted as `before` sit on lines of their own between
   the summary and the entries, outside the page that scrolls.
 

@@ -23,7 +23,8 @@ export function figure({ label, build }) {
 }
 
 /**
- * Renders the states into every `.states` list, and the focus state after `#focus`'s `[data-focus-start]` mark.
+ * Renders the states into every `.states` list, and the focus state after `#focus`'s
+ * `[data-focus-start]` mark.
  * @param {State[]} states
  * @param {State} [focus]
  */
