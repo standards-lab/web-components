@@ -132,7 +132,8 @@ the tests measure as they do.
   name and value longer than the line are cut with an ellipsis, whole in their titles, and an
   extension whose value isn't a non-empty string, or an empty map, shows nothing. Its data shows
   pretty-printed in a native details, collapsed; events appended leave those shown in place, and a
-  constrained log scrolls inside, following the newest only from its end. It exports its event type, a CloudEvents subset, and sends no event.
+  constrained log scrolls inside, following the newest only from its end. It exports its event
+  type, a CloudEvents subset, and sends no event.
 - `./search-results.js`: `sl-search-results`, a search's matches under a status line, each a
   native button of its document's name, the field it matched in, and its snippet, marked
   case-insensitively as text for the query the matches were set with; its count names that query

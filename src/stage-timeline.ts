@@ -14,7 +14,11 @@ import reset from "@standards-lab/web-foundation/baseline/reset.css" with { type
 import motion from "@standards-lab/web-foundation/motion.css" with { type: "css" };
 import utilities from "@standards-lab/web-foundation/utilities.css" with { type: "css" };
 import { define } from "@standards-lab/web-foundation/dom.js";
-import { formatDateTime, formatDuration } from "@standards-lab/web-foundation/format.js";
+import {
+  formatDateTime,
+  formatDuration,
+  type DurationOptions,
+} from "@standards-lab/web-foundation/format.js";
 import styles from "./stage-timeline.css" with { type: "css" };
 
 /** The tag the element defines. */
@@ -59,7 +63,7 @@ const timeFormat: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle:
 
 const widest = new Date(2026, 4, 28, 22, 58, 58);
 
-const durationFormat = { style: "digital" } as const;
+const durationFormat: DurationOptions = { style: "digital" };
 
 const longest = 86_399_000;
 
@@ -134,17 +138,17 @@ export class StageTimeline extends LitElement {
     this.stages = [];
   }
 
-  connectedCallback() {
+  override connectedCallback() {
     super.connectedCallback();
     this.#schedule();
   }
 
-  disconnectedCallback() {
+  override disconnectedCallback() {
     super.disconnectedCallback();
     this.#stop();
   }
 
-  updated() {
+  protected override updated() {
     this.#schedule();
   }
 
