@@ -128,6 +128,8 @@ each sheet is laid out as it is.
 
 - The time shows to the second, as the stage timeline's does, since a run's events arrive seconds
   apart.
+- Extensions sort by name, compared by UTF-16 code unit rather than by locale, so the order is the
+  same on every page and whichever producer wrote the map.
 - A string datum shows as it is, since text data reads as text; a bigint as its digits; and a value
   JSON can't write, a circular object or a function, as its `String()`.
 
@@ -168,6 +170,16 @@ each sheet is laid out as it is.
 
 - The time slot holds hidden a time as wide as any the format writes in the page's locale, a
   two-digit day and hour, so a stage that completes shows its time in space already there.
+- The duration slot holds hidden the longest duration under a day, `23:59:59` in the digital
+  style, and the attempt slot `Attempt 99`; a duration of a day or more, or an attempt past 99,
+  widens its own slot. Every stage reserves both slots, so a narrow timeline's detail line may
+  wrap to a second line before either fills.
+- An active stage's elapsed time is clamped at zero, so a start a little ahead of the page's clock
+  shows `0:00:00`; a complete or failed stage whose start comes after its end shows no duration.
+- The timer is one `setInterval` of a second that requests an update; `updated` and
+  `connectedCallback` start it when an active stage has a valid start and it isn't running, and
+  `updated` and `disconnectedCallback` stop it otherwise. Each render reads the clock once, so every
+  active stage ticks together.
 - The stages sort by position with a stable sort, so equal positions keep the given order, and each
   step is keyed by its name.
 

@@ -54,8 +54,8 @@ layout each one promises.
   name's line only when the two don't fit side by side, and a short name never wraps it in a parent
   sized to the content.
 - A slot that must not change width as its text changes (the composer's action, the stage
-  timeline's label and time) stacks every text it may show in one grid cell, the ones not shown
-  `visibility: hidden`, so it is as wide as the widest.
+  timeline's label, time, duration, and attempt) stacks every text it may show in one grid cell,
+  the ones not shown `visibility: hidden`, so it is as wide as the widest.
 - A visually hidden name (the composer's label, the entry's kind, the drawer's Close label) is a
   one-pixel absolute box clipped to nothing, so it takes no row and no gap.
 - `field-sizing` is Baseline newly available, as the foundation's `.field-grow` notes. Without it
@@ -100,9 +100,10 @@ layout each one promises.
   value, and the larger step between pairs keeps each label grouped with its own value.
 - The step between pairs is each pair's margin, not the metadata's gap, because the metadata is the
   container the query reads, and a container query styles only what is inside its container.
-- A subject or an id longer than its line is cut with an ellipsis inside its own value, which
-  neither scrolls nor takes focus; its whole text stays in the DOM for selection, copying, and a
-  screen reader.
+- A subject, an id, or an extension's name or value longer than its line is cut with an ellipsis
+  inside its own box, which neither scrolls nor takes focus; its whole text stays in the DOM for
+  selection, copying, and a screen reader. Each label and value is held to the pair's width, so a
+  label that sits over its value at a narrow width is cut too rather than widen the log.
 
 ## Chat thread
 
@@ -154,13 +155,17 @@ layout each one promises.
 ## Stage timeline
 
 - Each step is a grid of the marker's column and the text's, its rows the name, the detail line, a
-  failed stage's reason, and a gap; the connector spans the last three in the marker's column, so it
-  runs past a failed step's reason. The last step has no connector and no gap.
+  note, a failed stage's reason, and a gap; the connector spans the last four in the marker's
+  column, so it runs past a step's note and reason. The last step has no connector and no gap.
 - A pending stage's name recedes by color alone, so it keeps its width.
 - The active marker's ring is painted, never laid out, so it moves nothing; under reduced motion the
   tinted marker alone reads as in progress.
-- A failed stage's reason contains its inline size, so it wraps to the column the names and detail
-  lines set and never widens the timeline. Its muted color leaves the failure's hue to the label.
+- A note and a failed stage's reason each contain their inline size, so they wrap to the column the
+  names and detail lines set and never widen the timeline. Their muted color leaves the failure's
+  hue to the label.
+- The detail line wraps between its slots, never inside one: every stage reserves the duration and
+  attempt slots, so at a narrow width the line may take a second row before either fills, and a
+  stage that ticks or reaches a later attempt moves nothing.
 
 ## Entry
 

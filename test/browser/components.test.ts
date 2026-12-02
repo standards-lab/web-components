@@ -1803,7 +1803,7 @@ describe("components", { timeout: 60_000 }, () => {
 
   const TIMELINES = `(section) => [...document.querySelectorAll(section + " sl-stage-timeline")]`;
 
-  test("the stage timeline's specimen renders every state within 390px, its names, labels, and times whole, in every profile", async () => {
+  test("the stage timeline's specimen renders every state within 390px, its names, labels, times, durations, and attempts whole, in every profile", async () => {
     const measure = `() => {
       const list = document.querySelector(".narrow .states");
       const lines = ${LINES};
@@ -1814,17 +1814,18 @@ describe("components", { timeout: 60_000 }, () => {
         return {
           narrow: timeline.closest(".narrow") !== null,
           steps: steps.length,
-          outside: [...root.querySelectorAll(".stage, .marker, .name, .detail, .label, .when, .reason")]
+          outside: [...root.querySelectorAll(".stage, .marker, .name, .detail, .label, .when, .duration, .attempt, .note, .reason")]
             .filter((part) => {
               const rect = part.getBoundingClientRect();
               return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
             })
             .map((part) => part.localName + "." + part.className),
-          broken: [...root.querySelectorAll(".name, .label > .shown, time")]
+          broken: [...root.querySelectorAll(".name, .label > .shown, time, .duration > .shown, .attempt > .shown")]
             .filter((part) => lines(part) > 1)
             .map((part) => part.textContent),
           heights: [...new Set(steps.slice(0, -1).map((step) => Math.round(
-            step.getBoundingClientRect().height - (step.querySelector(".reason")?.getBoundingClientRect().height ?? 0))))],
+            step.getBoundingClientRect().height - [...step.querySelectorAll(".note, .reason")]
+              .reduce((sum, row) => sum + row.getBoundingClientRect().height, 0))))],
           details: [...new Set(steps.map((step) => Math.round(step.querySelector(".detail").getBoundingClientRect().height)))],
         };
       });
@@ -1841,7 +1842,7 @@ describe("components", { timeout: 60_000 }, () => {
       }>
     >("stage-timeline", measure)) {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
-      assert.equal(shown.length, 11, `${profile}: four states twice, and the three fits`);
+      assert.equal(shown.length, 17, `${profile}: seven states twice, and the three fits`);
       for (const [index, { narrow, steps, outside, broken, heights, details }] of shown.entries()) {
         const where = `${profile}, timeline ${index}${narrow ? " at 390px" : ""}`;
         assert.equal(steps, 5, `${where}: the stages`);
@@ -1920,7 +1921,13 @@ describe("components", { timeout: 60_000 }, () => {
           identifiers: [...root.querySelectorAll(".event")].map((event, index) => ({
             texts: [...event.querySelectorAll("dd.text-truncate")].map((dd) => dd.textContent),
             titles: [...event.querySelectorAll("dd.text-truncate")].map((dd) => dd.title),
-            expected: [log.events[index].subject, log.events[index].id].filter(Boolean),
+            expected: [
+              log.events[index].subject,
+              log.events[index].id,
+              ...Object.keys(log.events[index].extensions ?? {})
+                .sort()
+                .map((name) => log.events[index].extensions[name]),
+            ].filter(Boolean),
           })),
           scrolls: frame.scrollHeight > frame.clientHeight,
         };
@@ -1943,8 +1950,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        16,
-        `${profile}: six states twice, the three fits, and the focus state`,
+        18,
+        `${profile}: seven states twice, the three fits, and the focus state`,
       );
       assert.equal(
         shown.filter(({ held }) => held).length,

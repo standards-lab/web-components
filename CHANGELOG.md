@@ -4,6 +4,35 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-02
+
+This minor release breaks no consumer: the foundation peer stays `^0.5.0`, and every field it adds
+is optional, so a stage or an event that leaves them out shows as it did.
+
+### Added
+
+- `sl-stage-timeline`'s stage gains `startedAt`, `attempt`, and `note`. Given a `startedAt`, a
+  complete or failed stage shows its duration to its `completedAt` or `failedAt`, and an active
+  stage the time elapsed, ticking each second, by the foundation's `formatDuration` in its digital
+  style; a start that doesn't parse, or a complete or failed stage's start after its end, shows
+  none. An `attempt` above 1 shows as "Attempt n". A `note` shows on its own row under the detail
+  line, above a failed stage's reason, and wraps to the timeline's width without widening it; a
+  blank note shows nothing. The duration and the attempt each hold a slot in every stage, so a
+  stage that ticks or reaches a later attempt moves nothing, and the timeline runs one timer, only
+  while it is connected and an active stage has a valid start.
+- `sl-event-log`'s event gains `extensions`, a map of CloudEvents extension attribute names to
+  their string values. Each shows under the source, subject, and id, in name order, on a line of
+  its own labelled by its name, the name and the value each cut with an ellipsis when longer than
+  the line, as the subject and the id are, without widening the log. An extension whose value
+  isn't a non-empty string shows nothing, nor does an empty map. The event log specimen shows an
+  event with many long extensions.
+
+### Changed
+
+- The repository's tooling takes claude-plugins 0.26.0 and chrome-headless-shell 158.0.8127.91,
+  the foundation's development pin is its v0.5.1 tag, and the workflows take jdx/mise-action
+  v5.5.0.
+
 ## [0.4.0] - 2026-12-01
 
 This minor release breaks a consumer on web-foundation 0.4: the foundation peer is `^0.5.0`. It
@@ -160,6 +189,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.5.0]: https://github.com/standards-lab/web-components/releases/tag/v0.5.0
 [0.4.0]: https://github.com/standards-lab/web-components/releases/tag/v0.4.0
 [0.3.0]: https://github.com/standards-lab/web-components/releases/tag/v0.3.0
 [0.2.0]: https://github.com/standards-lab/web-components/releases/tag/v0.2.0

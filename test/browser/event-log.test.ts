@@ -292,6 +292,166 @@ describe("event log", { timeout: 60_000 }, () => {
     }
   });
 
+  const pairs = (): Promise<
+    { label: string; labelTitle: string; value: string; title: string }[][]
+  > =>
+    page.evaluate(`[
+      ...document.querySelector("sl-event-log").shadowRoot.querySelectorAll(".event"),
+    ].map((event) => [...event.querySelectorAll(".meta > .pair")].map((pair) => ({
+      label: pair.querySelector("dt").textContent,
+      labelTitle: pair.querySelector("dt").title,
+      value: pair.querySelector("dd").textContent,
+      title: pair.querySelector("dd").title,
+    })))`);
+
+  test("an event's extensions show under its id, each labelled by its name, in name order, its name and value in their titles", async () => {
+    await mount([
+      {
+        ...stage(0),
+        extensions: { layer: "ingest", correlationid: "corr-1", causationid: "cause-1", b2: "x" },
+      },
+    ]);
+    const [shown] = await pairs();
+    assert.deepEqual(
+      shown.map(({ label, labelTitle, value, title }) => [label, labelTitle, value, title]),
+      [
+        ["source", "", "/emulator/lab-a", ""],
+        ["subject", "", run, run],
+        ["id", "", `${run}.1`, `${run}.1`],
+        ["b2", "b2", "x", "x"],
+        ["causationid", "causationid", "cause-1", "cause-1"],
+        ["correlationid", "correlationid", "corr-1", "corr-1"],
+        ["layer", "layer", "ingest", "ingest"],
+      ],
+    );
+    await mount([{ ...stage(0), extensions: { layer: "ingest", b2: "x" } }]);
+    const [again] = await pairs();
+    assert.deepEqual(
+      again.slice(3).map(({ label }) => label),
+      ["b2", "layer"],
+      "the same order whatever order the map was written in",
+    );
+  });
+
+  test("an extension whose value isn't a non-empty string, an empty map, and extensions that aren't a map show nothing", async () => {
+    await page.evaluate(`window.mount([
+      { id: "1", type: "t", source: "s", data: 1, extensions: { a: 1, b: null, c: { x: "y" }, d: "", e: true, f: ["g"], kept: "yes" } },
+      { id: "2", type: "t", source: "s", data: 1, extensions: {} },
+      { id: "3", type: "t", source: "s", data: 1, extensions: null },
+      { id: "4", type: "t", source: "s", data: 1, extensions: ["a", "b"] },
+      { id: "5", type: "t", source: "s", data: 1, extensions: "layer" },
+      { id: "6", type: "t", source: "s", data: 1, extensions: 7 },
+      { id: "7", type: "t", source: "s", data: 1, extensions: { "": "nameless" } },
+    ]).then(() => {})`);
+    assert.deepEqual(
+      (await read()).events.map(({ meta }) => meta.map(([label]) => label)),
+      [
+        ["source", "id", "kept"],
+        ["source", "id"],
+        ["source", "id"],
+        ["source", "id"],
+        ["source", "id"],
+        ["source", "id"],
+        ["source", "id"],
+      ],
+    );
+  });
+
+  test("an event without extensions shows as it did, the same lines and the same height", async () => {
+    const measure = (): Promise<{ meta: [string, string][]; height: number }[]> =>
+      page.evaluate(`(async () => {
+        const log = document.querySelector("sl-event-log");
+        log.style.inlineSize = "30rem";
+        await log.updateComplete;
+        return [...log.shadowRoot.querySelectorAll(".event")].map((event) => ({
+          meta: [...event.querySelectorAll(".meta > .pair")].map((pair) => [
+            pair.querySelector("dt").textContent,
+            pair.querySelector("dd").textContent,
+          ]),
+          height: event.getBoundingClientRect().height,
+        }));
+      })()`);
+    await mount([stage(0)]);
+    const [plain] = await measure();
+    await mount([{ ...stage(0), extensions: {} }]);
+    const [empty] = await measure();
+    await mount([{ ...stage(0), extensions: { a: 1 } }]);
+    const [invalid] = await measure();
+    assert.deepEqual(plain.meta, [
+      ["source", "/emulator/lab-a"],
+      ["subject", run],
+      ["id", `${run}.1`],
+    ]);
+    assert.deepEqual(empty, plain, "an empty map");
+    assert.deepEqual(invalid, plain, "a map of no string value");
+  });
+
+  test("a long extension name or value is cut with an ellipsis on its own line, the log neither widened nor scrolled sideways", async () => {
+    const long = "segment-".repeat(30);
+    const lines = `(part) => {
+      const range = document.createRange();
+      range.selectNodeContents(part);
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+    }`;
+    for (const parent of ["width: 20rem", "width: 40rem", "display: inline-block"]) {
+      const measured: {
+        width: number;
+        sideways: number;
+        cut: { text: string; lines: number; cut: boolean; ellipsis: string; inside: boolean }[];
+      }[] = [];
+      for (const extensions of [undefined, { [long]: long, layer: `${long}end` }]) {
+        measured.push(
+          await page.evaluate(`(async () => {
+            const holder = document.createElement("div");
+            holder.style.cssText = ${JSON.stringify(parent)};
+            const log = Object.assign(document.createElement("sl-event-log"), {
+              events: [{ ...${JSON.stringify(stage(0))}, extensions: ${JSON.stringify(extensions ?? null)} }],
+            });
+            holder.append(log);
+            document.querySelector("main").replaceChildren(holder);
+            await log.updateComplete;
+            const root = log.shadowRoot;
+            const box = log.getBoundingClientRect();
+            const frame = root.querySelector(".frame");
+            return {
+              width: box.width,
+              sideways: frame.scrollWidth - frame.clientWidth,
+              cut: [...root.querySelectorAll(".pair")].slice(3).flatMap((pair) =>
+                [...pair.children].map((part) => {
+                  const rect = part.getBoundingClientRect();
+                  return {
+                    text: part.textContent,
+                    lines: (${lines})(part),
+                    cut: part.scrollWidth > part.clientWidth,
+                    ellipsis: getComputedStyle(part).textOverflow,
+                    inside: rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5,
+                  };
+                })),
+            };
+          })()`),
+        );
+      }
+      const [plain, extended] = measured;
+      assert.equal(extended.width, plain.width, `${parent}: the log widened`);
+      assert.ok(
+        extended.sideways <= 0,
+        `${parent}: the frame scrolls sideways by ${extended.sideways}`,
+      );
+      assert.deepEqual(
+        extended.cut.map(({ text }) => text),
+        ["layer", `${long}end`, long, long],
+        `${parent}: the names and values, whole in the DOM`,
+      );
+      for (const { text, lines, cut, ellipsis, inside } of extended.cut) {
+        const where = `${parent}, ${text.slice(0, 16)}`;
+        assert.equal(lines, 1, `${where}: on ${lines} lines`);
+        assert.equal(ellipsis, "ellipsis", `${where}: cut without an ellipsis`);
+        assert.ok(inside, `${where}: outside the log`);
+        if (text !== "layer") assert.ok(cut, `${where}: whole on its line`);
+      }
+    }
+  });
+
   test("events of one id from two sources are two events, each keeping its own node", async () => {
     const a = stage(0);
     const b = { ...stage(0), source: "/emulator/lab-b" };

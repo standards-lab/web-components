@@ -1,6 +1,6 @@
 /*
  * The event log's shadow-root sheet: the utilities' scrolling frame around the bare list of events,
- * each its type and time, its labelled source, subject, and id, and its data's details.
+ * each its type and time, its labelled source, subject, id, and extensions, and its data's details.
  * Unlayered, above the foundation's reset, elements, and utilities sheets; it reads only the
  * baseline tokens.
  * See docs/layout.md
@@ -66,13 +66,16 @@
     margin-block-start: var(--space-2xs);
   }
 }
+.meta dt,
+.meta dd {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
 .meta dt {
   font-family: var(--font-ui);
   color: var(--fg-3);
 }
 .meta dd {
-  max-inline-size: 100%;
-  min-inline-size: 0;
   margin: 0;
   font-family: var(--font-code);
 }

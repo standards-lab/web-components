@@ -126,9 +126,14 @@ the tests measure as they do.
   loading note; a text type given a Blob shows as empty, as `""` does.
 - `./event-log.js`: `sl-event-log`, events as a log in the order given, each its type, its time by
   the foundation's `formatDateTime` when it has one, its source, subject, and id, each labelled on
-  a line of its own, and its data pretty-printed in a native details, collapsed; events appended
-  leave those shown in place, and a constrained log scrolls inside, following the newest only from
-  its end. It exports its event type, a CloudEvents subset, and sends no event.
+  a line of its own, then its `extensions`, CloudEvents extension attributes given as a map of
+  names to strings, each on a line of its own labelled by its name, in name order, so every event
+  lists them alike whatever order its map was written in; a subject, an id, and an extension's
+  name and value longer than the line are cut with an ellipsis, whole in their titles, and an
+  extension whose value isn't a non-empty string, or an empty map, shows nothing. Its data shows
+  pretty-printed in a native details, collapsed; events appended leave those shown in place, and a
+  constrained log scrolls inside, following the newest only from its end. It exports its event
+  type, a CloudEvents subset, and sends no event.
 - `./search-results.js`: `sl-search-results`, a search's matches under a status line, each a
   native button of its document's name, the field it matched in, and its snippet, marked
   case-insensitively as text for the query the matches were set with; its count names that query
@@ -179,11 +184,16 @@ the tests measure as they do.
   `upload-cancel` with an upload's id. It exports its upload type and binds no key.
 - `./stage-timeline.js`: `sl-stage-timeline`, a run's stages as a connected, ordered list of
   steps in their positions' order, each its name, its state's label and marker, and its time by
-  the foundation's `formatDateTime`, a complete stage's `completedAt` or a failed one's `failedAt`;
-  a failed stage's `reason` shows under its label, part of its step for assistive technology, and
-  wraps to the timeline's width without widening it. The active stage is the current step, and a
-  stage that advances changes in place, moving nothing. It exports its stage type, holds nothing
-  focusable, and sends no event.
+  the foundation's `formatDateTime`, a complete stage's `completedAt` or a failed one's `failedAt`.
+  Given a `startedAt`, a complete or failed stage shows its duration to that time, and an active
+  one the time elapsed, ticking each second, by the foundation's `formatDuration` in its digital
+  style; a start that doesn't parse, or that comes after a complete or failed stage's end, shows
+  none. An `attempt` above 1 shows as "Attempt n". A `note` shows on its own row under the detail
+  line, and a failed stage's `reason` under that;
+  both are part of the step for assistive technology and wrap to the timeline's width without
+  widening it. The active stage is the current step, and a stage that advances or ticks changes in
+  place, moving nothing. It runs one timer, only while connected and an active stage has a valid
+  start. It exports its stage type, holds nothing focusable, and sends no event.
 
 ## Sheets
 
