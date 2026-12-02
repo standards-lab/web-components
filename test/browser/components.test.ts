@@ -1921,7 +1921,13 @@ describe("components", { timeout: 60_000 }, () => {
           identifiers: [...root.querySelectorAll(".event")].map((event, index) => ({
             texts: [...event.querySelectorAll("dd.text-truncate")].map((dd) => dd.textContent),
             titles: [...event.querySelectorAll("dd.text-truncate")].map((dd) => dd.title),
-            expected: [log.events[index].subject, log.events[index].id].filter(Boolean),
+            expected: [
+              log.events[index].subject,
+              log.events[index].id,
+              ...Object.keys(log.events[index].extensions ?? {})
+                .sort()
+                .map((name) => log.events[index].extensions[name]),
+            ].filter(Boolean),
           })),
           scrolls: frame.scrollHeight > frame.clientHeight,
         };
@@ -1944,8 +1950,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        16,
-        `${profile}: six states twice, the three fits, and the focus state`,
+        18,
+        `${profile}: seven states twice, the three fits, and the focus state`,
       );
       assert.equal(
         shown.filter(({ held }) => held).length,

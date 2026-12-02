@@ -100,9 +100,10 @@ layout each one promises.
   value, and the larger step between pairs keeps each label grouped with its own value.
 - The step between pairs is each pair's margin, not the metadata's gap, because the metadata is the
   container the query reads, and a container query styles only what is inside its container.
-- A subject or an id longer than its line is cut with an ellipsis inside its own value, which
-  neither scrolls nor takes focus; its whole text stays in the DOM for selection, copying, and a
-  screen reader.
+- A subject, an id, or an extension's name or value longer than its line is cut with an ellipsis
+  inside its own box, which neither scrolls nor takes focus; its whole text stays in the DOM for
+  selection, copying, and a screen reader. Each label and value is held to the pair's width, so a
+  label that sits over its value at a narrow width is cut too rather than widen the log.
 
 ## Chat thread
 

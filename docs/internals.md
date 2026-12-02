@@ -128,6 +128,8 @@ each sheet is laid out as it is.
 
 - The time shows to the second, as the stage timeline's does, since a run's events arrive seconds
   apart.
+- Extensions sort by name, compared by UTF-16 code unit rather than by locale, so the order is the
+  same on every page and whichever producer wrote the map.
 - A string datum shows as it is, since text data reads as text; a bigint as its digits; and a value
   JSON can't write, a circular object or a function, as its `String()`.
 

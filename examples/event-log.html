@@ -51,6 +51,17 @@
         { ...run[3], id: "kinds.4", type: "emulator.run.chunks", data: [{ index: 0, tokens: 512 }, { index: 1, tokens: 488 }] },
         { ...run[4], id: "kinds.5", type: "emulator.run.ping", subject: null, data: undefined },
       ];
+      const extended = run.slice(0, 2).map((event, index) => ({
+        ...event,
+        extensions: {
+          layer: "pipeline.stage.ingestion.document-processing.extraction-and-chunking",
+          correlationid: `${runs[0][0]}.${runs[0][1]}.correlation`,
+          causationid: index ? run[0].id : `${runs[0][1]}.upload.received.by-the-gateway`,
+          traceparent: `00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01.${event.id}`,
+          partitionkeyforthedocumentstore: `tenant-a/collection-b/${runs[0][1]}`,
+          dataref: "https://storage.example.invalid/runs/0193a5c2-7e4b-7c1d-9f2a-3b4c5d6e7f80/stages/upload/payload.json",
+        },
+      }));
 
       const log = (fields, open = () => false) => () => {
         const element = make("sl-event-log", fields);
@@ -81,6 +92,10 @@
             build: log({ events: kinds }, () => true),
           },
           {
+            label: "Extensions, many and long: each labelled under the id, in name order, cut on its line",
+            build: log({ events: extended }),
+          },
+          {
             label: "Many events: three runs', held to 16rem by the page, scrolling inside the log",
             build: log({ events: many, className: "held" }),
           },
@@ -105,7 +120,7 @@
       <h1>Event log</h1>
       <p>
         <code>sl-event-log</code>, events in order as a log, each its type, time, source, subject,
-        and id, its data on demand, in each of its states.
+        id, and extensions, its data on demand, in each of its states.
       </p>
 
       <section id="states">
