@@ -54,12 +54,57 @@
           : stage,
       );
 
+      const starts = [
+        "2026-10-29T15:42:00Z",
+        "2026-10-29T15:42:07Z",
+        "2026-10-29T15:42:09Z",
+        "2026-10-29T15:42:16Z",
+        "2026-10-29T15:42:31Z",
+      ];
+      const timed = (stages) =>
+        stages.map((stage) =>
+          stage.state === "complete" || stage.state === "failed"
+            ? { ...stage, startedAt: starts[stage.position - 1] }
+            : stage,
+        );
+      const failedNoted = timed(failed).map((stage) =>
+        stage.state === "failed"
+          ? {
+              ...stage,
+              attempt: 2,
+              note:
+                "Second attempt, after the first stopped when the extractor's worker restarted; the upload at /var/lib/pipeline/uploads/0193a5d2-7c10-7e4f-9a1b-2c3d4e5f6071/fail-at-extraction.txt was read again from the start",
+              reason:
+                'emulated failure: the document\'s name matches the fail rule "fail-at-*:extraction"; the extractor gave up after reading /var/lib/pipeline/uploads/0193a5d2-7c10-7e4f-9a1b-2c3d4e5f6071/fail-at-extraction.txt and three retries',
+            }
+          : stage,
+      );
+      const running = timed(partWay).map((stage) =>
+        stage.state === "active"
+          ? {
+              ...stage,
+              startedAt: new Date(Date.now() - 134_000),
+              attempt: 3,
+              note: "Retrying after two timeouts",
+            }
+          : stage,
+      );
+
       const timeline = (stages) => () => make("sl-stage-timeline", { stages });
       specimens([
         { label: "All pending: the run has not started", build: timeline(pending) },
         { label: "Part way: two complete, extraction in progress", build: timeline(partWay) },
         { label: "Complete: every stage, each with its time", build: timeline(complete) },
         { label: "Failed: extraction failed after two completed, with its time and reason", build: timeline(failed) },
+        { label: "Durations: each finished stage with how long it took", build: timeline(timed(complete)) },
+        {
+          label: "Failed at attempt 2, with a long note and a long reason",
+          build: timeline(failedNoted),
+        },
+        {
+          label: "Running: extraction at attempt 3, its clock ticking from a start 2:14 before the page loaded",
+          build: timeline(running),
+        },
       ]);
       const fit = (label, parent) => ({
         label,
@@ -79,8 +124,8 @@
       <h1>Stage timeline</h1>
       <p>
         <code>sl-stage-timeline</code>, a run's stages as a connected list of steps, each its name,
-        its state, and when it completed or failed, a failed stage with why, in each of the run's
-        states.
+        its state, when it completed or failed, how long it took or has taken, its attempt past the
+        first, a note, and a failed stage with why, in each of the run's states.
       </p>
 
       <section id="states">

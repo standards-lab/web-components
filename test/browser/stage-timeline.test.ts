@@ -14,7 +14,16 @@ interface Stage {
   state: "pending" | "active" | "complete" | "failed";
   completedAt: string | null;
   failedAt?: string | null;
+  startedAt?: string | null;
+  attempt?: unknown;
+  note?: string | null;
   reason?: string | null;
+}
+
+interface Detail {
+  duration: string | null;
+  attempt: string | null;
+  note: string | null;
 }
 
 interface Shown {
@@ -77,6 +86,27 @@ describe("stage timeline", { timeout: 60_000 }, () => {
           sent: window.sent,
         };
       };
+      window.detail = async () => {
+        const timeline = document.querySelector("sl-stage-timeline");
+        await timeline.updateComplete;
+        return [...timeline.shadowRoot.querySelectorAll(".stage")].map((step) => ({
+          duration: step.querySelector(".duration > .shown")?.textContent ?? null,
+          attempt: step.querySelector(".attempt > .shown")?.textContent.replace(/\\s+/g, " ") ?? null,
+          note: step.querySelector(".note")?.textContent ?? null,
+        }));
+      };
+      window.timers = new Set();
+      const setTimer = window.setInterval;
+      const clearTimer = window.clearInterval;
+      window.setInterval = (...args) => {
+        const id = setTimer(...args);
+        window.timers.add(id);
+        return id;
+      };
+      window.clearInterval = (id) => {
+        window.timers.delete(id);
+        clearTimer(id);
+      };
     })`);
   });
   after(async () => {
@@ -88,6 +118,8 @@ describe("stage timeline", { timeout: 60_000 }, () => {
   const mount = (stages: Stage[]) =>
     page.evaluate(`window.mount(${JSON.stringify(stages)}).then(() => {})`);
   const read = (): Promise<Shown> => page.evaluate("window.read()");
+  const detail = (): Promise<Detail[]> => page.evaluate("window.detail()");
+  const timers = (): Promise<number> => page.evaluate("window.timers.size");
 
   const names = ["upload", "metadata", "extraction", "chunks", "embeddings"];
   const run = (...states: Stage["state"][]): Stage[] =>
@@ -347,6 +379,238 @@ describe("stage timeline", { timeout: 60_000 }, () => {
     assert.ok(measured.after, "the next step after the reason");
   });
 
+  test("a complete or failed stage shows its duration from its start to its time; a start that doesn't parse, or comes after the end, shows none", async () => {
+    await mount([
+      {
+        name: "upload",
+        position: 1,
+        state: "complete",
+        startedAt: "2026-10-29T15:42:00Z",
+        completedAt: "2026-10-29T15:42:07Z",
+      },
+      {
+        name: "metadata",
+        position: 2,
+        state: "failed",
+        startedAt: "2026-10-29T14:40:00Z",
+        completedAt: null,
+        failedAt: "2026-10-29T15:42:16Z",
+      },
+      {
+        name: "extraction",
+        position: 3,
+        state: "complete",
+        startedAt: "not a time",
+        completedAt: "2026-10-29T15:42:16Z",
+      },
+      {
+        name: "chunks",
+        position: 4,
+        state: "complete",
+        startedAt: "2026-10-29T15:43:00Z",
+        completedAt: "2026-10-29T15:42:16Z",
+      },
+      {
+        name: "embeddings",
+        position: 5,
+        state: "complete",
+        startedAt: "2026-10-29T15:42:00Z",
+        completedAt: null,
+      },
+      { name: "index", position: 6, state: "active", startedAt: "not a time", completedAt: null },
+      {
+        name: "publish",
+        position: 7,
+        state: "pending",
+        startedAt: "2026-10-29T15:42:00Z",
+        completedAt: null,
+      },
+    ]);
+    assert.deepEqual(
+      (await detail()).map(({ duration }) => duration),
+      ["0:00:07", "1:02:16", null, null, null, null, null],
+    );
+    assert.equal(await timers(), 0, "no timer without an active stage's valid start");
+  });
+
+  test("an active stage's elapsed time ticks each second, and nothing moves or resizes", async () => {
+    for (const width of ["20rem", "40rem"]) {
+      await page.evaluate(`window.mount([
+        { name: "upload", position: 1, state: "complete", completedAt: "2026-10-29T15:42:00Z" },
+        { name: "metadata", position: 2, state: "active", attempt: 3, completedAt: null,
+          startedAt: new Date(Date.now() - 65_000).toISOString() },
+        { name: "extraction", position: 3, state: "pending", completedAt: null },
+      ]).then((timeline) => { timeline.style.inlineSize = ${JSON.stringify(width)}; })`);
+      const sample = `(async () => {
+        const timeline = document.querySelector("sl-stage-timeline");
+        await timeline.updateComplete;
+        const box = (part) => {
+          const { left, top, width, height } = part.getBoundingClientRect();
+          return [left, top, width, height].map(Math.round);
+        };
+        const steps = [...timeline.shadowRoot.querySelectorAll(".stage")];
+        return {
+          text: timeline.shadowRoot.querySelector(".active .duration > .shown").textContent,
+          boxes: steps.map((step) =>
+            [step, ...step.querySelectorAll(".name, .label, .when, .duration, .attempt")].map(box)),
+          host: box(timeline),
+        };
+      })()`;
+      const first: { text: string; boxes: number[][][]; host: number[] } =
+        await page.evaluate(sample);
+      assert.match(first.text, /^0:01:0[56]$/, `${width}: ${first.text}`);
+      const next: { text: string; boxes: number[][][]; host: number[] } =
+        await page.evaluate(`(async () => {
+        const timeline = document.querySelector("sl-stage-timeline");
+        const shown = () => timeline.shadowRoot.querySelector(".active .duration > .shown").textContent;
+        const before = shown();
+        const until = performance.now() + 3000;
+        while (shown() === before && performance.now() < until) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return ${sample};
+      })()`);
+      assert.notEqual(next.text, first.text, `${width}: the clock ticked`);
+      assert.match(next.text, /^0:01:0[678]$/, `${width}: ${next.text}`);
+      assert.deepEqual(next.boxes, first.boxes, `${width}: the steps' boxes`);
+      assert.deepEqual(next.host, first.host, `${width}: the timeline's box`);
+      assert.equal(await timers(), 1, `${width}: one timer`);
+    }
+  });
+
+  test("the timer runs only while an active stage has a valid start, one at most, and stops on disconnect", async () => {
+    const active = (startedAt: string | null): Stage[] => [
+      { name: "upload", position: 1, state: "active", completedAt: null, startedAt },
+      { name: "metadata", position: 2, state: "active", completedAt: null, startedAt },
+    ];
+    const live: number[] = [];
+    const set = async (stages: Stage[]) => {
+      await page.evaluate(`(async () => {
+        const timeline = document.querySelector("sl-stage-timeline");
+        timeline.stages = ${JSON.stringify(stages)};
+        await timeline.updateComplete;
+      })()`);
+      live.push(await timers());
+    };
+    await mount(run("pending", "pending", "pending", "pending", "pending"));
+    live.push(await timers());
+    await set(active("2026-10-29T15:42:00Z"));
+    await set(active(null));
+    await set(active("not a time"));
+    await set(active("2026-10-29T15:42:00Z"));
+    await set(active("2026-10-29T15:43:00Z"));
+    await set(run("complete", "complete", "complete", "complete", "complete"));
+    await set(active("2026-10-29T15:42:00Z"));
+    assert.deepEqual(live, [0, 1, 0, 0, 1, 1, 0, 1]);
+    const moved: number[] = await page.evaluate(`(async () => {
+      const timeline = document.querySelector("sl-stage-timeline");
+      const counts = [];
+      timeline.remove();
+      counts.push(window.timers.size);
+      document.querySelector("main").append(timeline);
+      await timeline.updateComplete;
+      counts.push(window.timers.size);
+      timeline.remove();
+      counts.push(window.timers.size);
+      return counts;
+    })()`);
+    assert.deepEqual(moved, [0, 1, 0], "removed, put back, removed");
+  });
+
+  test("an attempt shows as Attempt n only above 1; a value that isn't a positive integer is ignored", async () => {
+    await page.evaluate(`window.mount(
+      [1, 2, 3, 0, -2, 2.5, "3", null, NaN, Infinity]
+        .map((attempt, index) => ({ name: "s" + index, position: index + 1, state: "active", attempt }))
+        .concat({ name: "complete", position: 11, state: "complete", attempt: 4 }),
+    ).then(() => {})`);
+    assert.deepEqual(
+      (await detail()).map(({ attempt }) => attempt),
+      [null, "Attempt 2", "Attempt 3", null, null, null, null, null, null, null, "Attempt 4"],
+    );
+  });
+
+  test("a failed stage shows its note under its detail line and its reason under the note, at the name's start", async () => {
+    const note = "retried after the extractor's worker restarted";
+    await mount(
+      failedRun(reason).map((stage) => (stage.state === "failed" ? { ...stage, note } : stage)),
+    );
+    assert.deepEqual(
+      (await detail()).map(({ note }) => note),
+      [null, null, note, null, null],
+    );
+    const placed: { noteBelow: boolean; reasonBelow: boolean; start: boolean; item: string } =
+      await page.evaluate(`(() => {
+        const step = document.querySelector("sl-stage-timeline").shadowRoot.querySelector(".failed");
+        const rect = (selector) => step.querySelector(selector).getBoundingClientRect();
+        return {
+          noteBelow: rect(".note").top >= rect(".detail").bottom - 0.5,
+          reasonBelow: rect(".reason").top >= rect(".note").bottom - 0.5,
+          start: Math.abs(rect(".note").left - rect(".name").left) < 0.5,
+          item: step.querySelector(".reason").textContent,
+        };
+      })()`);
+    assert.ok(placed.noteBelow, "the note under the detail line");
+    assert.ok(placed.reasonBelow, "the reason under the note");
+    assert.ok(placed.start, "the note at the name's start");
+    assert.equal(placed.item, reason);
+  });
+
+  test("a note shows with any state; an empty or blank one shows nothing", async () => {
+    await mount(
+      run("complete", "active", "pending", "pending", "failed").map((stage, index) => ({
+        ...stage,
+        note: ["done in one pass", "waiting on the worker", "queued", "", "  "][index],
+      })),
+    );
+    assert.deepEqual(
+      (await detail()).map(({ note }) => note),
+      ["done in one pass", "waiting on the worker", "queued", null, null],
+    );
+  });
+
+  test("a long note wraps inside the step's text column and never widens the timeline, at 20rem and in a parent sized to its content", async () => {
+    const long = `a note that runs long: ${reason}; the extractor read /var/lib/pipeline/uploads/0193a5d2-7c10-7e4f-9a1b-2c3d4e5f6071/fail-at-extraction.txt three times`;
+    const noted = run("complete", "active", "pending", "pending", "pending").map((stage) =>
+      stage.state === "active" ? { ...stage, note: long } : stage,
+    );
+    await mount(noted);
+    const narrow: { lines: number; inside: boolean; overflow: number } =
+      await page.evaluate(`(async () => {
+      const timeline = document.querySelector("sl-stage-timeline");
+      timeline.style.inlineSize = "20rem";
+      await timeline.updateComplete;
+      const box = timeline.getBoundingClientRect();
+      const note = timeline.shadowRoot.querySelector(".active .note");
+      const rect = note.getBoundingClientRect();
+      const list = timeline.shadowRoot.querySelector(".stages");
+      return {
+        lines: Math.round(rect.height / parseFloat(getComputedStyle(note).lineHeight)),
+        inside: rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5,
+        overflow: list.scrollWidth - list.clientWidth,
+      };
+    })()`);
+    assert.ok(narrow.lines > 2, `the note on ${narrow.lines} lines`);
+    assert.ok(narrow.inside, "the note inside the timeline's box");
+    assert.ok(narrow.overflow <= 0, `the list overflows by ${narrow.overflow}`);
+    const widths: number[] = await page.evaluate(`(async () => {
+      const timeline = document.querySelector("sl-stage-timeline");
+      timeline.style.inlineSize = "";
+      const wrapper = document.createElement("div");
+      wrapper.style.display = "inline-block";
+      timeline.replaceWith(wrapper);
+      wrapper.append(timeline);
+      const widths = [];
+      for (const stages of ${JSON.stringify([run("complete", "active", "pending", "pending", "pending"), noted])}) {
+        timeline.stages = stages;
+        await timeline.updateComplete;
+        widths.push(timeline.getBoundingClientRect().width);
+      }
+      return widths;
+    })()`);
+    assert.ok(widths[0] > 0, `${widths[0]} wide`);
+    assert.equal(widths[1], widths[0], "the note leaves the timeline's width");
+  });
+
   test("the stages show in their positions' order, whatever order the list gives them", async () => {
     const stages = run("complete", "active", "pending", "pending", "pending");
     await mount([stages[3], stages[0], stages[4], stages[2], stages[1]]);
@@ -369,14 +633,28 @@ describe("stage timeline", { timeout: 60_000 }, () => {
     );
   });
 
-  test("a stage that advances changes in its own nodes, and no step moves or resizes", async () => {
+  test("a stage that advances changes in its own nodes, and no step moves or resizes, its duration and attempt too", async () => {
+    const timed = (...states: Stage["state"][]): Stage[] =>
+      run(...states).map((stage) =>
+        stage.state === "pending"
+          ? stage
+          : {
+              ...stage,
+              startedAt:
+                stage.state === "active"
+                  ? new Date(Date.now() - 60_000).toISOString()
+                  : "2026-10-29T15:41:00Z",
+              failedAt: stage.state === "failed" ? "2026-10-29T15:42:16Z" : null,
+              attempt: stage.position,
+            },
+      );
     const steps = [
-      run("pending", "pending", "pending", "pending", "pending"),
-      run("active", "pending", "pending", "pending", "pending"),
-      run("complete", "active", "pending", "pending", "pending"),
-      run("complete", "complete", "active", "pending", "pending"),
-      run("complete", "complete", "complete", "complete", "complete"),
-      run("complete", "complete", "failed", "pending", "pending"),
+      timed("pending", "pending", "pending", "pending", "pending"),
+      timed("active", "pending", "pending", "pending", "pending"),
+      timed("complete", "active", "pending", "pending", "pending"),
+      timed("complete", "complete", "active", "pending", "pending"),
+      timed("complete", "complete", "complete", "complete", "complete"),
+      timed("complete", "complete", "failed", "pending", "pending"),
     ];
     for (const width of ["20rem", "40rem"]) {
       await mount(steps[0]);
@@ -397,7 +675,7 @@ describe("stage timeline", { timeout: 60_000 }, () => {
             return {
               same: steps.every((step, index) => step === window.nodes[index]),
               boxes: steps.map((step) =>
-                [step, ...step.querySelectorAll(".name, .label, .when")].map(box)),
+                [step, ...step.querySelectorAll(".name, .label, .when, .duration, .attempt")].map(box)),
               host: box(timeline),
             };
           })()`),

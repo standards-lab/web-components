@@ -179,11 +179,15 @@ the tests measure as they do.
   `upload-cancel` with an upload's id. It exports its upload type and binds no key.
 - `./stage-timeline.js`: `sl-stage-timeline`, a run's stages as a connected, ordered list of
   steps in their positions' order, each its name, its state's label and marker, and its time by
-  the foundation's `formatDateTime`, a complete stage's `completedAt` or a failed one's `failedAt`;
-  a failed stage's `reason` shows under its label, part of its step for assistive technology, and
-  wraps to the timeline's width without widening it. The active stage is the current step, and a
-  stage that advances changes in place, moving nothing. It exports its stage type, holds nothing
-  focusable, and sends no event.
+  the foundation's `formatDateTime`, a complete stage's `completedAt` or a failed one's `failedAt`.
+  Given a `startedAt`, a complete or failed stage shows its duration to that time, and an active
+  one the time elapsed, ticking each second, by the foundation's `formatDuration` in its digital
+  style; a start that doesn't parse shows none. An `attempt` above 1 shows as "Attempt n". A
+  `note` shows on its own row under the detail line, and a failed stage's `reason` under that;
+  both are part of the step for assistive technology and wrap to the timeline's width without
+  widening it. The active stage is the current step, and a stage that advances or ticks changes in
+  place, moving nothing. It runs one timer, only while connected and an active stage has a valid
+  start. It exports its stage type, holds nothing focusable, and sends no event.
 
 ## Sheets
 

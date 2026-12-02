@@ -1,7 +1,9 @@
 // The stage timeline, Lit with a shadow root: a run's stages as a connected, ordered list of steps,
-// each its name, its state in words and by its marker, and when it completed or failed, a failed
-// stage with why. It knows no SDK and no domain: the app maps its run's stages onto the shape
-// below. It is display-only: it sends no event, holds nothing focusable, and binds no key.
+// each its name, its state in words and by its marker, when it completed or failed, how long it
+// took or, while active, has taken, its attempt past the first, a note, and a failed stage with
+// why. It knows no SDK and no domain: the app maps its run's stages onto the shape below. It is
+// display-only: it sends no event, holds nothing focusable, and binds no key. It runs one
+// one-second timer, only while connected and an active stage has a valid start.
 // See docs/internals.md
 
 import { html, LitElement, nothing, svg, type PropertyDeclarations } from "lit";
@@ -12,7 +14,7 @@ import reset from "@standards-lab/web-foundation/baseline/reset.css" with { type
 import motion from "@standards-lab/web-foundation/motion.css" with { type: "css" };
 import utilities from "@standards-lab/web-foundation/utilities.css" with { type: "css" };
 import { define } from "@standards-lab/web-foundation/dom.js";
-import { formatDateTime } from "@standards-lab/web-foundation/format.js";
+import { formatDateTime, formatDuration } from "@standards-lab/web-foundation/format.js";
 import styles from "./stage-timeline.css" with { type: "css" };
 
 /** The tag the element defines. */
@@ -28,14 +30,21 @@ export type StageState = "pending" | "active" | "complete" | "failed";
  * shows no time. A time is named for what it marks, as a run's stage names its own, so a stage
  * maps field for field: a failed stage shows `failedAt`, or `completedAt` when it has none, the
  * slot a failure's time took before `failedAt`; every other state shows `completedAt`. `reason`
- * shows only with a failed stage, and an empty one shows nothing.
+ * shows only with a failed stage, and an empty one shows nothing. `startedAt`, a time as the others
+ * are, gives a complete or failed stage its duration, from it to the stage's shown time, and an
+ * active stage the time elapsed since it; a start that doesn't parse, or that comes after the
+ * stage's end, shows no duration. `attempt`, a positive integer, shows above 1; any other value is
+ * ignored. `note` shows with every state, and an empty one shows nothing.
  */
 export interface TimelineStage {
   name: string;
   position: number;
   state: StageState;
+  startedAt?: string | Date | null;
   completedAt?: string | Date | null;
   failedAt?: string | Date | null;
+  attempt?: number | null;
+  note?: string | null;
   reason?: string | null;
 }
 
@@ -50,14 +59,46 @@ const timeFormat: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle:
 
 const widest = new Date(2026, 4, 28, 22, 58, 58);
 
+const durationFormat = { style: "digital" } as const;
+
+const longest = 86_399_000;
+
+const attemptHeld = 99;
+
 const check = svg`<path d="M3.5 8.5l3 3 6-7" />`;
 const cross = svg`<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />`;
 
-function timeOf(stage: TimelineStage): Date | null {
-  const at = stage.state === "failed" ? (stage.failedAt ?? stage.completedAt) : stage.completedAt;
+function parse(at: string | Date | null | undefined): Date | null {
   if (at === undefined || at === null) return null;
   const date = new Date(at);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function timeOf(stage: TimelineStage): Date | null {
+  return parse(
+    stage.state === "failed" ? (stage.failedAt ?? stage.completedAt) : stage.completedAt,
+  );
+}
+
+function startOf(stage: TimelineStage): Date | null {
+  return stage.state === "pending" ? null : parse(stage.startedAt);
+}
+
+function durationOf(stage: TimelineStage, end: Date | null, now: number): number | null {
+  const start = startOf(stage);
+  if (start === null) return null;
+  if (stage.state === "active") return Math.max(0, now - start.getTime());
+  if (end === null || end < start) return null;
+  return end.getTime() - start.getTime();
+}
+
+function attemptOf(stage: TimelineStage): number | null {
+  const { attempt } = stage;
+  return typeof attempt === "number" && Number.isInteger(attempt) && attempt > 1 ? attempt : null;
+}
+
+function textOf(text: string | null | undefined): string | null {
+  return typeof text === "string" && text.trim() !== "" ? text : null;
 }
 
 /**
@@ -65,12 +106,16 @@ function timeOf(stage: TimelineStage): Date | null {
  * Each step shows its name; under it, its state's label and its time, a complete stage's
  * completion or a failed one's failure, formatted by the foundation's formatDateTime; under that, a
  * failed stage's reason, when it has one; and before it a marker, its position for a pending or
- * active stage, a check for a complete one, a cross for a failed one. The reason is the step's own
- * text, in its list item, so assistive technology reads it with the stage's name, label, and time.
- * The active stage is the list's current step. A stage that advances changes in place: its label
- * and its time each have a slot as wide as the widest they hold, so nothing moves as a state
- * changes; a failure's reason, the one line a state adds, adds it below the step's detail line,
- * wrapping to the timeline's width and never widening it.
+ * active stage, a check for a complete one, a cross for a failed one. The detail line also shows
+ * the stage's duration, by the foundation's formatDuration in its digital style, ticking each
+ * second while the stage is active, and "Attempt n" past the first attempt. A note shows on its
+ * own row under the detail line, above a failed stage's reason. The note and reason are the step's
+ * own text, in its list item, so assistive technology reads them with the stage's name, label, and
+ * time. The active stage is the list's current step. A stage that advances or ticks changes in
+ * place: its label, time, duration, and attempt each have a slot as wide as the widest they hold
+ * (a duration under a day, an attempt under 100), so nothing moves as a state changes or a clock
+ * ticks; a note and a failure's reason, the lines a stage adds, add them below the step's detail
+ * line, wrapping to the timeline's width and never widening it.
  */
 export class StageTimeline extends LitElement {
   static styles = [reset, elements, utilities, motion, styles];
@@ -82,9 +127,39 @@ export class StageTimeline extends LitElement {
   /** The stages to show; the timeline orders them by position. */
   declare stages: readonly TimelineStage[];
 
+  #timer: ReturnType<typeof setInterval> | null = null;
+
   constructor() {
     super();
     this.stages = [];
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this.#schedule();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.#stop();
+  }
+
+  updated() {
+    this.#schedule();
+  }
+
+  #schedule() {
+    const ticking =
+      this.isConnected &&
+      (this.stages ?? []).some((stage) => stage.state === "active" && startOf(stage) !== null);
+    if (!ticking) this.#stop();
+    else this.#timer ??= setInterval(() => this.requestUpdate(), 1000);
+  }
+
+  #stop() {
+    if (this.#timer === null) return;
+    clearInterval(this.#timer);
+    this.#timer = null;
   }
 
   #marker(stage: TimelineStage) {
@@ -98,9 +173,12 @@ export class StageTimeline extends LitElement {
     >`;
   }
 
-  #stage(stage: TimelineStage) {
+  #stage(stage: TimelineStage, now: number) {
     const date = timeOf(stage);
-    const reason = stage.state === "failed" && stage.reason ? stage.reason : null;
+    const duration = durationOf(stage, date, now);
+    const attempt = attemptOf(stage);
+    const note = textOf(stage.note);
+    const reason = stage.state === "failed" ? textOf(stage.reason) : null;
     return html`<li
       class="stage ${stage.state}"
       data-name=${stage.name}
@@ -126,18 +204,32 @@ export class StageTimeline extends LitElement {
           }
           <span class="hold" aria-hidden="true">${formatDateTime(widest, undefined, timeFormat)}</span>
         </span>
+        <span class="slot alternatives duration text-numeric">
+          ${
+            duration === null
+              ? nothing
+              : html`<span class="shown">${formatDuration(duration, undefined, durationFormat)}</span>`
+          }
+          <span class="hold" aria-hidden="true">${formatDuration(longest, undefined, durationFormat)}</span>
+        </span>
+        <span class="slot alternatives attempt text-numeric">
+          ${attempt === null ? nothing : html`<span class="shown">Attempt ${attempt}</span>`}
+          <span class="hold" aria-hidden="true">Attempt ${attemptHeld}</span>
+        </span>
       </span>
+      ${note === null ? nothing : html`<span class="note text-quiet-s">${note}</span>`}
       ${reason === null ? nothing : html`<span class="reason text-quiet-s">${reason}</span>`}
     </li>`;
   }
 
   render() {
     const stages = [...(this.stages ?? [])].sort((a, b) => a.position - b.position);
+    const now = Date.now();
     return html`<ol class="stages list-bare" aria-label="Stages">
       ${repeat(
         stages,
         (stage) => stage.name,
-        (stage) => this.#stage(stage),
+        (stage) => this.#stage(stage, now),
       )}
     </ol>`;
   }
