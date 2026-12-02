@@ -187,8 +187,9 @@ the tests measure as they do.
   the foundation's `formatDateTime`, a complete stage's `completedAt` or a failed one's `failedAt`.
   Given a `startedAt`, a complete or failed stage shows its duration to that time, and an active
   one the time elapsed, ticking each second, by the foundation's `formatDuration` in its digital
-  style; a start that doesn't parse shows none. An `attempt` above 1 shows as "Attempt n". A
-  `note` shows on its own row under the detail line, and a failed stage's `reason` under that;
+  style; a start that doesn't parse, or that comes after a complete or failed stage's end, shows
+  none. An `attempt` above 1 shows as "Attempt n". A `note` shows on its own row under the detail
+  line, and a failed stage's `reason` under that;
   both are part of the step for assistive technology and wrap to the timeline's width without
   widening it. The active stage is the current step, and a stage that advances or ticks changes in
   place, moving nothing. It runs one timer, only while connected and an active stage has a valid
