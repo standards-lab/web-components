@@ -15,14 +15,14 @@ Each release is a tag, `v<version>`, of
 package as `pnpm pack` builds it: `package.json`, this README, the LICENSE, and `dist/`, the build.
 The build lives only in the tag's tree, so the tag installs with no build step, and its manifest
 has no scripts. It depends on lit 3.3.3 and marked 18.4.1, and takes the foundation as a peer at
-`^0.5.0` and the icons at `^0.1.0`: a consumer declares each beside the components, so the page
+`^0.6.0` and the icons at `^0.1.0`: a consumer declares each beside the components, so the page
 and the components share one copy of each, and a restyle of the foundation's sheets by package
 name reaches the components' shadow roots too. Install all three by their tags:
 
 ```
-pnpm add github:standards-lab/web-components#v0.6.0 github:standards-lab/web-foundation#v0.5.1 github:standards-lab/web-icons#v0.1.0
-bun add github:standards-lab/web-components#v0.6.0 github:standards-lab/web-foundation#v0.5.1 github:standards-lab/web-icons#v0.1.0
-npm install --allow-git=root github:standards-lab/web-components#v0.6.0 github:standards-lab/web-foundation#v0.5.1 github:standards-lab/web-icons#v0.1.0
+pnpm add github:standards-lab/web-components#v0.7.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+bun add github:standards-lab/web-components#v0.7.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+npm install --allow-git=root github:standards-lab/web-components#v0.7.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
 ```
 
 npm 12 refuses git dependencies unless `--allow-git` allows them; `root` allows the ones the
@@ -59,19 +59,23 @@ the foundation's `page.css`:
   below, or in the modal drawer at every width with `modal`; `frameless` docks them with no frame
   and no visible heading, and `initial-focus` names the child the modal drawer opens on.
 - `./shortcuts.js`: `sl-shortcuts`, the keyboard shortcuts of the dialog that holds it, as a table.
-- `./settings.js`: `sl-settings`, the reader's theme and keyboard settings, applied and stored at
-  once.
-- `./markdown.js`: `markdown(source, { breaks })`, a Markdown string as a Lit template of plain
-  elements, and `linkable(url)`, whether a URL may be a link's href.
+- `./settings.js`: `sl-settings`, the reader's theme, code-lines, and keyboard settings, applied
+  and stored at once.
+- `./markdown.js`: `markdown(source, { breaks, codeLines })`, a Markdown string as a Lit template
+  of plain elements, and `linkable(url)`, whether a URL may be a link's href.
+- `./code-lines.js`: `CodeLines`, a Lit controller that mirrors the root's `data-code-lines` onto
+  its host, so the code blocks in the host's shadow root follow the reader's preference.
 - `./artifact-viewer.js`: `sl-artifact-viewer`, one artifact's content by its content type.
 - `./event-log.js`: `sl-event-log`, events as a log in the order given.
 - `./search-results.js`: `sl-search-results`, a search's matches under a status line.
 - `./document-list.js`: `sl-document-list`, a page of documents, an `sl-entry` per document.
 - `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, and its `after` slot's
-  children after them.
-- `./composer.js`: `sl-composer`, a multi-line text field and its send control.
-- `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a decision for, each
-  allowed once, always allowed, or denied with a note, and the control that sends them.
+  children after them; its code blocks follow the reader's code-lines preference.
+- `./composer.js`: `sl-composer`, a multi-line text field, held to `min-rows` lines at least, and
+  its send control.
+- `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a decision for, each with
+  its conditions as chips, allowed once, always allowed, or denied with a note, and the control
+  that sends them.
 - `./upload-dropzone.js`: `sl-upload-dropzone`, a zone that takes files, and the app's uploads.
 - `./stage-timeline.js`: `sl-stage-timeline`, a run's stages as an ordered list of steps.
 - `./*.css`: each component's sheet, which its module imports itself.

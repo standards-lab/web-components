@@ -4,6 +4,40 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-09
+
+This minor release raises the foundation peer to `^0.6.0`, for its code-lines preference and the
+`.code-lines` utility; every new field and attribute is optional, so a consumer that sets none sees
+the elements as before, but for code blocks, which now wrap by default.
+
+### Added
+
+- `sl-call-decisions`' `PendingCall` gains optional `conditions`, short labels such as "Network
+  on", shown in order as chips after the tool, apart from the owner label, which says whose call it
+  is. A chip never wraps inside itself; several wrap as a row, and one wider than the call is cut
+  with an ellipsis, its whole text in its title. A call with no conditions shows no chip and
+  reserves no room. The specimen shows a call with "Network on", and one with an owner and three
+  conditions.
+- `sl-composer` gains `min-rows` (`minRows`), 1 by default: the fewest lines the field shows, so a
+  host that sets 2 keeps a two-line placeholder from shifting as typing begins. The field still
+  grows to eight lines.
+- `sl-settings` gains a "Long lines in code blocks" row, wrap or scroll, the foundation's
+  `CODE_LINES`, applied to the root and stored at once. Each step is merged into the stored choice,
+  so it changes its own key alone, and the others, the theme a page didn't register among them,
+  keep what is stored.
+- Code blocks follow the reader's code-lines preference: `sl-chat-thread`'s, a call's arguments, an
+  output, and a fenced or indented block in Markdown, and `sl-call-decisions`' arguments. Each
+  element mirrors the root's `data-code-lines` onto its host and follows its changes, through the
+  new `./code-lines.js` controller, `CodeLines`. `markdown()` gains `codeLines`, which gives each
+  code block's `pre` the `.code-lines` class.
+
+### Changed
+
+- Code blocks wrap their long lines by default, an unbroken one breaking anywhere, instead of
+  scrolling sideways; under the reader's `scroll` preference each line stays whole and the block
+  scrolls in its own box, as before. A Markdown table keeps its own sideways scroll.
+- The foundation's minimum is v0.6.0: the peer range is `^0.6.0`.
+
 ## [0.6.0] - 2026-12-09
 
 This minor release breaks no consumer: the foundation peer stays `^0.5.0`, the new element is a
@@ -223,6 +257,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.7.0]: https://github.com/standards-lab/web-components/releases/tag/v0.7.0
 [0.6.0]: https://github.com/standards-lab/web-components/releases/tag/v0.6.0
 [0.5.0]: https://github.com/standards-lab/web-components/releases/tag/v0.5.0
 [0.4.0]: https://github.com/standards-lab/web-components/releases/tag/v0.4.0
