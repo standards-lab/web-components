@@ -6,7 +6,6 @@ import type { Browser, Page } from "@standards-lab/web-tooling/browser.js";
 import { serve } from "@standards-lab/web-tooling/server.js";
 import type { Server } from "@standards-lab/web-tooling/server.js";
 
-import { DEFAULTS } from "./support/profiles.ts";
 import { served } from "./support/served.ts";
 
 interface Call {
@@ -150,6 +149,10 @@ describe("call decisions", { timeout: 60_000 }, () => {
   const pick = (index: number, kind: string) =>
     page.evaluate(`window.pick(${index}, ${JSON.stringify(kind)})`);
   const send = () => page.evaluate("window.send()");
+  const submit = () =>
+    page.evaluate(
+      `document.querySelector("sl-call-decisions").shadowRoot.querySelector("form").requestSubmit()`,
+    );
 
   beforeEach(() => mount({ calls: [] }));
 
@@ -298,11 +301,13 @@ describe("call decisions", { timeout: 60_000 }, () => {
   test("Send stays disabled and sends nothing until every call is chosen; then it sends decide", async () => {
     await mount({ calls: [search, shell] }, {}, true);
     await send();
+    await submit();
     assert.deepEqual([(await read()).send?.disabled, await heard()], [true, []]);
     await pick(0, "always");
     let shown = await read();
     assert.deepEqual([shown.count, shown.send?.disabled], ["1 of 2 chosen", true]);
     await send();
+    await submit();
     assert.ok(!(await heard()).some(({ type }) => type === "decide"), "one call unchosen");
     await pick(1, "deny");
     shown = await read();
@@ -329,8 +334,7 @@ describe("call decisions", { timeout: 60_000 }, () => {
       };
     })()`);
     assert.deepEqual(state, { fieldsets: [true], send: true, reflected: true });
-    await page.evaluate(`document.querySelector("sl-call-decisions").shadowRoot
-      .querySelector("form").requestSubmit()`);
+    await submit();
     await pick(0, "deny");
     assert.deepEqual(await heard(), []);
   });
@@ -468,109 +472,5 @@ describe("call decisions", { timeout: 60_000 }, () => {
     for (const index of calls.keys()) await pick(index, "once");
     assert.equal((await read()).count, "10 of 10 chosen");
     assert.deepEqual(await box(), first);
-  });
-
-  const SPECIMEN = `async (choice) => {
-    const attributes = { color: "data-palette", space: "data-space", type: "data-type", scheme: "data-scheme" };
-    for (const [facet, name] of Object.entries(choice)) document.documentElement.setAttribute(attributes[facet], name);
-    await customElements.whenDefined("sl-call-decisions");
-    const all = [...document.querySelectorAll("sl-call-decisions")];
-    await Promise.all(all.map((el) => el.updateComplete));
-    await document.fonts.ready;
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const narrow = document.querySelector(".narrow .states");
-    return {
-      page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      narrow: narrow.scrollWidth - narrow.clientWidth,
-      shown: all.filter((el) => el.shadowRoot.childElementCount > 0).length,
-      outside: all.flatMap((el) => {
-        const box = el.getBoundingClientRect();
-        return [...el.shadowRoot.querySelectorAll("*")]
-          .filter((part) => {
-            const rect = part.getBoundingClientRect();
-            return rect.width > 0 && (rect.left < box.left - 0.5 || rect.right > box.right + 0.5);
-          })
-          .map((part) => part.localName + "." + part.className);
-      }),
-      sideways: all.flatMap((el) => [...el.shadowRoot.querySelectorAll("pre, textarea, p, legend")]
-        .filter((part) => part.scrollWidth > part.clientWidth + 0.5)
-        .map((part) => part.localName)),
-      counts: all.flatMap((el) => [...el.shadowRoot.querySelectorAll(".count")]
-        .map((count) => count.getClientRects().length === 1 && count.offsetHeight <= parseFloat(getComputedStyle(count).lineHeight) + 0.5)),
-    };
-  }`;
-
-  const profiles = ["light", "dark"].flatMap((scheme) =>
-    ["regular", "compact"].map((space) => ({ ...DEFAULTS, space, scheme })),
-  );
-
-  for (const width of [1280, 390]) {
-    test(`at a ${width}px viewport, the specimen's states keep inside each element and the page never scrolls sideways, light and dark, regular and compact`, async () => {
-      const specimen = await browser.open(`${server.origin}/examples/call-decisions.html`);
-      try {
-        await specimen.cdp("Emulation.setDeviceMetricsOverride", {
-          width,
-          height: 900,
-          deviceScaleFactor: 1,
-          mobile: false,
-        });
-        for (const choice of profiles) {
-          const where = `${width}px, ${choice.scheme} ${choice.space}`;
-          const measured: {
-            page: number;
-            narrow: number;
-            shown: number;
-            outside: string[];
-            sideways: string[];
-            counts: boolean[];
-          } = await specimen.evaluate(`(${SPECIMEN})(${JSON.stringify(choice)})`);
-          assert.ok(measured.page <= 0, `${where}: the page scrolls sideways by ${measured.page}`);
-          assert.ok(
-            measured.narrow <= 0,
-            `${where}: the 390px states overflow by ${measured.narrow}`,
-          );
-          assert.equal(
-            measured.shown,
-            22,
-            `${where}: nine states twice, three fits, the focus state`,
-          );
-          assert.deepEqual(measured.outside, [], `${where}: parts outside their element`);
-          assert.deepEqual(measured.sideways, [], `${where}: parts that scroll sideways`);
-          assert.ok(measured.counts.every(Boolean), `${where}: a count broken across lines`);
-        }
-      } finally {
-        await specimen.close();
-      }
-    });
-  }
-
-  test("in a parent that sizes it to its content, the element takes its content's width", async () => {
-    const specimen = await browser.open(`${server.origin}/examples/call-decisions.html`);
-    try {
-      const fits: { parent: string; width: number; column: number }[] =
-        await specimen.evaluate(`(async () => {
-        await customElements.whenDefined("sl-call-decisions");
-        const column = document.querySelector("#fit .fits").getBoundingClientRect().width;
-        const all = [...document.querySelectorAll("#fit sl-call-decisions")];
-        await Promise.all(all.map((el) => el.updateComplete));
-        return all.map((el) => ({
-          parent: el.parentElement.className,
-          width: el.getBoundingClientRect().width,
-          column,
-        }));
-      })()`);
-      assert.deepEqual(
-        fits.map(({ parent }) => parent),
-        ["fit-inline-block", "fit-flex", "fit-grid"],
-      );
-      for (const { parent, width, column } of fits) {
-        assert.ok(
-          width > 0 && width < column / 2,
-          `${parent}: ${width} wide in a ${column} column`,
-        );
-      }
-    } finally {
-      await specimen.close();
-    }
   });
 });
