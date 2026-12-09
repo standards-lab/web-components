@@ -94,10 +94,6 @@ summary,
   display: inline-block;
   max-inline-size: 100%;
 }
-.content pre {
-  overflow-x: auto;
-  overflow-wrap: normal;
-}
 .markdown table {
   display: block;
   max-inline-size: max-content;

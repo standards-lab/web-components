@@ -519,6 +519,66 @@ describe("chat thread", { timeout: 60_000 }, () => {
     assert.equal(overflow, "ellipsis");
   });
 
+  test("at 390px the code blocks, a call's arguments, an output, and Markdown's, follow the root's data-code-lines: wrapped by default, kept whole and scrolling at scroll, the host mirroring the root", async () => {
+    const long = "x".repeat(300);
+    const items = [
+      user("Run this:\n\n```\n" + long + "\n```"),
+      { ...call, arguments: JSON.stringify({ command: long }) },
+      { ...output, output: long },
+      assistant("msg_1", "Or, indented:\n\n    " + long),
+    ];
+    await page.evaluate(`(async () => {
+      const thread = Object.assign(document.createElement("sl-chat-thread"), {
+        items: ${JSON.stringify(items)},
+        verbose: true,
+      });
+      thread.style.inlineSize = "390px";
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      for (const details of thread.shadowRoot.querySelectorAll("details")) details.open = true;
+      window.frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      window.lines = async (value) => {
+        if (value === null) document.documentElement.removeAttribute("data-code-lines");
+        else if (value !== undefined) document.documentElement.setAttribute("data-code-lines", value);
+        await window.frame();
+        const root = thread.shadowRoot;
+        const frame = root.querySelector(".frame");
+        const right = frame.getBoundingClientRect().left + frame.clientLeft + frame.clientWidth;
+        const blocks = [...root.querySelectorAll("pre")];
+        return {
+          host: thread.getAttribute("data-code-lines"),
+          width: thread.getBoundingClientRect().width,
+          frameScrolls: frame.scrollWidth > frame.clientWidth,
+          blocks: blocks.length,
+          scrolling: blocks.map((pre) => pre.scrollWidth > pre.clientWidth),
+          inside: blocks.every((pre) => pre.getBoundingClientRect().right <= right + 0.5),
+        };
+      };
+    })()`);
+    const lines = (value?: string | null) =>
+      page.evaluate(`window.lines(${value === undefined ? "undefined" : JSON.stringify(value)})`);
+    const each = (scrolling: boolean) => Array(4).fill(scrolling);
+    try {
+      const wrapped = {
+        host: null,
+        width: 390,
+        frameScrolls: false,
+        blocks: 4,
+        scrolling: each(false),
+        inside: true,
+      };
+      assert.deepEqual(await lines(), wrapped, "wrapped by default");
+      assert.deepEqual(
+        await lines("scroll"),
+        { ...wrapped, host: "scroll", scrolling: each(true) },
+        "scroll: mirrored, each block scrolling in its own box",
+      );
+      assert.deepEqual(await lines(null), wrapped, "back to wrap");
+    } finally {
+      await page.evaluate(`document.documentElement.removeAttribute("data-code-lines")`);
+    }
+  });
+
   test("in a narrow thread a table's cells keep their words whole and a wide table scrolls in its own box, while a paragraph's long word breaks to fit", async () => {
     const word = "x".repeat(120);
     const header = ["Item", "Quantity", "Description", "Supplier", "Warehouse", "Status"];

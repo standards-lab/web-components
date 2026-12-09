@@ -198,6 +198,299 @@ describe("call decisions", { timeout: 60_000 }, () => {
     );
   });
 
+  test("a call's conditions show as chips after its tool, in order, apart from its owner; none, blank, or not a list shows no chip", async () => {
+    await mount({
+      calls: [
+        { ...fetched, conditions: ["Network on", " ", "Writes outside the workspace"] },
+        shell,
+        { ...search, conditions: [] },
+        { ...search, id: "call_4", conditions: ["", "  "] },
+        { ...search, id: "call_5", conditions: "Network on" },
+      ],
+    });
+    const heads: { order: string[]; chips: string[]; titles: string[]; holders: number }[] =
+      await page.evaluate(`[...document.querySelector("sl-call-decisions").shadowRoot
+        .querySelectorAll("li")].map((li) => {
+          const chips = [...li.querySelectorAll(".condition")];
+          return {
+            order: [...li.querySelectorAll(".tool, .conditions, .owner")]
+              .map((part) => part.className.split(" ")[0]),
+            chips: chips.map((chip) => chip.textContent),
+            titles: chips.map((chip) => chip.title),
+            holders: li.querySelectorAll(".conditions").length,
+          };
+        })`);
+    assert.deepEqual(heads[0], {
+      order: ["tool", "conditions", "owner"],
+      chips: ["Network on", "Writes outside the workspace"],
+      titles: ["Network on", "Writes outside the workspace"],
+      holders: 1,
+    });
+    assert.equal(
+      await page.evaluate(`document.querySelector("sl-call-decisions").shadowRoot
+        .querySelector(".owner").closest(".conditions")`),
+      null,
+      "the owner sits apart from the chips",
+    );
+    for (const [index, head] of heads.slice(1).entries()) {
+      assert.deepEqual(
+        head,
+        { order: ["tool"], chips: [], titles: [], holders: 0 },
+        `call ${index + 1}`,
+      );
+    }
+  });
+
+  test("at 390px, several long conditions wrap as a row of whole chips, one too long for the call cut short, nothing scrolling sideways", async () => {
+    const conditions = [
+      "Network on",
+      "Writes outside the workspace",
+      "Reads the home directory",
+      "Runs up to ten minutes",
+      "Spends model tokens",
+      "Network on for api.example.com, registry.npmjs.org, proxy.golang.org, and github.com",
+    ];
+    await mount({ calls: [{ ...fetched, conditions }] });
+    const fit: {
+      host: number;
+      rows: number;
+      lines: number[];
+      cut: boolean[];
+      framed: boolean;
+      outside: string[];
+      sideways: string[];
+    } = await page.evaluate(`(async () => {
+      const element = document.querySelector("sl-call-decisions");
+      const box = document.createElement("div");
+      box.style.inlineSize = "390px";
+      document.querySelector("main").replaceChildren(box);
+      box.append(element);
+      await element.updateComplete;
+      const root = element.shadowRoot;
+      const bounds = element.getBoundingClientRect();
+      const chips = [...root.querySelectorAll(".condition")];
+      return {
+        host: bounds.width,
+        rows: new Set(chips.map((chip) => Math.round(chip.getBoundingClientRect().top))).size,
+        lines: chips.map((chip) => chip.getClientRects().length *
+          Math.round(chip.getBoundingClientRect().height / parseFloat(getComputedStyle(chip).lineHeight))),
+        cut: chips.map((chip) => chip.scrollWidth > chip.clientWidth),
+        framed: [...chips, root.querySelector(".owner")].every((part) =>
+          part.getBoundingClientRect().top >= root.querySelector("legend").getBoundingClientRect().bottom),
+        outside: [...root.querySelectorAll("*")].filter((part) => {
+          const r = part.getBoundingClientRect();
+          return r.width > 0 && (r.left < bounds.left - 0.5 || r.right > bounds.right + 0.5);
+        }).map((part) => part.localName + "." + part.className),
+        sideways: [element, ...root.querySelectorAll("*")]
+          .filter((part) => getComputedStyle(part).display !== "inline" &&
+            !part.classList.contains("condition") && part.scrollWidth > part.clientWidth + 0.5)
+          .map((part) => part.localName + "." + part.className),
+      };
+    })()`);
+    assert.equal(fit.host, 390);
+    assert.ok(fit.rows > 1, `the chips wrap as a row: ${fit.rows} lines`);
+    assert.deepEqual(fit.lines, Array(conditions.length).fill(1), "each chip on one line");
+    assert.deepEqual(fit.cut, [false, false, false, false, false, true], "only the longest cut");
+    assert.ok(fit.framed, "the chips and the owner sit inside the frame, under its legend");
+    assert.deepEqual(fit.outside, [], "parts outside the element");
+    assert.deepEqual(fit.sideways, [], "parts that scroll sideways");
+  });
+
+  const lines = (
+    calls: Record<string, unknown>[],
+    width = 390,
+  ): Promise<{
+    host: number;
+    parts: { text: string; lines: string[] }[];
+    outside: string[];
+    sideways: string[];
+  }> =>
+    page.evaluate(`(async () => {
+      await window.mount(${JSON.stringify({ calls })});
+      const element = document.querySelector("sl-call-decisions");
+      const box = document.createElement("div");
+      box.style.inlineSize = "${width}px";
+      document.querySelector("main").replaceChildren(box);
+      box.append(element);
+      await element.updateComplete;
+      const root = element.shadowRoot;
+      const bounds = element.getBoundingClientRect();
+      const split = (part) => {
+        const shown = [];
+        const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          for (let i = 0; i < node.data.length; i++) {
+            const range = document.createRange();
+            range.setStart(node, i);
+            range.setEnd(node, i + 1);
+            const rect = [...range.getClientRects()].find((r) => r.width > 0);
+            shown.push({ char: node.data[i], top: rect?.top, bottom: rect?.bottom });
+          }
+        }
+        const rows = [];
+        let last;
+        for (const { char, top, bottom } of shown) {
+          if (top === undefined) {
+            if (rows.length) rows[rows.length - 1] += char;
+            continue;
+          }
+          if (last === undefined || top >= last - 1) rows.push("");
+          rows[rows.length - 1] += char;
+          last = bottom;
+        }
+        return { text: part.textContent, lines: rows };
+      };
+      return {
+        host: bounds.width,
+        parts: [...root.querySelectorAll(".tool, .option > span")].map(split),
+        outside: [...root.querySelectorAll("*")].filter((part) => {
+          const r = part.getBoundingClientRect();
+          return r.width > 0 && (r.left < bounds.left - 0.5 || r.right > bounds.right + 0.5);
+        }).map((part) => part.localName + "." + part.className),
+        sideways: [element, ...root.querySelectorAll("*")]
+          .filter((part) => getComputedStyle(part).display !== "inline" &&
+            part.scrollWidth > part.clientWidth + 0.5)
+          .map((part) => part.localName + "." + part.className),
+      };
+    })()`);
+
+  test("at 390px and narrower, a long tool name and its always label break only after an underscore, a dot, or a hyphen, their text unchanged", async () => {
+    const tool = "fetch_release_changelog_and_compare_with_previous_tag";
+    const label = `Always allow ${tool}`;
+    for (const width of [390, 375, 360, 345, 330, 315, 300]) {
+      const fit = await lines([{ ...fetched, tool, always: label }], width);
+      assert.equal(fit.host, width);
+      const [name, , always] = fit.parts;
+      assert.equal(name?.text, tool, "the tool's text is its name");
+      assert.equal(always?.text, label, "the always label's text is as the host gave it");
+      for (const { text, lines: shown } of [name!, always!]) {
+        assert.ok(shown.length > 1, `at ${width}px, ${text} wraps: ${JSON.stringify(shown)}`);
+        assert.equal(shown.join(""), text);
+        for (const line of shown.slice(0, -1)) {
+          assert.match(
+            line,
+            /[_.\- ]$/,
+            `at ${width}px, each line ends a part: ${JSON.stringify(shown)}`,
+          );
+        }
+      }
+      assert.deepEqual(fit.outside, [], `at ${width}px, parts outside the element`);
+      assert.deepEqual(fit.sideways, [], `at ${width}px, parts that scroll sideways`);
+    }
+    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
+    const group = nodes.find((node) => !node.ignored && node.role?.value === "group");
+    assert.match(
+      group?.name?.value ?? "",
+      new RegExp(`^${tool}\\b`),
+      "the group's name is the tool",
+    );
+  });
+
+  test("at 390px, a short tool name stays on one line, and a 300-character name without a separator breaks inside rather than scroll sideways", async () => {
+    const short = await lines([fetched]);
+    assert.deepEqual(short.parts[0]?.lines, ["fetch_url"], "a short name on one line");
+    const tool = "a".repeat(300);
+    const fit = await lines([{ ...fetched, tool, always: `Always allow ${tool}` }]);
+    assert.equal(fit.parts[0]?.text, tool);
+    assert.ok((fit.parts[0]?.lines.length ?? 0) > 1, "the name breaks inside");
+    assert.ok((fit.parts[2]?.lines.length ?? 0) > 1, "the always label breaks inside");
+    assert.deepEqual(fit.outside, [], "parts outside the element");
+    assert.deepEqual(fit.sideways, [], "parts that scroll sideways");
+  });
+
+  test("the choices sit in a row in a wide frame and one per line in a narrow one, whatever the always label's length", async () => {
+    await mount({
+      calls: [
+        { ...search, always: "Always allow search_documents_and_compare_with_previous_tag" },
+        { ...fetched, always: "Always" },
+      ],
+    });
+    const rows = (width: number): Promise<number[]> =>
+      page.evaluate(`(async () => {
+        const element = document.querySelector("sl-call-decisions");
+        const box = document.createElement("div");
+        box.style.inlineSize = "${width}px";
+        document.querySelector("main").replaceChildren(box);
+        box.append(element);
+        await element.updateComplete;
+        return [...element.shadowRoot.querySelectorAll(".choices")].map((choices) =>
+          new Set([...choices.querySelectorAll("input")]
+            .map((input) => Math.round(input.getBoundingClientRect().top))).size);
+      })()`);
+    assert.deepEqual(await rows(1000), [1, 1], "at 1000px, one row each");
+    assert.deepEqual(await rows(390), [3, 3], "at 390px, one line per choice");
+  });
+
+  test("the arguments follow the root's data-code-lines: wrapped by default, kept whole and scrolling at scroll, mirrored onto the host until it disconnects", async () => {
+    const long = "x".repeat(300);
+    await mount({ calls: [{ ...shell, arguments: `echo ${long}` }] });
+    await page.evaluate(`(async () => {
+      const element = document.querySelector("sl-call-decisions");
+      const box = document.createElement("div");
+      box.style.inlineSize = "390px";
+      document.querySelector("main").replaceChildren(box);
+      box.append(element);
+      await element.updateComplete;
+      window.frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      window.lines = async (value) => {
+        if (value === null) document.documentElement.removeAttribute("data-code-lines");
+        else if (value !== undefined) document.documentElement.setAttribute("data-code-lines", value);
+        await window.frame();
+        const pre = element.shadowRoot.querySelector(".arguments");
+        return {
+          host: element.getAttribute("data-code-lines"),
+          width: element.getBoundingClientRect().width,
+          scrolls: pre.scrollWidth > pre.clientWidth,
+          hostScrolls: element.scrollWidth > element.clientWidth,
+          overflow: getComputedStyle(pre).overflowX,
+        };
+      };
+    })()`);
+    type Lines = {
+      host: string | null;
+      width: number;
+      scrolls: boolean;
+      hostScrolls: boolean;
+      overflow: string;
+    };
+    const lines = (value?: string | null): Promise<Lines> =>
+      page.evaluate(`window.lines(${value === undefined ? "undefined" : JSON.stringify(value)})`);
+    try {
+      const wrapped = {
+        host: null,
+        width: 390,
+        scrolls: false,
+        hostScrolls: false,
+        overflow: "visible",
+      };
+      assert.deepEqual(await lines(), wrapped, "wrapped by default");
+      assert.deepEqual(
+        await lines("scroll"),
+        { host: "scroll", width: 390, scrolls: true, hostScrolls: false, overflow: "auto" },
+        "scroll: mirrored, the block scrolling in its own box",
+      );
+      assert.deepEqual(await lines(null), wrapped, "back to wrap");
+      const followed: { detached: string | null; again: string | null } =
+        await page.evaluate(`(async () => {
+        const element = document.querySelector("sl-call-decisions");
+        const box = element.parentElement;
+        element.remove();
+        document.documentElement.setAttribute("data-code-lines", "scroll");
+        await window.frame();
+        const detached = element.getAttribute("data-code-lines");
+        box.append(element);
+        return { detached, again: element.getAttribute("data-code-lines") };
+      })()`);
+      assert.deepEqual(
+        followed,
+        { detached: null, again: "scroll" },
+        "a disconnected host follows nothing, and mirrors the root as it connects again",
+      );
+    } finally {
+      await page.evaluate(`document.documentElement.removeAttribute("data-code-lines")`);
+    }
+  });
+
   test("JSON arguments keep their own tokens: the big number, 1.0, 1e3, and the duplicate key", async () => {
     const args = '{"2":1,"1":9007199254740993,"a":1.0,"b":1e3,"a":2}';
     await mount({ calls: [{ id: "c", tool: "t", arguments: args }] });

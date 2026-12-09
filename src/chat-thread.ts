@@ -5,7 +5,8 @@
 // history fits as it is; a sub-agent's result is an item of the thread's own, shaped as they are.
 // A function call's output takes one field of the thread's own, its outcome: a label its host
 // sets, such as "Ran", "Denied", or "Refused", shown on the output's line.
-// Content slotted as `after` follows the items inside the frame.
+// Content slotted as `after` follows the items inside the frame. The thread's code blocks' long
+// lines follow the reader's code-lines preference.
 // See docs/internals.md
 
 import {
@@ -24,6 +25,7 @@ import motion from "@standards-lab/web-foundation/motion.css" with { type: "css"
 import utilities from "@standards-lab/web-foundation/utilities.css" with { type: "css" };
 import { define } from "@standards-lab/web-foundation/dom.js";
 import { tryFormatJson } from "@standards-lab/web-foundation/format.js";
+import { CodeLines } from "./code-lines.ts";
 import { linkable, markdown } from "./markdown.ts";
 import styles from "./chat-thread.css" with { type: "css" };
 
@@ -187,7 +189,12 @@ function end(frame: HTMLElement) {
  * blank link is none, and a link to a URL the Markdown wouldn't link is its label alone. Item and
  * part types the thread doesn't know are skipped. A word longer than the thread's line breaks to
  * fit, except in a Markdown table, whose cells keep their words whole and which scrolls sideways in
- * its own box when wider than the thread. Display-only: it sends no event and binds no key.
+ * its own box when wider than the thread, and in a code block while the root's `data-code-lines`
+ * is `scroll`. A code block, a function call's arguments, a function output, or a fenced or
+ * indented block in Markdown, wraps its long lines by default, so nothing scrolls sideways at any
+ * width; while the root's `data-code-lines` is `scroll`, each line stays whole and the block
+ * scrolls sideways in its own box. The thread mirrors the root's attribute onto itself and follows
+ * its changes. Display-only: it sends no event and binds no key.
  *
  * The items are an ordered list of articles, not a log: order is the thread's meaning, and a list
  * tells assistive technology how many items there are and where each sits. A log's live region
@@ -249,6 +256,7 @@ export class ChatThread extends LitElement {
 
   constructor() {
     super();
+    new CodeLines(this);
     this.items = [];
     this.verbose = false;
   }
@@ -337,9 +345,9 @@ export class ChatThread extends LitElement {
     const parts = (item.content ?? []).map((part) => {
       switch (part?.type) {
         case "input_text":
-          return html`<div class="markdown">${markdown(part.text ?? "", { breaks: true })}</div>`;
+          return html`<div class="markdown">${markdown(part.text ?? "", { breaks: true, codeLines: true })}</div>`;
         case "output_text":
-          return html`<div class="markdown">${markdown(part.text ?? "")}</div>`;
+          return html`<div class="markdown">${markdown(part.text ?? "", { codeLines: true })}</div>`;
         case "refusal":
           return html`<p class="refusal">
             <strong class="label">Refusal</strong> <span>${part.refusal}</span>
@@ -414,7 +422,7 @@ export class ChatThread extends LitElement {
         html`<span class="id text-break">${item.call_id}</span>`,
       ],
       args.trim()
-        ? html`<pre>${pretty(args)}</pre>`
+        ? html`<pre class="code-lines">${pretty(args)}</pre>`
         : html`<p class="empty text-quiet-s">No arguments.</p>`,
     );
   }
@@ -438,7 +446,7 @@ export class ChatThread extends LitElement {
         html`<span class="id text-break">${item.call_id}</span>`,
       ],
       output.trim()
-        ? html`<pre>${pretty(output)}</pre>`
+        ? html`<pre class="code-lines">${pretty(output)}</pre>`
         : html`<p class="empty text-quiet-s">No output.</p>`,
       outcome,
     );
@@ -453,7 +461,7 @@ export class ChatThread extends LitElement {
       : nothing;
     const error = item.error?.trim() ? html`<p class="error">${item.error}</p>` : nothing;
     const content = item.content?.trim()
-      ? html`<div class="markdown">${markdown(item.content)}</div>`
+      ? html`<div class="markdown">${markdown(item.content, { codeLines: true })}</div>`
       : nothing;
     const empty =
       error === nothing && content === nothing

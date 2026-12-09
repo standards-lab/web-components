@@ -4,6 +4,52 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-09
+
+This minor release raises the foundation peer to `^0.6.0` for its code-lines preference and its
+`.code-lines` utility. Every new field and attribute is optional, so a consumer that sets none sees
+the elements as before, except for the changes listed under Changed.
+
+### Added
+
+- `sl-call-decisions`' `PendingCall` gains optional `conditions`, short labels such as "Network
+  on", shown in order as chips after the tool and apart from the owner label, which says whose call
+  it is. A chip never wraps inside itself; the chips wrap as a row, and a chip wider than the call
+  is cut with an ellipsis, its whole text in its title. A call with no conditions shows no chip and
+  reserves no room. The specimen shows a call with "Network on", and a call with an owner and
+  three conditions.
+- `sl-composer` gains `min-rows` (`minRows`), the fewest lines the field shows, 1 by default. A
+  host that sets 2 keeps a two-line placeholder from shrinking to one line as typing begins. The
+  field still grows to eight lines.
+- `sl-settings` gains a "Code lines" row whose values, wrap or scroll, are the foundation's
+  `CODE_LINES`; like the theme's rows, it applies to the root and is stored at once.
+- Code blocks follow the reader's code-lines preference: in `sl-chat-thread`, a call's arguments,
+  an output, and a fenced or indented Markdown block; in `sl-call-decisions`, a call's arguments.
+  Each element mirrors the root's `data-code-lines` onto its host and follows its changes through
+  `CodeLines`, the new controller in `./code-lines.js`. `markdown()` gains a `codeLines` option,
+  which gives each code block's `pre` the `.code-lines` class.
+
+### Changed
+
+- `sl-chat-thread`'s code blocks wrap long lines by default, breaking an unbroken line anywhere,
+  instead of scrolling sideways. Under the reader's `scroll` preference, each line stays whole and
+  the block scrolls in its own box, as before. A Markdown table keeps its own sideways scroll.
+- `sl-call-decisions` shows a call's owner label on its own line inside the frame, after the
+  conditions, instead of beside the tool in the legend.
+- `sl-call-decisions` breaks a tool name, in the legend and in an always label, only after an
+  underscore, a dot, or a hyphen, rather than anywhere, so a long name wraps whole parts. A part
+  wider than the line alone still breaks inside, so nothing scrolls sideways. The name's text, and
+  so what a person copies and what assistive technology reads, is unchanged.
+- In a `sl-call-decisions` call narrower than 30rem, each of the three choices takes its own line,
+  whatever the length of the always label.
+- The foundation's minimum is v0.6.0: the peer range is `^0.6.0`.
+
+### Fixed
+
+- `sl-settings` merges each step into the stored choice, so a step changes its own key alone. A
+  theme profile that the page didn't register keeps its stored value instead of being reset to
+  the default.
+
 ## [0.6.0] - 2026-12-09
 
 This minor release breaks no consumer: the foundation peer stays `^0.5.0`, the new element is a
@@ -223,6 +269,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.7.0]: https://github.com/standards-lab/web-components/releases/tag/v0.7.0
 [0.6.0]: https://github.com/standards-lab/web-components/releases/tag/v0.6.0
 [0.5.0]: https://github.com/standards-lab/web-components/releases/tag/v0.5.0
 [0.4.0]: https://github.com/standards-lab/web-components/releases/tag/v0.4.0

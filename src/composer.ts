@@ -6,6 +6,7 @@
 
 import { html, LitElement, nothing, type PropertyDeclarations } from "lit";
 import { live } from "lit/directives/live.js";
+import { styleMap } from "lit/directives/style-map.js";
 
 import elements from "@standards-lab/web-foundation/baseline/elements.css" with { type: "css" };
 import reset from "@standards-lab/web-foundation/baseline/reset.css" with { type: "css" };
@@ -24,12 +25,23 @@ export interface SendDetail {
 /** `stop`'s detail: empty. */
 export type StopDetail = Record<string, never>;
 
+const MAX_ROWS = 8;
+
+function rowsOf(value: unknown): number {
+  return Number.isInteger(value) && (value as number) >= 1
+    ? Math.min(value as number, MAX_ROWS)
+    : 1;
+}
+
 /**
  * A multi-line text field and a send control. Activating send sends `send` with the field's text
  * and clears the field; send is disabled while the text is empty or whitespace. While `busy`, a
  * stop control takes send's place, in the same footprint, and sends `stop`; the field still takes
- * typing, so the next message can be drafted, but nothing is sent. While `disabled`, nothing can
- * be typed, sent, or stopped. The field grows with its text from one line to eight, then scrolls.
+ * typing, so the next message can be drafted, but nothing is sent. While `disabled`, nothing can be
+ * typed, sent, or stopped. The field grows with its text from `min-rows` (`minRows`) lines, one by
+ * default, to eight, then scrolls, and never shrinks below `min-rows`, so a placeholder of that
+ * many lines keeps its height as typing begins; a value that isn't a whole number of one or more
+ * counts as one, and one above eight as eight.
  *
  * `send()` does what activating send does, so an app that binds a key to sending calls it rather
  * than repeating the rules: it does nothing while the text is empty or whitespace, or the composer
@@ -49,6 +61,7 @@ export class Composer extends LitElement {
     value: { type: String },
     placeholder: { type: String },
     label: { type: String },
+    minRows: { type: Number, attribute: "min-rows" },
     busy: { type: Boolean, reflect: true },
     disabled: { type: Boolean, reflect: true },
   } satisfies PropertyDeclarations;
@@ -59,6 +72,8 @@ export class Composer extends LitElement {
   declare placeholder: string;
   /** The field's accessible name, in a visually hidden label. */
   declare label: string;
+  /** The fewest lines the field shows, empty or not; `min-rows`, 1 by default. */
+  declare minRows: number;
   /** Whether the app is answering: stop replaces send; reflected to `busy`. */
   declare busy: boolean;
   /** Disables the field and the control; reflected to `disabled`. */
@@ -69,6 +84,7 @@ export class Composer extends LitElement {
     this.value = "";
     this.placeholder = "";
     this.label = "Message";
+    this.minRows = 1;
     this.busy = false;
     this.disabled = false;
   }
@@ -110,6 +126,7 @@ export class Composer extends LitElement {
         <textarea
           id="field"
           rows="1"
+          style=${styleMap({ "--min-rows": String(rowsOf(this.minRows)) })}
           .value=${live(this.value ?? "")}
           placeholder=${this.placeholder ?? ""}
           ?disabled=${this.disabled}

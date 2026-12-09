@@ -121,8 +121,12 @@ layout each one promises.
   whole and break anywhere only when longer than the line, so a narrow thread shows them whole
   inside its frame. Inline code in a reply keeps whole the same way rather than break at a hyphen.
 - A reply's word longer than its line breaks anywhere, except in a table: the table's cells keep
-  their words whole, and a table wider than the thread scrolls sideways in its own box, as a code
-  block does, so the thread never widens.
+  their words whole, and a table wider than the thread scrolls sideways in its own box, so the
+  thread never widens.
+- A code block, whether a call's arguments, an output, or a Markdown block, takes the foundation's
+  `.code-lines` class, which the thread's sheet doesn't override: by default it wraps each line and
+  breaks an unbroken one anywhere, and under the reader's `scroll` preference it keeps each line
+  whole and scrolls sideways in its own box, as the table does, so the thread still never widens.
 - A refusal's rule is in the warning hue, so it reads apart from the answer and from a quotation's
   neutral rule; a sub-agent result's error takes the same rule in the failure hue.
 - A sub-agent result's line is a summary like a verbose item's, its status an inline block after a
@@ -204,21 +208,37 @@ layout each one promises.
 
 - The field and the control are siblings in a row, each its own native frame, never one inside
   another; the control sits at the row's block end, beside the field's last line.
-- The field's bound is eight lines inside its padding and border; past it the field scrolls.
+- The field's bound is eight lines inside its padding and border; past it the field scrolls. Its
+  floor is `--min-rows` lines inside the same padding and border, so an empty field and a field of
+  one short line are one height.
 - A disabled field takes the elements sheet's disabled look: the first elevated surface, a
   divider's border, and text a tier quieter, still apart from the placeholder's `--fg-3`.
 
 ## Call decisions
 
 - Each call is a native fieldset, which takes the elements sheet's frame, and its legend is the
-  head row of tool and owner. The calls stack in a grid of one `minmax(0, 1fr)` column, as the
-  fieldset's own parts do, so a long line wraps to the frame rather than widen it.
-- The arguments are a pre that wraps its lines (`pre-wrap`) and breaks a long unbroken command
-  anywhere, so it never scrolls sideways. The summary is a paragraph, which the reset breaks the
-  same way. The tool and the owner take the utilities' `.text-break`, so each moves to its own line
-  whole before it breaks.
+  tool alone, so the legend stays on the frame's top border. The conditions' row and the owner are
+  the first lines inside the frame, in that order. The calls stack in a grid of one
+  `minmax(0, 1fr)` column, as the fieldset's own parts do, so a long line wraps to the frame rather
+  than widen it.
+- The arguments are a pre with the foundation's `.code-lines` class, which the element's sheet
+  doesn't override: by default it wraps its lines and breaks a long unbroken command anywhere, so
+  it never scrolls sideways, and under the reader's `scroll` preference it keeps each line whole
+  and scrolls sideways in its own box. The summary is a paragraph, which the reset breaks the same
+  way. The owner takes the utilities' `.text-break`, so it moves to its own line whole before it
+  breaks. The tool, and the always label, break at the `wbr` the module puts after each
+  underscore, dot, and hyphen, with `overflow-wrap: break-word` rather than `anywhere`, so a long
+  name wraps between its parts and breaks inside a part only when that part alone is wider than
+  the line; the label's span may shrink below its longest part, so it never widens the row.
+- The conditions are a flex row that wraps between its chips, never inside one: each chip is one
+  line, by the utilities' `.text-truncate`, its box held to the row's width, so only a chip wider
+  than the call is cut short, its whole text in its title. A chip is pill-shaped, with the quiet
+  text color on the first elevated surface, and smaller than the owner, so it reads as a property
+  of the call rather than as whose it is.
 - The choices are a wrapping row of native radios, each label beside its radio, so a long always
-  label wraps under its own text.
+  label wraps under its own text. The row is an inline-size container, so it takes the width the
+  frame gives it rather than setting it. In a row narrower than 30rem, each choice takes its own
+  line, so the three lay out alike whatever the always label's length.
 - The footer is a grid of two tracks, the count's `minmax(0, 1fr)` and the control's `auto`, and
   the count takes the utilities' `.status-line` and `.text-numeric`, so a changing count never
   moves the control.
