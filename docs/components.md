@@ -61,20 +61,21 @@ the tests measure as they do.
   binding, holds no setting, and renders no `[data-keys-list]`.
 - `./settings.js`: `sl-settings`, the reader's settings for a Settings dialog: the theme's color,
   scheme, space, and type rows, the registry's profile names and `SCHEMES`, then the "Long lines in
-  code blocks" row, `CODE_LINES_LABEL`, of the foundation's `CODE_LINES`, wrap or scroll, each a
-  ◀ value ▶ radio group checked at what applies to the root, with an inert preview card beside them where the
-  element's own width fits both and below them where it doesn't, and the keys module's
-  character-key switch, `SWITCH_LABEL`, and wait between presses, `WAIT_LABEL`, one of `WAITS`. A
-  click on a row's arrow steps it, wrapping; on a row, H and L step it, J and K or the down and up
-  arrows move between rows, stopping at the ends, and the left and right arrows cycle its radios
-  natively; these keys stay inside its rows, and it binds no page key. Every change is applied to
-  the root and stored at once, through the foundation's preferences module, merged into what is
-  stored, so a step changes its own key alone and the others keep their stored values, or the keys module's
-  `changeSettings`, with no Save and no Cancel, and fires a bubbling, composed `change` at the
-  host. It reads both settings again as it connects, as its dialog opens, and at each `change` in
-  the document and each `storage` event; as its dialog opens it focuses the first row's checked
-  radio, unless an element in the dialog has `autofocus`. Its shadow root adopts the foundation's
-  meta and structure sheets too, for the preview card's blue button and field.
+  code blocks" row, `CODE_LINES_LABEL`, of the foundation's `CODE_LINES`, wrap or scroll, each row
+  a ◀ value ▶ radio group checked at what applies to the root, with an inert preview card beside
+  them where the element's own width fits both and below them where it doesn't, and the keys
+  module's character-key switch, `SWITCH_LABEL`, and wait between presses, `WAIT_LABEL`, one of
+  `WAITS`. A click on a row's arrow steps it, wrapping; on a row, H and L step it, J and K or the
+  down and up arrows move between rows, stopping at the ends, and the left and right arrows cycle
+  its radios natively; these keys stay inside its rows, and it binds no page key. Every change is
+  applied to the root and stored at once, with no Save and no Cancel, and fires a bubbling,
+  composed `change` at the host. A row's step is stored through the foundation's preferences
+  module, merged into the stored choice, so it changes its own key alone and the other keys keep
+  their stored values; a keyboard setting is stored through the keys module's `changeSettings`. It
+  reads both settings again as it connects, as its dialog opens, and at each `change` in the
+  document and each `storage` event; as its dialog opens it focuses the first row's checked radio,
+  unless an element in the dialog has `autofocus`. Its shadow root adopts the foundation's meta and
+  structure sheets too, for the preview card's blue button and field.
 
 ## Rendering
 
@@ -82,8 +83,8 @@ the tests measure as they do.
   of plain elements, by marked's lexer: raw HTML shows as text, an image as its alt text, and a
   link is an anchor only to an http, https, or mailto URL or a relative one, which `linkable(url)`
   tells; with `breaks`, a paragraph's single line break is kept as a `br`, and with `codeLines`,
-  each code block's `pre` takes the foundation's `.code-lines`. It is the one module that imports
-  marked, which an import map then maps too.
+  each code block's `pre` takes the foundation's `.code-lines` class. It is the one module that
+  imports marked, which an import map then maps too.
 - `./code-lines.js`: `CodeLines`, a Lit controller a component constructs with itself as its host:
   from the host's connection to its disconnection it mirrors `document.documentElement`'s
   `data-code-lines`, `CODE_LINES_ATTRIBUTE`, onto the host and follows each change to it, made on
@@ -189,37 +190,38 @@ the tests measure as they do.
   box. A Markdown table keeps its own sideways scroll either way. It exports its item types and
   sends no event. It imports `./markdown.js`, so its page maps marked too.
 - `./composer.js`: `sl-composer`, a multi-line text field that grows to eight lines, and its send
-  control. `min-rows` (`minRows`), 1 by default, is the fewest lines the field shows: it never
-  shrinks below them, so a host that sets 2 keeps a two-line placeholder from shifting as typing
-  begins; a value that isn't a whole number of one or more counts as one, and one above eight as
-  eight. A stop control replaces the send control while `busy`; it dispatches `send` with the text,
-  then clears the field, and `stop`. Its `send()` does what activating send does, so an app that
-  sends on a key calls it; the composer binds no key.
+  control. `min-rows` (`minRows`), 1 by default, is the fewest lines the field shows, so a host
+  that sets 2 keeps a two-line placeholder from shrinking to one line as typing begins. A value
+  that isn't a whole number of one or more counts as one, and a value above eight counts as eight.
+  A stop control replaces the send control while `busy`. The composer dispatches `send` with the
+  text, then clears the field, and dispatches `stop` when the stop control is activated. Its
+  `send()` does what activating send does, so an app that sends on a key calls it; the composer
+  binds no key.
 - `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a person's decision for.
-  Each call is a group named by its tool, then its optional `conditions`, short labels such as
-  "Network on", each a chip on one line, in order, cut with an ellipsis and its whole text in its
-  title only when wider than the call, the chips wrapping as a row; a call with no conditions shows
-  no chip and reserves no room. Then an optional owner label, apart from the chips, such as a
-  sub-agent's name, and an optional summary above the arguments, such as the description a model
-  wrote for the person approving. Arguments that are valid JSON show formatted from their own
-  tokens by the foundation's `format.js`, and any other text shows as it is. Each call takes one
-  choice from a radio group of Allow once, Always allow, and Deny. Always allow is offered only
-  when the host gives the call an `always` label, which becomes the option's text, such as "Always
-  allow run_command"; Deny opens a note field. The element holds no choice: the host sets
-  `choices`, a map from each call's id to its `Choice`, `{decision?, always, note}`. Each change
-  dispatches `choose` with the call's id and its choice as it now stands, and the controls keep
-  showing the host's choices until the host sets the change. Under the calls, a polite status
-  counts the chosen calls ("2 of 3 chosen"), and Send decisions, enabled once every call is chosen,
-  dispatches `decide`; while `busy`, nothing can be changed or sent. A call without an id or a
-  tool, or with an id an earlier call has, shows nothing, and neither does a blank owner, summary,
-  or always label; an Always allow choice on a call without an always label counts as none. A long
-  summary wraps inside the element, and the arguments follow the reader's code-lines preference as
-  the chat thread's code blocks do: wrapped by default, a long unbroken command breaking anywhere,
-  and kept whole and scrolling sideways in their own box while the root's `data-code-lines` is
-  `scroll`. A blank condition shows nothing. With
-  no call to show, the element shows nothing. It exports its call, choice, and event detail types
-  and its label text, and binds no key. The host places it, such as at the end of a chat thread in
-  its `after` slot.
+  Each call is a group named by its tool. Its optional `conditions`, short labels such as "Network
+  on", follow in order as chips in a row that wraps between them. Each chip stays on one line and
+  is cut with an ellipsis, its whole text in its title, only when wider than the call; a call with
+  no conditions shows no chip and reserves no room. An optional owner label, such as a sub-agent's
+  name, follows on its own line, apart from the chips, then an optional summary above the
+  arguments, such as the description a model wrote for the person approving. Arguments that are
+  valid JSON show formatted from their own tokens by the foundation's `format.js`, and any other
+  text shows as it is. Each call takes one choice from a radio group of Allow once, Always allow,
+  and Deny. Always allow is offered only when the host gives the call an `always` label, which
+  becomes the option's text, such as "Always allow run_command"; Deny opens a note field. The
+  element holds no choice: the host sets `choices`, a map from each call's id to its `Choice`,
+  `{decision?, always, note}`. Each change dispatches `choose` with the call's id and its choice as
+  it now stands, and the controls keep showing the host's choices until the host sets the change.
+  Under the calls, a polite status counts the chosen calls ("2 of 3 chosen"), and Send decisions,
+  enabled once every call is chosen, dispatches `decide`; while `busy`, nothing can be changed or
+  sent. A call without an id or a tool, or with an id an earlier call has, shows nothing, and
+  neither does a blank condition, owner, summary, or always label; an Always allow choice on a call
+  without an always label counts as none. A long summary wraps inside the element. The arguments
+  follow the reader's code-lines preference as the chat thread's code blocks do: by default they
+  wrap, breaking a long unbroken command anywhere, and while the root's `data-code-lines` is
+  `scroll`, each line stays whole and the block scrolls sideways in its own box. With no call to
+  show, the element shows nothing. It exports its call, choice, and event detail types and its
+  label text, and binds no key. The host places it, such as at the end of a chat thread in its
+  `after` slot.
 
 ## Ingest
 

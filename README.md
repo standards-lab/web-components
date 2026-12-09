@@ -71,11 +71,11 @@ the foundation's `page.css`:
 - `./document-list.js`: `sl-document-list`, a page of documents, an `sl-entry` per document.
 - `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, and its `after` slot's
   children after them; its code blocks follow the reader's code-lines preference.
-- `./composer.js`: `sl-composer`, a multi-line text field, held to `min-rows` lines at least, and
-  its send control.
-- `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a decision for, each with
-  its conditions as chips, allowed once, always allowed, or denied with a note, and the control
-  that sends them.
+- `./composer.js`: `sl-composer`, a multi-line text field at least `min-rows` lines tall, and its
+  send control.
+- `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a decision for, each
+  shown with its conditions as chips and allowed once, always allowed, or denied with a note, and
+  the control that sends them.
 - `./upload-dropzone.js`: `sl-upload-dropzone`, a zone that takes files, and the app's uploads.
 - `./stage-timeline.js`: `sl-stage-timeline`, a run's stages as an ordered list of steps.
 - `./*.css`: each component's sheet, which its module imports itself.

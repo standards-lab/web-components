@@ -55,10 +55,11 @@ each sheet is laid out as it is.
   choices.
 - `choices` is a `Map`, so a call id such as `constructor` or `__proto__` reads no inherited value.
 - The count is a `role="status"` paragraph, announced politely as it changes.
-- The legend holds the tool alone, and the conditions and the owner follow it inside the frame. The
+- The legend holds the tool alone; the conditions and the owner follow it inside the frame. The
   fieldset's `aria-labelledby` names the group by the tool, the conditions, and the owner, in that
-  order, so they stay part of the call's group name. The conditions sit in a box of their own apart
-  from the owner, which names whose call it is. A call with no condition renders no box.
+  order, so the conditions and the owner stay in the call's group name. The conditions sit in a box
+  of their own, apart from the owner, which names whose call it is; a call with no condition
+  renders no box.
 
 ## Chat thread
 
@@ -107,9 +108,9 @@ each sheet is laid out as it is.
 - `send()` clears the field before `send` goes out, so a listener that sets `value`, restoring the
   draft when its send fails, keeps what it set.
 - `min-rows` sets a custom property on the field that its sheet's `min-block-size` reads, so the
-  field still sizes to its content above it. The native `rows` stays 1: under `field-sizing:
-  content` it sizes nothing, and a placeholder counts as content, so without the minimum a
-  two-line placeholder would shrink to one line as typing begins.
+  field still sizes to its content above it. The native `rows` stays 1: under
+  `field-sizing: content` it sizes nothing, and a placeholder counts as content, so without the
+  minimum a two-line placeholder would shrink to one line as typing begins.
 - Send and stop are one button, so focus stays across the swap; both labels sit in its one cell.
 - A disabled control keeps focus and takes no keys, so when the button turns disabled while it holds
   focus, focus moves to the field; while the composer is disabled the field takes no focus either,
