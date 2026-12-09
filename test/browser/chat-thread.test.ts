@@ -453,6 +453,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
       rows: number;
       cut: boolean;
       inside: boolean;
+      need: number;
     }> =>
       page.evaluate(`(async () => {
         const thread = Object.assign(document.createElement("sl-chat-thread"), {
@@ -471,7 +472,14 @@ describe("chat thread", { timeout: 60_000 }, () => {
         const range = document.createRange();
         if (label) range.selectNodeContents(label);
         const edge = frame.getBoundingClientRect().left + frame.clientLeft + frame.clientWidth;
+        const style = getComputedStyle(summary);
+        const end =
+          summary.getBoundingClientRect().right -
+          parseFloat(style.paddingInlineEnd) -
+          parseFloat(style.borderInlineEndWidth);
+        const last = (label ?? summary.querySelector(".id")).getBoundingClientRect().right;
         return {
+          need: thread.getBoundingClientRect().width - (end - last),
           scrolls: frame.scrollWidth > frame.clientWidth,
           summary: summary.getBoundingClientRect().height,
           rows: label
@@ -491,9 +499,15 @@ describe("chat thread", { timeout: 60_000 }, () => {
         width,
       );
     }
-    const wide = await measure("60rem", long);
+    const unbounded = await measure("200rem", long);
+    const room = `calc(${unbounded.need}px + 1rem)`;
+    const wide = await measure(room, long);
     assert.deepEqual([wide.scrolls, wide.rows, wide.cut, wide.inside], [false, 1, false, true]);
-    assert.equal(wide.summary, (await measure("60rem", undefined)).summary);
+    assert.equal(
+      wide.summary,
+      (await measure(room, undefined)).summary,
+      "with room beside the call's id, a long outcome adds no row",
+    );
     const narrow = await measure("18rem", long);
     assert.deepEqual(
       [narrow.scrolls, narrow.rows, narrow.cut, narrow.inside],
