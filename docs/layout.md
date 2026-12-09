@@ -131,10 +131,10 @@ layout each one promises.
   it is the sub-agent's answer. Its link, error, and content stand a paragraph's space apart, as
   the elements sheet sets paragraphs.
 - A function output's outcome takes the sub-agent status's place and look: an inline block after
-  a middle dot, last on its line, so its arrival moves nothing before it, in the line's own color
-  and size. It is held to the line's width and cut with an ellipsis past it, so a long outcome
-  never breaks inside itself or widens the thread; on a line too narrow for it beside the call's
-  id it moves to the next line whole, as the id does. It is aligned to the line's top, which
+  a middle dot, in the line's own color and size, and last on its line, so its arrival moves
+  nothing before it. It is held to the line's width and cut with an ellipsis past it, so a long
+  outcome never breaks inside itself or widens the thread. On a line too narrow for it beside the
+  call's id, it moves to the next line whole, as the id does. It aligns to the line's top, which
   keeps its text on the line's baseline though its box clips.
 - The `after` slot's box takes the list's inline padding and its block-end padding, the list's own
   block-end padding standing as the gap between the last item and the slotted children, the same
@@ -210,18 +210,18 @@ layout each one promises.
 
 ## Call decisions
 
-- Each call is a native fieldset, the elements sheet's frame, its legend the head row of tool and
-  owner; the calls stack in a grid of one `minmax(0, 1fr)` column, as the fieldset's own parts do,
-  so a long line wraps to the frame rather than widen it.
+- Each call is a native fieldset, which takes the elements sheet's frame, and its legend is the
+  head row of tool and owner. The calls stack in a grid of one `minmax(0, 1fr)` column, as the
+  fieldset's own parts do, so a long line wraps to the frame rather than widen it.
 - The arguments are a pre that wraps its lines (`pre-wrap`) and breaks a long unbroken command
-  anywhere, so it never scrolls sideways; the summary is a paragraph, which the reset breaks the
-  same way. The tool and the owner are the utilities' `.text-break`, moving to their own line
-  whole before they break.
+  anywhere, so it never scrolls sideways. The summary is a paragraph, which the reset breaks the
+  same way. The tool and the owner take the utilities' `.text-break`, so each moves to its own line
+  whole before it breaks.
 - The choices are a wrapping row of native radios, each label beside its radio, so a long always
   label wraps under its own text.
-- The footer is a grid of the count's `minmax(0, 1fr)` track and the control's `auto` one, and the
-  count is the utilities' `.status-line` and `.text-numeric`, so a changing count never moves the
-  control.
+- The footer is a grid of two tracks, the count's `minmax(0, 1fr)` and the control's `auto`, and
+  the count takes the utilities' `.status-line` and `.text-numeric`, so a changing count never
+  moves the control.
 
 ## Pagination
 

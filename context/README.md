@@ -16,7 +16,8 @@ The package's lineage is in the workspace's [references catalog](https://github.
 
 ## Capability map
 
-- **Conversation** (built): [the chat thread and the composer](../docs/components.md#conversation).
+- **Conversation** (built): [the chat thread, the composer, and the call
+  decisions](../docs/components.md#conversation).
 - **Ingest** (built): [the upload dropzone and the stage timeline](../docs/components.md#ingest).
 - **Inspection** (built): [the artifact viewer, event log, search results, and document
   list](../docs/components.md#inspection).

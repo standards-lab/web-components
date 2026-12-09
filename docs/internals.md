@@ -47,11 +47,12 @@ each sheet is laid out as it is.
 ## Call decisions
 
 - The calls render through Lit's keyed `repeat`, keyed by the call's id, so a focused radio or a
-  note being typed stays with its call; a call whose id an earlier call has is skipped, since a
+  note being typed stays with its call. A call whose id an earlier call has is skipped, because a
   key must be unique.
-- Each change sends `choose` and then renders again, and the controls bind `checked` and the note's
-  value through Lit's `live`, so a host that sets the change in its listener sees it, and one that
-  doesn't sees the controls return to its choices.
+- The controls always show the host's `choices`. Each change sends `choose` and then renders
+  again, and the controls bind `checked` and the note's value through Lit's `live`, so a host that
+  sets the change in its listener sees it, and one that doesn't sees the controls return to its
+  choices.
 - `choices` is a `Map`, so a call id such as `constructor` or `__proto__` reads no inherited value.
 - The count is a `role="status"` paragraph, announced politely as it changes.
 

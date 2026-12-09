@@ -154,24 +154,23 @@ the tests measure as they do.
 
 ## Conversation
 
-- `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, a structural subset of
-  Open Responses: a user's text as rendered Markdown with its line breaks kept, the assistant's as
-  rendered Markdown, a refusal labelled, and a streaming reply re-rendered in place; with
-  `verbose`, reasoning, function calls, and their outputs too, each collapsed in a native details,
-  a reasoning item's summary on its line and its content inside, and a call's arguments and its
-  output that are valid JSON formatted from their own tokens by the foundation's `format.js`. A
-  `function_call_output` item's optional `outcome`, a field the thread adds to Open Responses, is
-  a label its host sets, such as "Ran", "Denied", or "Refused", shown on the output's line after
-  its call's name and id and its status, one line, cut with an ellipsis when longer than the line;
-  one that isn't non-empty text shows nothing. A
-  `subagent_result` item, which the thread adds to Open Responses, `{type, id?, name, status,
-  href?, label?, content?, error?}`, shows in either mode as a collapsed line, "Sub-agent", its
-  name, and its status as given, holding its link, `label` or else `href`, and none for a blank
-  `href`, then its error or its Markdown content; one whose name or status isn't non-empty text,
-  or whose other fields aren't text where given, is skipped. Children slotted as `after`, such as
-  a form the conversation waits on, sit in the frame after the items and scroll with them. A
-  thread its consumer holds to a height scrolls inside,
-  opening at its end and following the newest item, its last item's growth, and the slotted
+- `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, a structural subset of Open
+  Responses: a user's text as rendered Markdown with its line breaks kept, the assistant's as
+  rendered Markdown, a refusal labelled, and a streaming reply re-rendered in place; with `verbose`,
+  reasoning, function calls, and their outputs too, each collapsed in a native details, a reasoning
+  item's summary on its line and its content inside, and a call's arguments and its output that are
+  valid JSON formatted from their own tokens by the foundation's `format.js`. A
+  `function_call_output` item takes an optional `outcome`, a field the thread adds to Open
+  Responses: a label its host sets, such as "Ran", "Denied", or "Refused", which shows on the
+  output's line after the call's name, id, and status, kept to one line and cut with an ellipsis
+  when longer; an outcome that isn't non-empty text shows nothing. A `subagent_result` item, which
+  the thread adds to Open Responses, `{type, id?, name, status, href?, label?, content?, error?}`,
+  shows in either mode as a collapsed line, "Sub-agent", its name, and its status as given, holding
+  its link, `label` or else `href`, and none for a blank `href`, then its error or its Markdown
+  content; one whose name or status isn't non-empty text, or whose other fields aren't text where
+  given, is skipped. Children slotted as `after`, such as a form the conversation waits on, sit in
+  the frame after the items and scroll with them. A thread its consumer holds to a height scrolls
+  inside, opening at its end and following the newest item, its last item's growth, and the slotted
   children's, only from its end or on a user's message; unheld, it is as tall as its content and
   follows nothing, so a consumer that wants it followed holds it. It exports its item types and
   sends no event. It imports `./markdown.js`, so its page maps marked too.
@@ -179,24 +178,25 @@ the tests measure as they do.
   send control, which a stop control replaces while `busy`; it dispatches `send` with the text,
   then clears the field, and `stop`. Its `send()` does what activating send does, so an app that
   sends on a key calls it; the composer binds no key.
-- `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a person's decision for,
-  each a group named by its tool: an optional owner label beside the tool, such as a sub-agent's
-  name; an optional summary above the arguments, such as the description a model wrote for the
-  person approving; the arguments, valid JSON formatted from its own tokens by the foundation's
-  `format.js` and any other text as it is; and one choice of Allow once, Always allow, and Deny, a
-  radio group. Always allow is offered only when the host gives the call an `always` label, which
-  is the option's text, such as "Always allow run_command". Deny opens a note field. The element
-  holds no choice: the host sets `choices`, a map of each call's `Choice`, `{decision?, always,
-  note}`, by its id, and each change dispatches `choose` with the call's id and its choice as it
-  now stands, the controls keeping the host's choices until the host sets the change. Under the
-  calls, a polite status counts the chosen ("2 of 3 chosen"), and Send decisions, enabled once
-  every call is chosen, dispatches `decide`; while `busy`, nothing can be changed or sent. A call
-  without an id or a tool, or with an id an earlier call has, shows nothing, and a blank owner,
-  summary, or always label shows nothing; an Always allow choice on a call without an always
-  label counts as none. A long summary or argument wraps inside the element, a long unbroken
-  command anywhere. With no call to show, it shows nothing. It exports its call, choice, and
-  event detail types and its label text, and binds no key; the host places it, such as at the end
-  of a chat thread in its `after` slot.
+- `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a person's decision for.
+  Each call is a group named by its tool, with an optional owner label beside the tool, such as a
+  sub-agent's name, and an optional summary above the arguments, such as the description a model
+  wrote for the person approving. Arguments that are valid JSON show formatted from their own
+  tokens by the foundation's `format.js`, and any other text shows as it is. Each call takes one
+  choice from a radio group of Allow once, Always allow, and Deny. Always allow is offered only
+  when the host gives the call an `always` label, which becomes the option's text, such as "Always
+  allow run_command"; Deny opens a note field. The element holds no choice: the host sets
+  `choices`, a map from each call's id to its `Choice`, `{decision?, always, note}`. Each change
+  dispatches `choose` with the call's id and its choice as it now stands, and the controls keep
+  showing the host's choices until the host sets the change. Under the calls, a polite status
+  counts the chosen calls ("2 of 3 chosen"), and Send decisions, enabled once every call is chosen,
+  dispatches `decide`; while `busy`, nothing can be changed or sent. A call without an id or a
+  tool, or with an id an earlier call has, shows nothing, and neither does a blank owner, summary,
+  or always label; an Always allow choice on a call without an always label counts as none. A long
+  summary or argument wraps inside the element, and a long unbroken command breaks anywhere. With
+  no call to show, the element shows nothing. It exports its call, choice, and event detail types
+  and its label text, and binds no key. The host places it, such as at the end of a chat thread in
+  its `after` slot.
 
 ## Ingest
 
@@ -229,16 +229,16 @@ which the settings and shortcuts pages carry too. `examples/glyphs.js` fills the
 markers. Each component has a specimen page, `examples/<name>.html`, for `status-badge`, `entry`,
 `pagination`, `artifact-viewer`, `chat-thread`, `composer`, `call-decisions`, `upload-dropzone`,
 `stage-timeline`, `event-log`, `search-results`, `document-list`, `drawer`, `settings`, and
-`shortcuts`. A specimen page shows every state of its component, labelled, then again in a section 390px wide, the narrow
-case at text 100%, and, for a component that holds a control, one instance reached by the keyboard
-to show its focus ring: the screenshot script focuses the focus section's `[data-focus-start]` mark,
-which takes focus only by script, then presses Tab as many times as the mark's value says, so
-`:focus-visible` matches. A page whose component draws its own frame drops the dashed one, so a
-capture shows the component's frame alone. The drawer's mode is the viewport's, so its page is an
-app's frame instead, its states the page's at two widths: docked, and docked and frameless, at
-1280px, and closed, open, open right to left, and frameless and open at 390px; its Frameless
-checkbox sets the Documents drawer's `frameless`, and its `initial-focus` names the filter, which
-the open drawer focuses. Its Outline drawer is `modal`, and its captures open it at 1280px, then
-reach its Close by Tab. The settings and shortcuts captures add each page's dialog, opened by its
-key. The specimen pages link the foundation's `page-full.css` and import its `register-full.js`, so
-a profile applies by its attribute on the root.
+`shortcuts`. A specimen page shows every state of its component, labelled, then again in a section
+390px wide, the narrow case at text 100%, and, for a component that holds a control, one instance
+reached by the keyboard to show its focus ring: the screenshot script focuses the focus section's
+`[data-focus-start]` mark, which takes focus only by script, then presses Tab as many times as the
+mark's value says, so `:focus-visible` matches. A page whose component draws its own frame drops the
+dashed one, so a capture shows the component's frame alone. The drawer's mode is the viewport's, so
+its page is an app's frame instead, its states the page's at two widths: docked, and docked and
+frameless, at 1280px, and closed, open, open right to left, and frameless and open at 390px; its
+Frameless checkbox sets the Documents drawer's `frameless`, and its `initial-focus` names the
+filter, which the open drawer focuses. Its Outline drawer is `modal`, and its captures open it at
+1280px, then reach its Close by Tab. The settings and shortcuts captures add each page's dialog,
+opened by its key. The specimen pages link the foundation's `page-full.css` and import its
+`register-full.js`, so a profile applies by its attribute on the root.
