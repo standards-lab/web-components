@@ -14,15 +14,15 @@ Each release is a tag, `v<version>`, of
 [standards-lab/web-components](https://github.com/standards-lab/web-components), whose tree is the
 package as `pnpm pack` builds it: `package.json`, this README, the LICENSE, and `dist/`, the build.
 The build lives only in the tag's tree, so the tag installs with no build step, and its manifest
-has no scripts. It depends on lit 3.3.3 and marked 18.4.0, and takes the foundation as a peer at
+has no scripts. It depends on lit 3.3.3 and marked 18.4.1, and takes the foundation as a peer at
 `^0.5.0` and the icons at `^0.1.0`: a consumer declares each beside the components, so the page
 and the components share one copy of each, and a restyle of the foundation's sheets by package
 name reaches the components' shadow roots too. Install all three by their tags:
 
 ```
-pnpm add github:standards-lab/web-components#v0.5.0 github:standards-lab/web-foundation#v0.5.1 github:standards-lab/web-icons#v0.1.0
-bun add github:standards-lab/web-components#v0.5.0 github:standards-lab/web-foundation#v0.5.1 github:standards-lab/web-icons#v0.1.0
-npm install --allow-git=root github:standards-lab/web-components#v0.5.0 github:standards-lab/web-foundation#v0.5.1 github:standards-lab/web-icons#v0.1.0
+pnpm add github:standards-lab/web-components#v0.6.0 github:standards-lab/web-foundation#v0.5.1 github:standards-lab/web-icons#v0.1.0
+bun add github:standards-lab/web-components#v0.6.0 github:standards-lab/web-foundation#v0.5.1 github:standards-lab/web-icons#v0.1.0
+npm install --allow-git=root github:standards-lab/web-components#v0.6.0 github:standards-lab/web-foundation#v0.5.1 github:standards-lab/web-icons#v0.1.0
 ```
 
 npm 12 refuses git dependencies unless `--allow-git` allows them; `root` allows the ones the
@@ -70,6 +70,8 @@ the foundation's `page.css`:
 - `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, and its `after` slot's
   children after them.
 - `./composer.js`: `sl-composer`, a multi-line text field and its send control.
+- `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a decision for, each
+  allowed once, always allowed, or denied with a note, and the control that sends them.
 - `./upload-dropzone.js`: `sl-upload-dropzone`, a zone that takes files, and the app's uploads.
 - `./stage-timeline.js`: `sl-stage-timeline`, a run's stages as an ordered list of steps.
 - `./*.css`: each component's sheet, which its module imports itself.

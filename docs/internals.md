@@ -10,11 +10,11 @@ each sheet is laid out as it is.
   decorators. Each field is `declare`d, so the class emits no field to shadow Lit's accessor, and
   gets its default in the constructor. Lit's converters give the attribute contract: a removed
   number attribute is null, and an `Array` attribute is parsed as JSON, null when it isn't valid.
-- A list that can hold focus or grow in place (the chat thread, the event log, the search results,
-  the document list, the stage timeline, the upload dropzone) renders through Lit's keyed `repeat`,
-  keyed by the item's identity, so an item keeps its nodes as the list changes around it: a focused
-  control stays with its item, an opened details stays open, and a streaming item re-renders in
-  place.
+- A list that can hold focus or grow in place (the chat thread, the call decisions, the event log,
+  the search results, the document list, the stage timeline, the upload dropzone) renders through
+  Lit's keyed `repeat`, keyed by the item's identity, so an item keeps its nodes as the list
+  changes around it: a focused control stays with its item, an opened details stays open, and a
+  streaming item re-renders in place.
 - A frame that scrolls when its consumer constrains it takes `tabindex="0"`, `role="region"`, and a
   name, so the keyboard reaches it by Tab and its arrow and page keys scroll it.
 - The chat thread and the event log judge a frame to be at its end within two pixels, divided by the
@@ -43,6 +43,17 @@ each sheet is laid out as it is.
   scrolling region is named in the states that show content, so no region nests in another.
 - `no-header` names the departure from the default, the header shown, because a boolean attribute
   is true by its presence, as the platform's `novalidate` and `nomodule` do.
+
+## Call decisions
+
+- The calls render through Lit's keyed `repeat`, keyed by the call's id, so a focused radio or a
+  note being typed stays with its call; a call whose id an earlier call has is skipped, since a
+  key must be unique.
+- Each change sends `choose` and then renders again, and the controls bind `checked` and the note's
+  value through Lit's `live`, so a host that sets the change in its listener sees it, and one that
+  doesn't sees the controls return to its choices.
+- `choices` is a `Map`, so a call id such as `constructor` or `__proto__` reads no inherited value.
+- The count is a `role="status"` paragraph, announced politely as it changes.
 
 ## Chat thread
 

@@ -15,6 +15,7 @@ for (const page of [
   "artifact-viewer",
   "chat-thread",
   "composer",
+  "call-decisions",
   "upload-dropzone",
   "stage-timeline",
   "event-log",

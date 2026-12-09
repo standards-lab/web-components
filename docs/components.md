@@ -179,6 +179,24 @@ the tests measure as they do.
   send control, which a stop control replaces while `busy`; it dispatches `send` with the text,
   then clears the field, and `stop`. Its `send()` does what activating send does, so an app that
   sends on a key calls it; the composer binds no key.
+- `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a person's decision for,
+  each a group named by its tool: an optional owner label beside the tool, such as a sub-agent's
+  name; an optional summary above the arguments, such as the description a model wrote for the
+  person approving; the arguments, valid JSON formatted from its own tokens by the foundation's
+  `format.js` and any other text as it is; and one choice of Allow once, Always allow, and Deny, a
+  radio group. Always allow is offered only when the host gives the call an `always` label, which
+  is the option's text, such as "Always allow run_command". Deny opens a note field. The element
+  holds no choice: the host sets `choices`, a map of each call's `Choice`, `{decision?, always,
+  note}`, by its id, and each change dispatches `choose` with the call's id and its choice as it
+  now stands, the controls keeping the host's choices until the host sets the change. Under the
+  calls, a polite status counts the chosen ("2 of 3 chosen"), and Send decisions, enabled once
+  every call is chosen, dispatches `decide`; while `busy`, nothing can be changed or sent. A call
+  without an id or a tool, or with an id an earlier call has, shows nothing, and a blank owner,
+  summary, or always label shows nothing; an Always allow choice on a call without an always
+  label counts as none. A long summary or argument wraps inside the element, a long unbroken
+  command anywhere. With no call to show, it shows nothing. It exports its call, choice, and
+  event detail types and its label text, and binds no key; the host places it, such as at the end
+  of a chat thread in its `after` slot.
 
 ## Ingest
 
@@ -209,7 +227,7 @@ the tests measure as they do.
 its import map, and the [Settings and Help pattern](../README.md#settings-and-help) in its header,
 which the settings and shortcuts pages carry too. `examples/glyphs.js` fills the pages' web-icons
 markers. Each component has a specimen page, `examples/<name>.html`, for `status-badge`, `entry`,
-`pagination`, `artifact-viewer`, `chat-thread`, `composer`, `upload-dropzone`, `stage-timeline`,
+`pagination`, `artifact-viewer`, `chat-thread`, `composer`, `call-decisions`, `upload-dropzone`, `stage-timeline`,
 `event-log`, `search-results`, `document-list`, `drawer`, `settings`, and `shortcuts`. A specimen
 page shows every state of its component, labelled, then again in a section 390px wide, the narrow
 case at text 100%, and, for a component that holds a control, one instance reached by the keyboard

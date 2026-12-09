@@ -208,6 +208,21 @@ layout each one promises.
 - A disabled field takes the elements sheet's disabled look: the first elevated surface, a
   divider's border, and text a tier quieter, still apart from the placeholder's `--fg-3`.
 
+## Call decisions
+
+- Each call is a native fieldset, the elements sheet's frame, its legend the head row of tool and
+  owner; the calls stack in a grid of one `minmax(0, 1fr)` column, as the fieldset's own parts do,
+  so a long line wraps to the frame rather than widen it.
+- The arguments are a pre that wraps its lines (`pre-wrap`) and breaks a long unbroken command
+  anywhere, so it never scrolls sideways; the summary is a paragraph, which the reset breaks the
+  same way. The tool and the owner are the utilities' `.text-break`, moving to their own line
+  whole before they break.
+- The choices are a wrapping row of native radios, each label beside its radio, so a long always
+  label wraps under its own text.
+- The footer is a grid of the count's `minmax(0, 1fr)` track and the control's `auto` one, and the
+  count is the utilities' `.status-line` and `.text-numeric`, so a changing count never moves the
+  control.
+
 ## Pagination
 
 - The summary, the `before` slot, the page of the default slot's children, and the controls' row

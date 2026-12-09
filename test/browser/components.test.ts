@@ -62,6 +62,7 @@ describe("components", { timeout: 60_000 }, () => {
     "sl-upload-dropzone",
     "sl-composer",
     "sl-chat-thread",
+    "sl-call-decisions",
     "sl-artifact-viewer",
     "sl-pagination",
     "sl-entry",
@@ -161,6 +162,7 @@ describe("components", { timeout: 60_000 }, () => {
           ["sl-upload-dropzone", "upload-dropzone", "upload-dropzone.css"],
           ["sl-composer", "composer", "composer.css"],
           ["sl-chat-thread", "chat-thread", "chat-thread.css"],
+          ["sl-call-decisions", "call-decisions", "call-decisions.css"],
           ["sl-artifact-viewer", "artifact-viewer", "artifact-viewer.css"],
           ["sl-pagination", "pagination", "pagination.css"],
           ["sl-entry", "entry", "entry.css"],
@@ -394,7 +396,7 @@ describe("components", { timeout: 60_000 }, () => {
         await page.evaluate(`(async () => {
         const registry = await import("@standards-lab/web-foundation/registry.js");
         const { directories, files } = await import("/examples/documents.js");
-        await Promise.all(["drawer", "document-list", "search-results", "event-log", "stage-timeline", "upload-dropzone", "composer", "chat-thread", "artifact-viewer", "pagination", "entry", "status-badge", "shortcuts", "settings"].map(
+        await Promise.all(["drawer", "document-list", "search-results", "event-log", "stage-timeline", "upload-dropzone", "composer", "chat-thread", "call-decisions", "artifact-viewer", "pagination", "entry", "status-badge", "shortcuts", "settings"].map(
           (module) => import("/dist/" + module + ".js")));
         const keys = await import("@standards-lab/web-foundation/keys.js");
         keys.register("Alt+n", "New note", () => {});
@@ -444,6 +446,11 @@ describe("components", { timeout: 60_000 }, () => {
                 { type: "message", id: "msg_1", role: "assistant", status: "completed",
                   content: [{ type: "output_text", text: "All **3** stages completed." }] },
               ],
+            }),
+          "sl-call-decisions": () =>
+            Object.assign(document.createElement("sl-call-decisions"), {
+              calls: [{ id: "call_1", tool: "search_documents", arguments: '{"query":"report"}',
+                always: "Always allow search_documents" }],
             }),
           "sl-artifact-viewer": () =>
             Object.assign(document.createElement("sl-artifact-viewer"), {
