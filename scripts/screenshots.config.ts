@@ -198,6 +198,7 @@ const pages: DescribedPage[] = (
     ["artifact-viewer", "the artifact viewer"],
     ["chat-thread", "the chat thread"],
     ["composer", "the composer"],
+    ["call-decisions", "the call decisions"],
     ["upload-dropzone", "the upload dropzone"],
     ["stage-timeline", "the stage timeline"],
     ["event-log", "the event log"],

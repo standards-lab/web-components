@@ -13,7 +13,7 @@ while IFS= read -r -d '' file; do
     *.ts | *.mts | *.cts | *.tsx | *.js | *.mjs | *.cjs | *.jsx | *.css) slash+=("$file") ;;
     *.sh | *.bash | *.toml) hash+=("$file") ;;
     */*.* | *.*) ;;
-    *) if head -n 1 "$file" | grep -Eq '^#!.*[/ ](ba)?sh$'; then hash+=("$file"); fi ;;
+    *) if grep -Eq '^#!.*[/ ](ba)?sh$' < <(head -n 1 "$file"); then hash+=("$file"); fi ;;
   esac
 done < <(git ls-files -z)
 

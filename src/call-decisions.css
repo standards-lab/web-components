@@ -1,0 +1,81 @@
+/*
+ * The call decisions' shadow-root sheet: the stack of calls, each a frame holding its head row of
+ * tool and owner, its summary and arguments wrapped to the frame, its row of choices, and the
+ * denial's note; then the footer's count and send control.
+ * Unlayered, above the foundation's reset, elements, and utilities sheets; it reads only the
+ * baseline tokens.
+ * See docs/layout.md
+ */
+
+:host {
+  display: block;
+}
+.calls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-s);
+  margin: 0;
+}
+fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2xs);
+  min-inline-size: 0;
+  margin: 0;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3xs) var(--space-xs);
+  max-inline-size: 100%;
+}
+.tool {
+  color: var(--fg);
+}
+.owner {
+  font-size: var(--text-s);
+}
+.summary {
+  margin: 0;
+}
+.arguments {
+  margin: 0;
+  font-size: var(--text-s);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-s);
+}
+.option {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-3xs);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.option > input {
+  flex: none;
+}
+.note {
+  display: grid;
+  gap: var(--space-3xs);
+}
+.note > textarea {
+  min-inline-size: 0;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-s);
+  margin-block-start: var(--space-s);
+}
+.count {
+  margin: 0;
+}

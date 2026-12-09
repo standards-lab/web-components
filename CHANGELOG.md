@@ -4,6 +4,40 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-09
+
+This minor release breaks no consumer: the foundation peer stays `^0.5.0`, the new element is a
+module of its own, and the field it adds is optional, so an output that leaves it out shows as it
+did.
+
+### Added
+
+- `sl-call-decisions`, in `./call-decisions.js`, the calls an agent waits on a person's decision
+  for. Each call is a group named by its tool, with an optional owner label, such as a sub-agent's
+  name, and an optional summary above its arguments, such as the description a model wrote for the
+  person approving. Its arguments show as formatted JSON, or as they are when they aren't JSON. Each
+  call takes one choice: Allow once, Always allow, or Deny with an optional note. Always allow is
+  offered only when the host gives the call an always label, which becomes the option's text. The
+  element holds no choice: the host sets `choices`, and each change dispatches `choose`, bubbling
+  and composed, with the call's id and its choice as it now stands. A polite count says how many
+  calls are chosen, and Send decisions, enabled once every call is chosen, dispatches `decide`. A
+  call without an id or a tool shows nothing, nor does a call whose id repeats an earlier call's,
+  nor does a blank owner, summary, or always label. At 390px, long summaries and arguments wrap
+  inside the element, and a long command breaks anywhere. The element binds no key. Its specimen is
+  `examples/call-decisions.html`.
+- `sl-chat-thread`'s `function_call_output` item gains an optional `outcome`, a label its host sets
+  for what came of the call, such as "Ran", "Denied", or "Refused". Folded or opened, the output's
+  line shows it last, past a middle dot after the call's name, id, and status, as a sub-agent
+  result's line shows its status. The outcome never breaks inside itself: one longer than the line
+  is cut with an ellipsis, with its whole text in its title. An outcome that isn't non-empty text
+  shows nothing, so an output without one shows as it did and no consumer breaks. The chat thread
+  specimen shows ran, denied, and refused outputs, one with a long label, and one with none.
+
+### Changed
+
+- The package takes marked 18.4.1, and the repository's tooling takes node 26.15.0, pnpm 12.28.0,
+  shellcheck 0.12.0, chrome-headless-shell 159.0.8154.59, and jdx/mise-action v5.6.0.
+
 ## [0.5.0] - 2026-12-02
 
 This minor release breaks no consumer: the foundation peer stays `^0.5.0`, and every field it adds
@@ -189,6 +223,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.6.0]: https://github.com/standards-lab/web-components/releases/tag/v0.6.0
 [0.5.0]: https://github.com/standards-lab/web-components/releases/tag/v0.5.0
 [0.4.0]: https://github.com/standards-lab/web-components/releases/tag/v0.4.0
 [0.3.0]: https://github.com/standards-lab/web-components/releases/tag/v0.3.0

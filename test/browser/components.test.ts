@@ -62,6 +62,7 @@ describe("components", { timeout: 60_000 }, () => {
     "sl-upload-dropzone",
     "sl-composer",
     "sl-chat-thread",
+    "sl-call-decisions",
     "sl-artifact-viewer",
     "sl-pagination",
     "sl-entry",
@@ -161,6 +162,7 @@ describe("components", { timeout: 60_000 }, () => {
           ["sl-upload-dropzone", "upload-dropzone", "upload-dropzone.css"],
           ["sl-composer", "composer", "composer.css"],
           ["sl-chat-thread", "chat-thread", "chat-thread.css"],
+          ["sl-call-decisions", "call-decisions", "call-decisions.css"],
           ["sl-artifact-viewer", "artifact-viewer", "artifact-viewer.css"],
           ["sl-pagination", "pagination", "pagination.css"],
           ["sl-entry", "entry", "entry.css"],
@@ -394,7 +396,7 @@ describe("components", { timeout: 60_000 }, () => {
         await page.evaluate(`(async () => {
         const registry = await import("@standards-lab/web-foundation/registry.js");
         const { directories, files } = await import("/examples/documents.js");
-        await Promise.all(["drawer", "document-list", "search-results", "event-log", "stage-timeline", "upload-dropzone", "composer", "chat-thread", "artifact-viewer", "pagination", "entry", "status-badge", "shortcuts", "settings"].map(
+        await Promise.all(["drawer", "document-list", "search-results", "event-log", "stage-timeline", "upload-dropzone", "composer", "chat-thread", "call-decisions", "artifact-viewer", "pagination", "entry", "status-badge", "shortcuts", "settings"].map(
           (module) => import("/dist/" + module + ".js")));
         const keys = await import("@standards-lab/web-foundation/keys.js");
         keys.register("Alt+n", "New note", () => {});
@@ -444,6 +446,11 @@ describe("components", { timeout: 60_000 }, () => {
                 { type: "message", id: "msg_1", role: "assistant", status: "completed",
                   content: [{ type: "output_text", text: "All **3** stages completed." }] },
               ],
+            }),
+          "sl-call-decisions": () =>
+            Object.assign(document.createElement("sl-call-decisions"), {
+              calls: [{ id: "call_1", tool: "search_documents", arguments: '{"query":"report"}',
+                always: "Always allow search_documents" }],
             }),
           "sl-artifact-viewer": () =>
             Object.assign(document.createElement("sl-artifact-viewer"), {
@@ -1522,8 +1529,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        80,
-        `${profile}: 38 states twice, the three fits, and the focus state`,
+        84,
+        `${profile}: 40 states twice, the three fits, and the focus state`,
       );
       const wrapped = (narrow: boolean) =>
         shown.filter((thread) => thread.narrow === narrow).flatMap((thread) => thread.wrapped);
@@ -1693,6 +1700,75 @@ describe("components", { timeout: 60_000 }, () => {
         const where = `${parent} under ${profile}`;
         assert.ok(sideways <= 0, `${where}: the field scrolls sideways by ${sideways}`);
         assert.ok(oneLine, `${where}: the draft wraps`);
+        assert.ok(width > 0 && width < column / 2, `${where}: ${width} wide in a ${column} column`);
+      }
+    }
+  });
+  const DECISIONS = `(section) => [...document.querySelectorAll(section + " sl-call-decisions")]
+    .filter((decisions) => decisions.shadowRoot.childElementCount > 0)`;
+
+  test("the call decisions' specimen renders every state within 390px, its parts inside it, none scrolling sideways, and its count on one line, in every profile", async () => {
+    const measure = `() => {
+      const list = document.querySelector(".narrow .states");
+      const shown = (${DECISIONS})("main").map((decisions) => {
+        const root = decisions.shadowRoot;
+        const box = decisions.getBoundingClientRect();
+        const count = root.querySelector(".count");
+        return {
+          narrow: decisions.closest(".narrow") !== null,
+          outside: [...root.querySelectorAll("*")]
+            .filter((part) => {
+              const r = part.getBoundingClientRect();
+              return r.width > 0 && (r.left < box.left - 0.5 || r.right > box.right + 0.5);
+            })
+            .map((part) => part.localName + "." + part.className),
+          sideways: [...root.querySelectorAll("pre, textarea, p, legend")]
+            .filter((part) => part.scrollWidth > part.clientWidth + 0.5)
+            .map((part) => part.localName),
+          oneLine: count.getClientRects().length === 1 &&
+            count.offsetHeight <= parseFloat(getComputedStyle(count).lineHeight) + 0.5,
+        };
+      });
+      return { overflow: list.scrollWidth - list.clientWidth, shown };
+    }`;
+    for (const { profile, overflow, shown } of await measureSpecimen<
+      States<{ narrow: boolean; outside: string[]; sideways: string[]; oneLine: boolean }>
+    >("call-decisions", measure)) {
+      assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
+      assert.equal(
+        shown.length,
+        22,
+        `${profile}: nine states twice, the three fits, and the focus state`,
+      );
+      for (const [index, { narrow, outside, sideways, oneLine }] of shown.entries()) {
+        const where = `${profile}, call decisions ${index}${narrow ? " at 390px" : ""}`;
+        assert.deepEqual(outside, [], `${where}: parts outside the element`);
+        assert.deepEqual(sideways, [], `${where}: parts that scroll sideways`);
+        assert.ok(oneLine, `${where}: the count breaks across lines`);
+      }
+    }
+  });
+
+  test("in a parent that sizes it to its content, the call decisions take their content's width, in every profile", async () => {
+    const results = await measureSpecimen<Fits<Fit>>(
+      "call-decisions",
+      `() => {
+        const column = document.querySelector("#fit .fits").getBoundingClientRect().width;
+        return { fits: (${DECISIONS})("#fit").map((decisions) => ({
+          parent: decisions.parentElement.className,
+          width: decisions.getBoundingClientRect().width,
+          column,
+        })) };
+      }`,
+    );
+    for (const { profile, fits } of results) {
+      assert.deepEqual(
+        fits.map(({ parent }) => parent),
+        ["fit-inline-block", "fit-flex", "fit-grid"],
+        `${profile}: the fit section's call decisions`,
+      );
+      for (const { parent, width, column } of fits) {
+        const where = `${parent} under ${profile}`;
         assert.ok(width > 0 && width < column / 2, `${where}: ${width} wide in a ${column} column`);
       }
     }
