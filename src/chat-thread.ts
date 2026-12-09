@@ -5,8 +5,8 @@
 // history fits as it is; a sub-agent's result is an item of the thread's own, shaped as they are.
 // A function call's output takes one field of the thread's own, its outcome: a label its host
 // sets, such as "Ran", "Denied", or "Refused", shown on the output's line.
-// Content slotted as `after` follows the items inside the frame. Its code blocks' long lines follow
-// the reader's code-lines preference.
+// Content slotted as `after` follows the items inside the frame. The thread's code blocks' long
+// lines follow the reader's code-lines preference.
 // See docs/internals.md
 
 import {
