@@ -211,11 +211,12 @@ describe("call decisions", { timeout: 60_000 }, () => {
     const heads: { order: string[]; chips: string[]; titles: string[]; holders: number }[] =
       await page.evaluate(`[...document.querySelector("sl-call-decisions").shadowRoot
         .querySelectorAll("li")].map((li) => {
-          const head = li.querySelector(".head");
+          const chips = [...li.querySelectorAll(".condition")];
           return {
-            order: [...head.children].map((part) => part.className.split(" ")[0]),
-            chips: [...head.querySelectorAll(".condition")].map((chip) => chip.textContent),
-            titles: [...head.querySelectorAll(".condition")].map((chip) => chip.title),
+            order: [...li.querySelectorAll(".tool, .conditions, .owner")]
+              .map((part) => part.className.split(" ")[0]),
+            chips: chips.map((chip) => chip.textContent),
+            titles: chips.map((chip) => chip.title),
             holders: li.querySelectorAll(".conditions").length,
           };
         })`);
@@ -255,6 +256,7 @@ describe("call decisions", { timeout: 60_000 }, () => {
       rows: number;
       lines: number[];
       cut: boolean[];
+      framed: boolean;
       outside: string[];
       sideways: string[];
     } = await page.evaluate(`(async () => {
@@ -273,6 +275,8 @@ describe("call decisions", { timeout: 60_000 }, () => {
         lines: chips.map((chip) => chip.getClientRects().length *
           Math.round(chip.getBoundingClientRect().height / parseFloat(getComputedStyle(chip).lineHeight))),
         cut: chips.map((chip) => chip.scrollWidth > chip.clientWidth),
+        framed: [...chips, root.querySelector(".owner")].every((part) =>
+          part.getBoundingClientRect().top >= root.querySelector("legend").getBoundingClientRect().bottom),
         outside: [...root.querySelectorAll("*")].filter((part) => {
           const r = part.getBoundingClientRect();
           return r.width > 0 && (r.left < bounds.left - 0.5 || r.right > bounds.right + 0.5);
@@ -287,8 +291,32 @@ describe("call decisions", { timeout: 60_000 }, () => {
     assert.ok(fit.rows > 1, `the chips wrap as a row: ${fit.rows} lines`);
     assert.deepEqual(fit.lines, Array(conditions.length).fill(1), "each chip on one line");
     assert.deepEqual(fit.cut, [false, false, false, false, false, true], "only the longest cut");
+    assert.ok(fit.framed, "the chips and the owner sit inside the frame, under its legend");
     assert.deepEqual(fit.outside, [], "parts outside the element");
     assert.deepEqual(fit.sideways, [], "parts that scroll sideways");
+  });
+
+  test("the choices sit in a row in a wide frame and one per line in a narrow one, whatever the always label's length", async () => {
+    await mount({
+      calls: [
+        { ...search, always: "Always allow search_documents_and_compare_with_previous_tag" },
+        { ...fetched, always: "Always" },
+      ],
+    });
+    const rows = (width: number): Promise<number[]> =>
+      page.evaluate(`(async () => {
+        const element = document.querySelector("sl-call-decisions");
+        const box = document.createElement("div");
+        box.style.inlineSize = "${width}px";
+        document.querySelector("main").replaceChildren(box);
+        box.append(element);
+        await element.updateComplete;
+        return [...element.shadowRoot.querySelectorAll(".choices")].map((choices) =>
+          new Set([...choices.querySelectorAll("input")]
+            .map((input) => Math.round(input.getBoundingClientRect().top))).size);
+      })()`);
+    assert.deepEqual(await rows(1000), [1, 1], "at 1000px, one row each");
+    assert.deepEqual(await rows(390), [3, 3], "at 390px, one line per choice");
   });
 
   test("the arguments follow the root's data-code-lines: wrapped by default, kept whole and scrolling at scroll, mirrored onto the host until it disconnects", async () => {

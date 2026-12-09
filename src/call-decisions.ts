@@ -211,19 +211,20 @@ export class CallDecisions extends LitElement {
     const args = typeof call.arguments === "string" ? call.arguments : "";
     const conditions = conditionsOf(call);
     return html`<li data-call=${call.id}>
-      <fieldset ?disabled=${this.busy}>
-        <legend class="head">
-          <code class="tool text-break">${call.tool}</code>
-          ${
-            conditions.length
-              ? html`<span class="conditions">${conditions.map(
-                  (condition) =>
-                    html`<span class="condition text-truncate" title=${condition}>${condition}</span>`,
-                )}</span>`
-              : nothing
-          }
-          ${filled(call.owner) ? html`<span class="owner text-break">${call.owner}</span>` : nothing}
-        </legend>
+      <fieldset
+        ?disabled=${this.busy}
+        aria-labelledby="${group}-tool ${group}-conditions ${group}-owner"
+      >
+        <legend><code class="tool text-break" id="${group}-tool">${call.tool}</code></legend>
+        ${
+          conditions.length
+            ? html`<div class="conditions" id="${group}-conditions">${conditions.map(
+                (condition) =>
+                  html`<span class="condition text-truncate" title=${condition}>${condition}</span>`,
+              )}</div>`
+            : nothing
+        }
+        ${filled(call.owner) ? html`<p class="owner text-break" id="${group}-owner">${call.owner}</p>` : nothing}
         ${filled(call.summary) ? html`<p class="summary">${call.summary}</p>` : nothing}
         ${args.trim() !== "" ? html`<pre class="arguments code-lines">${pretty(args)}</pre>` : nothing}
         <div class="choices" role="radiogroup" aria-label=${CHOICES_LABEL}>

@@ -217,20 +217,24 @@ layout each one promises.
 ## Call decisions
 
 - Each call is a native fieldset, which takes the elements sheet's frame, and its legend is the
-  head row of tool, conditions, and owner. The calls stack in a grid of one `minmax(0, 1fr)` column, as the
-  fieldset's own parts do, so a long line wraps to the frame rather than widen it.
+  tool alone, so the legend stays on the frame's top border. The conditions' row and the owner are
+  the first lines inside the frame, in that order. The calls stack in a grid of one
+  `minmax(0, 1fr)` column, as the fieldset's own parts do, so a long line wraps to the frame rather
+  than widen it.
 - The arguments are a pre with the foundation's `.code-lines`, which the element's sheet leaves
   alone: by default it wraps its lines and breaks a long unbroken command anywhere, so it never
   scrolls sideways, and under the reader's `scroll` it keeps each line whole and scrolls sideways in
   its own box. The summary is a paragraph, which the reset breaks the same way. The tool and the
   owner take the utilities' `.text-break`, so each moves to its own line whole before it breaks.
-- The conditions are an inline flex row that wraps between its chips, never inside one: each chip
+- The conditions are a flex row that wraps between its chips, never inside one: each chip
   is one line, `.text-truncate`, its box held to the row's width, so only a chip wider than the
   call is cut short, its whole text in its title. A chip is pill-shaped, in the quiet text and the
   first elevated surface, smaller than the owner, so it reads as a property of the call rather than
   as whose it is.
 - The choices are a wrapping row of native radios, each label beside its radio, so a long always
-  label wraps under its own text.
+  label wraps under its own text. The row is an inline-size container, so it takes the width the
+  frame gives it rather than set it; narrower than 30rem, each choice takes its own line, so the
+  three lay out alike whatever the always label's length.
 - The footer is a grid of two tracks, the count's `minmax(0, 1fr)` and the control's `auto`, and
   the count takes the utilities' `.status-line` and `.text-numeric`, so a changing count never
   moves the control.

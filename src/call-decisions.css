@@ -1,8 +1,9 @@
 /*
- * The call decisions' shadow-root sheet: the stack of calls, each a frame holding its head row of
- * tool, condition chips, each on one line and cut short only past the frame's width, and owner, its
- * summary wrapped to the frame and its arguments, whose long lines the utilities' .code-lines lays
- * out, its row of choices, and the denial's note; then the footer's count and send control.
+ * The call decisions' shadow-root sheet: the stack of calls, each a frame whose legend is its tool,
+ * holding its row of condition chips, each on one line and cut short only past the frame's width,
+ * its owner, its summary wrapped to the frame and its arguments, whose long lines the utilities'
+ * .code-lines lays out, its choices, in a row or, in a frame narrower than 30rem, one per line, and
+ * the denial's note; then the footer's count and send control.
  * Unlayered, above the foundation's reset, elements, and utilities sheets; it reads only the
  * baseline tokens.
  * See docs/layout.md
@@ -24,21 +25,16 @@ fieldset {
   min-inline-size: 0;
   margin: 0;
 }
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-3xs) var(--space-xs);
+legend {
   max-inline-size: 100%;
 }
 .tool {
   color: var(--fg);
 }
 .conditions {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
   gap: var(--space-3xs);
-  min-inline-size: 0;
 }
 .condition {
   padding-inline: var(--space-2xs);
@@ -51,6 +47,7 @@ fieldset {
   max-inline-size: 100%;
 }
 .owner {
+  margin: 0;
   font-size: var(--text-s);
 }
 .summary {
@@ -64,6 +61,12 @@ fieldset {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2xs) var(--space-s);
+  container-type: inline-size;
+}
+@container (inline-size < 30rem) {
+  .option {
+    flex-basis: 100%;
+  }
 }
 .option {
   display: inline-flex;
