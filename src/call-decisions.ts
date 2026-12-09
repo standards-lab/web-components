@@ -130,9 +130,9 @@ function pretty(text: string): string {
  * `choices` holds each call's choice by its id, as the host keeps them; an Always allow choice on
  * a call without an always label counts as no choice. Each change sends a bubbling, composed
  * `choose` with the call's id and its choice as it now stands, and the controls show `choices`
- * still, until the host sets it with the change. Under the calls, a polite status says how many of them are chosen, and
- * Send decisions, enabled once every call is chosen, sends `decide`. While `busy`, reflected,
- * nothing can be changed or sent. With no call to show, it shows nothing.
+ * still, until the host sets it with the change. Under the calls, a polite status says how many of
+ * them are chosen, and Send decisions, enabled once every call is chosen, sends `decide`. While
+ * `busy`, reflected, nothing can be changed or sent. With no call to show, it shows nothing.
  */
 export class CallDecisions extends LitElement {
   static styles = [reset, elements, utilities, styles];
@@ -167,7 +167,12 @@ export class CallDecisions extends LitElement {
     this.#choose(id, { note: (event.target as HTMLTextAreaElement).value });
   }
 
-  #option(call: PendingCall, group: string, chosen: Option | undefined, option: Option) {
+  #option(
+    call: PendingCall,
+    group: string,
+    chosen: Option | undefined,
+    option: Option,
+  ): TemplateResult {
     const label =
       option === "once" ? ALLOW_ONCE_LABEL : option === "deny" ? DENY_LABEL : call.always;
     const choice: Partial<Choice> =
