@@ -123,19 +123,26 @@ function optionOf(call: PendingCall, choice: Choice): Option | undefined {
   return filled(call.always) ? "always" : undefined;
 }
 
+function breakable(text: string) {
+  const parts = text.split(/(?<=[_.-])/);
+  return parts.map((part, i) => (i === 0 ? part : html`<wbr aria-hidden="true" />${part}`));
+}
+
 function pretty(text: string): string {
   const json = tryFormatJson(text);
   return json.ok ? json.text : text;
 }
 
 /**
- * The calls `calls`, in order, each a group named by its tool, then its conditions, each a chip
+ * The calls `calls`, in order, each a group named by its tool, which breaks only after an
+ * underscore, a dot, or a hyphen while each part fits the line, then its conditions, each a chip
  * kept on one line, in order, cut with an ellipsis, its whole text in its title, only when wider
  * than the call, then its owner label, its summary, its arguments, valid JSON formatted from its
  * own tokens and any other text as it is, and its choices: Allow once, Always allow labelled by the
- * call's `always` when it gives one, and Deny, which opens a note field. A call without an id or a
- * tool, or with an id an earlier call has, shows nothing; a blank condition, owner, summary, always
- * label, or arguments shows nothing of its own, and a call with no conditions shows no chips. The
+ * call's `always` when it gives one, which breaks the same way, and Deny, which opens a note
+ * field. A call without an id or a tool, or with an id an earlier call has, shows nothing; a blank
+ * condition, owner, summary, always label, or arguments shows nothing of its own, and a call with
+ * no conditions shows no chips. The
  * arguments' long lines wrap, or, while the root's `data-code-lines` is `scroll`, stay whole and
  * scroll sideways: the element mirrors the root's attribute onto itself and follows its changes.
  *
@@ -200,7 +207,7 @@ export class CallDecisions extends LitElement {
         .checked=${live(chosen === option)}
         @change=${() => this.#choose(call.id, choice)}
       />
-      <span>${label}</span>
+      <span>${breakable(label ?? "")}</span>
     </label>`;
   }
 
@@ -215,7 +222,7 @@ export class CallDecisions extends LitElement {
         ?disabled=${this.busy}
         aria-labelledby="${group}-tool ${group}-conditions ${group}-owner"
       >
-        <legend><code class="tool text-break" id="${group}-tool">${call.tool}</code></legend>
+        <legend><code class="tool" id="${group}-tool">${breakable(call.tool)}</code></legend>
         ${
           conditions.length
             ? html`<div class="conditions" id="${group}-conditions">${conditions.map(

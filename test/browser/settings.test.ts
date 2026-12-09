@@ -210,7 +210,7 @@ describe("sl-settings", { timeout: 60_000 }, () => {
       { key: "type", legend: "Type", options: profiles.type, checked: defaults.type },
       {
         key: "codeLines",
-        legend: "Long lines in code blocks",
+        legend: "Code lines",
         options: ["wrap", "scroll"],
         checked: "wrap",
       },

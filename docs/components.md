@@ -60,9 +60,9 @@ the tests measure as they do.
   the document and each `storage` event. Nothing in it takes focus; it binds no key, runs no
   binding, holds no setting, and renders no `[data-keys-list]`.
 - `./settings.js`: `sl-settings`, the reader's settings for a Settings dialog: the theme's color,
-  scheme, space, and type rows, the registry's profile names and `SCHEMES`, then the "Long lines in
-  code blocks" row, `CODE_LINES_LABEL`, of the foundation's `CODE_LINES`, wrap or scroll, each row
-  a ◀ value ▶ radio group checked at what applies to the root, with an inert preview card beside
+  scheme, space, and type rows, the registry's profile names and `SCHEMES`, then the "Code lines"
+  row, `CODE_LINES_LABEL`, of the foundation's `CODE_LINES`, wrap or scroll, each row a ◀ value ▶
+  radio group checked at what applies to the root, with an inert preview card beside
   them where the element's own width fits both and below them where it doesn't, and the keys
   module's character-key switch, `SWITCH_LABEL`, and wait between presses, `WAIT_LABEL`, one of
   `WAITS`. A click on a row's arrow steps it, wrapping; on a row, H and L step it, J and K or the

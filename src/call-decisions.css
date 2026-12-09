@@ -1,5 +1,7 @@
 /*
  * The call decisions' shadow-root sheet: the stack of calls, each a frame whose legend is its tool,
+ * which, like the always label, breaks only at the module's wbr after each underscore, dot, and
+ * hyphen, and inside a part only when that part alone is wider than the line,
  * holding its row of condition chips, each on one line and cut short only past the frame's width,
  * its owner, its summary wrapped to the frame and its arguments, whose long lines the utilities'
  * .code-lines lays out, its choices, in a row or, in a frame narrower than 30rem, one per line, and
@@ -30,6 +32,7 @@ legend {
 }
 .tool {
   color: var(--fg);
+  overflow-wrap: break-word;
 }
 .conditions {
   display: flex;
@@ -73,10 +76,13 @@ legend {
   align-items: baseline;
   gap: var(--space-3xs);
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .option > input {
   flex: none;
+}
+.option > span {
+  min-inline-size: 0;
 }
 .note {
   display: grid;

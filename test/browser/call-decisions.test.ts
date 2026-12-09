@@ -296,6 +296,108 @@ describe("call decisions", { timeout: 60_000 }, () => {
     assert.deepEqual(fit.sideways, [], "parts that scroll sideways");
   });
 
+  const lines = (
+    calls: Record<string, unknown>[],
+    width = 390,
+  ): Promise<{
+    host: number;
+    parts: { text: string; lines: string[] }[];
+    outside: string[];
+    sideways: string[];
+  }> =>
+    page.evaluate(`(async () => {
+      await window.mount(${JSON.stringify({ calls })});
+      const element = document.querySelector("sl-call-decisions");
+      const box = document.createElement("div");
+      box.style.inlineSize = "${width}px";
+      document.querySelector("main").replaceChildren(box);
+      box.append(element);
+      await element.updateComplete;
+      const root = element.shadowRoot;
+      const bounds = element.getBoundingClientRect();
+      const split = (part) => {
+        const shown = [];
+        const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          for (let i = 0; i < node.data.length; i++) {
+            const range = document.createRange();
+            range.setStart(node, i);
+            range.setEnd(node, i + 1);
+            const rect = [...range.getClientRects()].find((r) => r.width > 0);
+            shown.push({ char: node.data[i], top: rect?.top, bottom: rect?.bottom });
+          }
+        }
+        const rows = [];
+        let last;
+        for (const { char, top, bottom } of shown) {
+          if (top === undefined) {
+            if (rows.length) rows[rows.length - 1] += char;
+            continue;
+          }
+          if (last === undefined || top >= last - 1) rows.push("");
+          rows[rows.length - 1] += char;
+          last = bottom;
+        }
+        return { text: part.textContent, lines: rows };
+      };
+      return {
+        host: bounds.width,
+        parts: [...root.querySelectorAll(".tool, .option > span")].map(split),
+        outside: [...root.querySelectorAll("*")].filter((part) => {
+          const r = part.getBoundingClientRect();
+          return r.width > 0 && (r.left < bounds.left - 0.5 || r.right > bounds.right + 0.5);
+        }).map((part) => part.localName + "." + part.className),
+        sideways: [element, ...root.querySelectorAll("*")]
+          .filter((part) => getComputedStyle(part).display !== "inline" &&
+            part.scrollWidth > part.clientWidth + 0.5)
+          .map((part) => part.localName + "." + part.className),
+      };
+    })()`);
+
+  test("at 390px and narrower, a long tool name and its always label break only after an underscore, a dot, or a hyphen, their text unchanged", async () => {
+    const tool = "fetch_release_changelog_and_compare_with_previous_tag";
+    const label = `Always allow ${tool}`;
+    for (const width of [390, 375, 360, 345, 330, 315, 300]) {
+      const fit = await lines([{ ...fetched, tool, always: label }], width);
+      assert.equal(fit.host, width);
+      const [name, , always] = fit.parts;
+      assert.equal(name?.text, tool, "the tool's text is its name");
+      assert.equal(always?.text, label, "the always label's text is as the host gave it");
+      for (const { text, lines: shown } of [name!, always!]) {
+        assert.ok(shown.length > 1, `at ${width}px, ${text} wraps: ${JSON.stringify(shown)}`);
+        assert.equal(shown.join(""), text);
+        for (const line of shown.slice(0, -1)) {
+          assert.match(
+            line,
+            /[_.\- ]$/,
+            `at ${width}px, each line ends a part: ${JSON.stringify(shown)}`,
+          );
+        }
+      }
+      assert.deepEqual(fit.outside, [], `at ${width}px, parts outside the element`);
+      assert.deepEqual(fit.sideways, [], `at ${width}px, parts that scroll sideways`);
+    }
+    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
+    const group = nodes.find((node) => !node.ignored && node.role?.value === "group");
+    assert.match(
+      group?.name?.value ?? "",
+      new RegExp(`^${tool}\\b`),
+      "the group's name is the tool",
+    );
+  });
+
+  test("at 390px, a short tool name stays on one line, and a 300-character name without a separator breaks inside rather than scroll sideways", async () => {
+    const short = await lines([fetched]);
+    assert.deepEqual(short.parts[0]?.lines, ["fetch_url"], "a short name on one line");
+    const tool = "a".repeat(300);
+    const fit = await lines([{ ...fetched, tool, always: `Always allow ${tool}` }]);
+    assert.equal(fit.parts[0]?.text, tool);
+    assert.ok((fit.parts[0]?.lines.length ?? 0) > 1, "the name breaks inside");
+    assert.ok((fit.parts[2]?.lines.length ?? 0) > 1, "the always label breaks inside");
+    assert.deepEqual(fit.outside, [], "parts outside the element");
+    assert.deepEqual(fit.sideways, [], "parts that scroll sideways");
+  });
+
   test("the choices sit in a row in a wide frame and one per line in a narrow one, whatever the always label's length", async () => {
     await mount({
       calls: [

@@ -21,8 +21,8 @@ the elements as before, except for the changes listed under Changed.
 - `sl-composer` gains `min-rows` (`minRows`), the fewest lines the field shows, 1 by default. A
   host that sets 2 keeps a two-line placeholder from shrinking to one line as typing begins. The
   field still grows to eight lines.
-- `sl-settings` gains a "Long lines in code blocks" row whose values, wrap or scroll, are the
-  foundation's `CODE_LINES`; like the theme's rows, it applies to the root and is stored at once.
+- `sl-settings` gains a "Code lines" row whose values, wrap or scroll, are the foundation's
+  `CODE_LINES`; like the theme's rows, it applies to the root and is stored at once.
 - Code blocks follow the reader's code-lines preference: in `sl-chat-thread`, a call's arguments,
   an output, and a fenced or indented Markdown block; in `sl-call-decisions`, a call's arguments.
   Each element mirrors the root's `data-code-lines` onto its host and follows its changes through
@@ -36,6 +36,10 @@ the elements as before, except for the changes listed under Changed.
   the block scrolls in its own box, as before. A Markdown table keeps its own sideways scroll.
 - `sl-call-decisions` shows a call's owner label on its own line inside the frame, after the
   conditions, instead of beside the tool in the legend.
+- `sl-call-decisions` breaks a tool name, in the legend and in an always label, only after an
+  underscore, a dot, or a hyphen, rather than anywhere, so a long name wraps whole parts. A part
+  wider than the line alone still breaks inside, so nothing scrolls sideways. The name's text, and
+  so what a person copies and what assistive technology reads, is unchanged.
 - In a `sl-call-decisions` call narrower than 30rem, each of the three choices takes its own line,
   whatever the length of the always label.
 - The foundation's minimum is v0.6.0: the peer range is `^0.6.0`.

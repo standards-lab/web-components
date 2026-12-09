@@ -43,7 +43,7 @@ export const SWITCH_LABEL =
 export const WAIT_LABEL = "Wait between presses";
 
 /** The code-lines row's label. */
-export const CODE_LINES_LABEL = "Long lines in code blocks";
+export const CODE_LINES_LABEL = "Code lines";
 
 const SECTIONS: readonly (readonly [Key, string])[] = [
   ["color", "Color"],
@@ -126,7 +126,7 @@ const shown = (ms: number): string => `${ms / 1000} s`;
 
 /**
  * The reader's settings, for a Settings dialog that holds the element. The theme is a row each for
- * color, scheme, space, and type, then a row for long lines in code blocks, `CODE_LINES`, wrap or
+ * color, scheme, space, and type, then the Code lines row, `CODE_LINES`, wrap or
  * scroll, each a radio group drawn as ◀ value ▶, its other radios hidden visually and kept in the
  * group, its arrows spans hidden from assistive technology that take no focus; a click on an arrow
  * steps the row. On a row, H and L step it, wrapping, J and K or the down and up arrows move to the

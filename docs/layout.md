@@ -225,8 +225,11 @@ layout each one promises.
   doesn't override: by default it wraps its lines and breaks a long unbroken command anywhere, so
   it never scrolls sideways, and under the reader's `scroll` preference it keeps each line whole
   and scrolls sideways in its own box. The summary is a paragraph, which the reset breaks the same
-  way. The tool and the owner take the utilities' `.text-break`, so each moves to its own line
-  whole before it breaks.
+  way. The owner takes the utilities' `.text-break`, so it moves to its own line whole before it
+  breaks. The tool, and the always label, break at the `wbr` the module puts after each
+  underscore, dot, and hyphen, with `overflow-wrap: break-word` rather than `anywhere`, so a long
+  name wraps between its parts and breaks inside a part only when that part alone is wider than
+  the line; the label's span may shrink below its longest part, so it never widens the row.
 - The conditions are a flex row that wraps between its chips, never inside one: each chip is one
   line, by the utilities' `.text-truncate`, its box held to the row's width, so only a chip wider
   than the call is cut short, its whole text in its title. A chip is pill-shaped, with the quiet
