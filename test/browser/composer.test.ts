@@ -22,6 +22,13 @@ interface Shown {
   heard: { type: string; detail: unknown; bubbles: boolean; composed: boolean }[];
 }
 
+interface AXNode {
+  ignored: boolean;
+  role?: { value: string };
+  name?: { value: string };
+  description?: { value: string };
+}
+
 interface Box {
   x: number;
   y: number;
@@ -516,6 +523,83 @@ describe("composer", { timeout: 60_000 }, () => {
     assert.ok(replaced.label.area <= 1, `the label is visually hidden: ${replaced.label.area}px²`);
   });
 
+  const fields = async (): Promise<{ name: string; description: string }[]> => {
+    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
+    return nodes
+      .filter((node) => !node.ignored && node.role?.value === "textbox")
+      .map((node) => ({
+        name: node.name?.value ?? "",
+        description: node.description?.value ?? "",
+      }));
+  };
+
+  test("description is the field's accessible description, none while empty, and visually hidden", async () => {
+    const glyphs = "↵ to send · ⇧↵ for a newline";
+    const spoken = "Enter to send, Shift+Enter for a newline";
+    await page.evaluate(`window.mount({ placeholder: ${JSON.stringify(glyphs)} }).then(() => {})`);
+    assert.deepEqual(
+      await fields(),
+      [{ name: "Message", description: "" }],
+      "absent: no description",
+    );
+    const bare: { describedBy: string | null } = await page.evaluate(`(() => {
+      const field = document.querySelector("sl-composer").shadowRoot.querySelector("textarea");
+      return { describedBy: field.getAttribute("aria-describedby") };
+    })()`);
+    assert.equal(bare.describedBy, null, "absent: no aria-describedby");
+
+    const heights: number[] = await page.evaluate(`(async () => {
+      const composer = document.querySelector("sl-composer");
+      const bare = composer.getBoundingClientRect().height;
+      composer.description = ${JSON.stringify(spoken)};
+      await composer.updateComplete;
+      return [bare, composer.getBoundingClientRect().height];
+    })()`);
+    assert.deepEqual(
+      await fields(),
+      [{ name: "Message", description: spoken }],
+      "set by the property",
+    );
+    const area: number = await page.evaluate(`(() => {
+      const root = document.querySelector("sl-composer").shadowRoot;
+      const described = root.getElementById(root.querySelector("textarea").getAttribute("aria-describedby"));
+      const rect = described.getBoundingClientRect();
+      return rect.width * rect.height;
+    })()`);
+    assert.ok(area <= 1, `the description is visually hidden: ${area}px²`);
+    assert.equal(heights[1], heights[0], "the description changes nothing visible");
+
+    await page.evaluate(`(async () => {
+      const composer = document.querySelector("sl-composer");
+      composer.description = "Enter sends";
+      await composer.updateComplete;
+    })()`);
+    assert.deepEqual(await fields(), [{ name: "Message", description: "Enter sends" }], "changed");
+
+    await page.evaluate(`(async () => {
+      const composer = document.querySelector("sl-composer");
+      composer.description = "";
+      await composer.updateComplete;
+    })()`);
+    assert.deepEqual(
+      await fields(),
+      [{ name: "Message", description: "" }],
+      "emptied: no description",
+    );
+
+    await page.evaluate(`(async () => {
+      const host = document.createElement("div");
+      host.innerHTML = '<sl-composer label="Prompt" description="From markup"></sl-composer>';
+      document.querySelector("main").replaceChildren(host);
+      await host.firstElementChild.updateComplete;
+    })()`);
+    assert.deepEqual(
+      await fields(),
+      [{ name: "Prompt", description: "From markup" }],
+      "set by the attribute",
+    );
+  });
+
   test("send and stop share one footprint: the swap moves nothing, in a font where their labels differ", async () => {
     const result: {
       send: Record<string, Box>;
@@ -558,6 +642,7 @@ describe("composer", { timeout: 60_000 }, () => {
         { value: "draft" },
         { placeholder: "Ask" },
         { label: "Prompt" },
+        { description: "Enter to send" },
         { busy: true },
         { disabled: true },
         { busy: false, disabled: false, value: "" },

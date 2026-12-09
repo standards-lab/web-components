@@ -196,7 +196,10 @@ the tests measure as they do.
   A stop control replaces the send control while `busy`. The composer dispatches `send` with the
   text, then clears the field, and dispatches `stop` when the stop control is activated. Its
   `send()` does what activating send does, so an app that sends on a key calls it; the composer
-  binds no key.
+  binds no key. `label`, "Message" by default, names the field, and the optional `description`
+  describes it, each in a visually hidden element, so a placeholder in glyphs, such as "↵ to send
+  · ⇧↵ for a newline", can be said in words, such as "Enter to send, Shift+Enter for a newline";
+  empty, the field has no description.
 - `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a person's decision for.
   Each call is a group named by its tool. Its optional `conditions`, short labels such as "Network
   on", follow in order as chips in a row that wraps between them. Each chip stays on one line and

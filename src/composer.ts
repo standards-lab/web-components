@@ -48,7 +48,9 @@ function rowsOf(value: unknown): number {
  * is busy or disabled. `value` is the field's text, kept in step with typing, so the app reads a
  * draft or sets one; it sends no event as the text changes. The field is named by `label`, in a
  * label kept for assistive technology and visually hidden, since a composer's place in a chat
- * shows what it is for.
+ * shows what it is for. An optional `description` gives the field an accessible description, also
+ * visually hidden, for what a placeholder shows only while the field is empty or shows in glyphs a
+ * screen reader reads poorly, such as the keys that send; empty, the field has no description.
  *
  * Focus never rests on a disabled control: when the button turns disabled while it holds focus,
  * as stop activated with the field empty becomes send once the app clears busy, focus moves to the
@@ -61,6 +63,7 @@ export class Composer extends LitElement {
     value: { type: String },
     placeholder: { type: String },
     label: { type: String },
+    description: { type: String },
     minRows: { type: Number, attribute: "min-rows" },
     busy: { type: Boolean, reflect: true },
     disabled: { type: Boolean, reflect: true },
@@ -72,6 +75,8 @@ export class Composer extends LitElement {
   declare placeholder: string;
   /** The field's accessible name, in a visually hidden label. */
   declare label: string;
+  /** The field's accessible description, in a visually hidden element; none while empty. */
+  declare description: string;
   /** The fewest lines the field shows, empty or not; `min-rows`, 1 by default. */
   declare minRows: number;
   /** Whether the app is answering: stop replaces send; reflected to `busy`. */
@@ -84,6 +89,7 @@ export class Composer extends LitElement {
     this.value = "";
     this.placeholder = "";
     this.label = "Message";
+    this.description = "";
     this.minRows = 1;
     this.busy = false;
     this.disabled = false;
@@ -121,7 +127,13 @@ export class Composer extends LitElement {
 
   render() {
     const busy = this.busy;
+    const described = (this.description ?? "") !== "";
     return html`<label class="visually-hidden" for="field">${this.label}</label>
+      ${
+        described
+          ? html`<span class="visually-hidden" id="description">${this.description}</span>`
+          : nothing
+      }
       <div class="composer">
         <textarea
           id="field"
@@ -129,6 +141,7 @@ export class Composer extends LitElement {
           style=${styleMap({ "--min-rows": String(rowsOf(this.minRows)) })}
           .value=${live(this.value ?? "")}
           placeholder=${this.placeholder ?? ""}
+          aria-describedby=${described ? "description" : nothing}
           ?disabled=${this.disabled}
           @input=${this.#input}
         ></textarea>
