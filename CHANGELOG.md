@@ -18,6 +18,11 @@ before.
   visible changes. The specimen shows a composer with that placeholder and the description "Enter
   to send, Shift+Enter for a newline".
 
+### Changed
+
+- Tooling: the marathon plugin pin is 0.27.0, and the browser tier runs on chrome-headless-shell
+  160.0.8195.19.
+
 ## [0.7.0] - 2026-12-09
 
 This minor release raises the foundation peer to `^0.6.0` for its code-lines preference and its
