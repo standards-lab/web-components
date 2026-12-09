@@ -1,12 +1,14 @@
 // The capture description web-tooling's web-screenshots bin reads for mise run screenshots: each
-// specimen page under examples/, whole in tiles; the drawer's page in its viewport at a wide and a
-// narrow width in four states, docked and frameless, frameless and open below the dock, and its
-// modal drawer open at the wide width, then with its Close reached by Tab and its hint shown; the
-// settings' page whole, then with the Settings dialog opened by S, wide and narrow, focus in its
-// rows; the shortcuts' page whole, then with the Help dialog opened by ?, its Close reached by Tab
-// and its hint shown; the palette, space, and type facets at the foundation's defaults; --all's
-// profiles; each page's registered profiles; and the repository served as the browser tier serves
-// it.
+// specimen page under examples/, whole in tiles; the chat thread's long code lines, wrapped and
+// kept whole under the reader's scroll, the call decisions' conditions, and the composer at
+// min-rows 2, each in its viewport at 1280px and at 390px with no focus brought; the drawer's page
+// in its viewport at a wide and a narrow width in four states, docked and frameless, frameless and
+// open below the dock, and its modal drawer open at the wide width, then with its Close reached by
+// Tab and its hint shown; the settings' page whole, then with the Settings dialog opened by S, wide
+// and narrow, focus in its rows; the shortcuts' page whole, then with the Help dialog opened by ?,
+// its Close reached by Tab and its hint shown; the palette, space, and type facets at the
+// foundation's defaults; --all's profiles; each page's registered profiles; and the repository
+// served as the browser tier serves it.
 
 import type {
   DescribedPage,
@@ -93,6 +95,64 @@ const pressed =
     })()`);
     await then?.(page);
   };
+
+const scrolledTo =
+  (section: string, caption: string, codeLines?: string): Step =>
+  async (page) => {
+    await page.evaluate(`(async () => {
+      if (${JSON.stringify(codeLines ?? null)}) {
+        document.documentElement.setAttribute("data-code-lines", ${JSON.stringify(codeLines)});
+      }
+      const figure = [...document.querySelectorAll("${section} figure")].find((state) =>
+        state.querySelector("figcaption").textContent.startsWith(${JSON.stringify(caption)}));
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      document.querySelector("[data-focus-start]")?.removeAttribute("data-focus-start");
+      figure.scrollIntoView({ block: "start" });
+    })()`);
+  };
+
+const focused = (
+  page: string,
+  states: [name: string, caption: string, figure: string, codeLines?: string][],
+): DescribedState[] => [
+  { name: page, full: true },
+  ...states.flatMap(([name, caption, figure, codeLines]): DescribedState[] => [
+    {
+      name: `${page}-${name}`,
+      caption: `${caption}, at 1280px`,
+      viewport: docked,
+      full: false,
+      open: scrolledTo("#states", figure, codeLines),
+    },
+    {
+      name: `${page}-${name}-narrow`,
+      caption: `${caption}, at 390px`,
+      viewport: narrow,
+      full: false,
+      open: scrolledTo("#narrow", figure, codeLines),
+    },
+  ]),
+];
+
+const LONG_LINES = "Long unbroken lines";
+
+const focusedStates: Record<string, DescribedState[]> = {
+  "chat-thread": focused("chat-thread", [
+    ["code-wrap", "the chat thread's long code lines, wrapped by default", LONG_LINES],
+    [
+      "code-scroll",
+      "the chat thread's long code lines, kept whole under scroll",
+      LONG_LINES,
+      "scroll",
+    ],
+  ]),
+  composer: focused("composer", [
+    ["min-rows", "the composer at min-rows 2, empty and typed", "min-rows 2, empty"],
+  ]),
+  "call-decisions": focused("call-decisions", [
+    ["conditions", "the call decisions' conditions", "A call with a condition"],
+  ]),
+};
 
 const frameless: Step = async (page) => {
   await page.evaluate(`(async () => {
@@ -206,7 +266,12 @@ const pages: DescribedPage[] = (
     ["document-list", "the document list"],
   ] satisfies [name: string, caption: string][]
 )
-  .map(([name, caption]): DescribedPage => ({ name, caption, path: `examples/${name}.html` }))
+  .map(([name, caption]): DescribedPage => ({
+    name,
+    caption,
+    path: `examples/${name}.html`,
+    ...(name in focusedStates ? { states: focusedStates[name] } : {}),
+  }))
   .concat(
     {
       name: "drawer",

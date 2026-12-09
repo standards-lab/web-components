@@ -1,7 +1,8 @@
 /*
  * The call decisions' shadow-root sheet: the stack of calls, each a frame holding its head row of
- * tool and owner, its summary and arguments wrapped to the frame, its row of choices, and the
- * denial's note; then the footer's count and send control.
+ * tool, condition chips, each on one line and cut short only past the frame's width, and owner, its
+ * summary wrapped to the frame and its arguments, whose long lines the utilities' .code-lines lays
+ * out, its row of choices, and the denial's note; then the footer's count and send control.
  * Unlayered, above the foundation's reset, elements, and utilities sheets; it reads only the
  * baseline tokens.
  * See docs/layout.md
@@ -33,6 +34,22 @@ fieldset {
 .tool {
   color: var(--fg);
 }
+.conditions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs);
+  min-inline-size: 0;
+}
+.condition {
+  padding-inline: var(--space-2xs);
+  border: var(--line-s) solid var(--border);
+  border-radius: var(--radius-full);
+  background-color: var(--bg-1);
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  max-inline-size: 100%;
+}
 .owner {
   font-size: var(--text-s);
 }
@@ -42,8 +59,6 @@ fieldset {
 .arguments {
   margin: 0;
   font-size: var(--text-s);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 .choices {
   display: flex;

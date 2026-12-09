@@ -63,6 +63,20 @@
         arguments: JSON.stringify({ url: "https://example.com/changelog" }),
         always: always("fetch_release_changelog_and_compare_with_previous_tag"),
       };
+      const networked = {
+        id: "call_curl_8",
+        tool: "run_command",
+        conditions: ["Network on"],
+        arguments: JSON.stringify({ command: "curl -sS https://example.com/changelog" }),
+        always: always("run_command"),
+      };
+      const delegatedNetworked = {
+        ...delegated,
+        id: "call_fetch_9",
+        tool: "fetch_url",
+        conditions: ["Network on", "Writes outside the workspace", "Runs up to ten minutes"],
+        always: always("fetch_url"),
+      };
       const unlabelled = {
         id: "call_delete_6",
         tool: "delete_file",
@@ -105,6 +119,11 @@
             build: decisions([command]),
           },
           { label: "A call with an owner label", build: decisions([delegated]) },
+          { label: "A call with a condition: Network on", build: decisions([networked]) },
+          {
+            label: "A call with an owner label and three conditions",
+            build: decisions([delegatedNetworked]),
+          },
           { label: "A call with no always label: no Always allow", build: decisions([unlabelled]) },
           {
             label: "A denied call with a note",

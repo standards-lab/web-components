@@ -1,8 +1,8 @@
-// The settings, Lit with a shadow root: the reader's theme, its color, scheme, space, and type, in
-// rows beside an inert preview card, and the keys module's character-key switch and wait between
-// presses, for a Settings dialog that holds the element. Every change applies and is stored at
-// once, with no Save and no Cancel, and fires a bubbling, composed change at the host. It binds no
-// page key.
+// The settings, Lit with a shadow root: the reader's theme, its color, scheme, space, and type, and
+// long lines in code blocks, in rows beside an inert preview card, and the keys module's
+// character-key switch and wait between presses, for a Settings dialog that holds the element.
+// Every change applies and is stored at once, with no Save and no Cancel, and fires a bubbling,
+// composed change at the host. It binds no page key.
 
 import { html, LitElement, nothing, type PropertyDeclarations } from "lit";
 import { live } from "lit/directives/live.js";
@@ -22,6 +22,8 @@ import {
 import {
   apply,
   ATTRIBUTES,
+  CODE_LINES,
+  read,
   save,
   SCHEMES,
   type Choice,
@@ -40,11 +42,15 @@ export const SWITCH_LABEL =
 /** The wait select's label. */
 export const WAIT_LABEL = "Wait between presses";
 
+/** The code-lines row's label. */
+export const CODE_LINES_LABEL = "Long lines in code blocks";
+
 const SECTIONS: readonly (readonly [Key, string])[] = [
   ["color", "Color"],
   ["scheme", "Scheme"],
   ["space", "Space"],
   ["type", "Type"],
+  ["codeLines", CODE_LINES_LABEL],
 ];
 
 const PREVIEW = html`<h3>Nightly build</h3>
@@ -87,16 +93,29 @@ const PREVIEW = html`<h3>Nightly build</h3>
   </table>`;
 
 function options(key: Key): string[] {
-  return key === "scheme" ? [...SCHEMES] : profiles(key);
+  if (key === "scheme") return [...SCHEMES];
+  if (key === "codeLines") return [...CODE_LINES];
+  return profiles(key);
 }
 
 function current(): Choice {
   const root = document.documentElement;
-  const choice = { scheme: root.getAttribute(ATTRIBUTES.scheme) ?? SCHEMES[0] } as Choice;
+  const choice = {
+    scheme: root.getAttribute(ATTRIBUTES.scheme) ?? SCHEMES[0],
+    codeLines: root.getAttribute(ATTRIBUTES.codeLines) ?? CODE_LINES[0],
+  } as Choice;
   for (const facet of FACETS) {
     choice[facet] = root.getAttribute(ATTRIBUTES[facet]) ?? DEFAULTS[facet];
   }
   return choice;
+}
+
+function stored(): Partial<Choice> {
+  return Object.fromEntries(
+    Object.entries(read() ?? {}).filter(
+      (entry): entry is [Key, string] => entry[0] in ATTRIBUTES && typeof entry[1] === "string",
+    ),
+  );
 }
 
 function rowOf(node: EventTarget | null): HTMLFieldSetElement | null {
@@ -106,20 +125,22 @@ function rowOf(node: EventTarget | null): HTMLFieldSetElement | null {
 const shown = (ms: number): string => `${ms / 1000} s`;
 
 /**
- * The reader's settings, for a Settings dialog that holds the element. The theme is a row each
- * for color, scheme, space, and type, each a radio group drawn as ◀ value ▶, its other radios
- * hidden visually and kept in the group, its arrows spans hidden from assistive technology that
- * take no focus; a click on an arrow steps the row. On a row, H and L step it, wrapping, J and K
- * or the down and up arrows move to the next and the previous row, stopping at the ends, and the
- * left and right arrows cycle its radios natively; none of these keys leaves the rows. Beside the
- * rows, an inert preview card shows the theme on a heading, a link, code, kbd, buttons, a field,
- * and a striped table. Each step applies the choice to the page's root and stores it through the
- * foundation's preferences module. The keyboard settings are the character-key switch and the
- * wait between presses, one of `WAITS`, each stored through the keys module's `changeSettings`; a
- * stored wait not among `WAITS` shows as an option that clears it. Every change fires a bubbling,
- * composed `change` at the host. It reads both settings again as it connects, as its dialog
- * opens, at each `change` in the document, and at each `storage` event; as the dialog opens it
- * focuses the first row's checked radio, unless an element in the dialog has `autofocus`.
+ * The reader's settings, for a Settings dialog that holds the element. The theme is a row each for
+ * color, scheme, space, and type, then a row for long lines in code blocks, `CODE_LINES`, wrap or
+ * scroll, each a radio group drawn as ◀ value ▶, its other radios hidden visually and kept in the
+ * group, its arrows spans hidden from assistive technology that take no focus; a click on an arrow
+ * steps the row. On a row, H and L step it, wrapping, J and K or the down and up arrows move to the
+ * next and the previous row, stopping at the ends, and the left and right arrows cycle its radios
+ * natively; none of these keys leaves the rows. Beside the rows, an inert preview card shows the
+ * theme on a heading, a link, code, kbd, buttons, a field, and a striped table. Each step applies
+ * the choice to the page's root and stores it through the foundation's preferences module, merged
+ * into the stored choice, so the step changes its own key alone and the others keep what is stored,
+ * a name this page didn't register among them. The keyboard settings are the character-key switch
+ * and the wait between presses, one of `WAITS`, each stored through the keys module's
+ * `changeSettings`; a stored wait not among `WAITS` shows as an option that clears it. Every change
+ * fires a bubbling, composed `change` at the host. It reads both settings again as it connects, as
+ * its dialog opens, at each `change` in the document, and at each `storage` event; as the dialog
+ * opens it focuses the first row's checked radio, unless an element in the dialog has `autofocus`.
  */
 export class Settings extends LitElement {
   static styles = [reset, elements, meta, structure, utilities, styles];
@@ -247,7 +268,7 @@ export class Settings extends LitElement {
     const choice = { ...this._choice, [key]: value };
     this._choice = choice;
     apply(choice);
-    save(choice);
+    save({ ...choice, ...stored(), [key]: value });
     this.#changed();
     if (!focus) return;
     await this.updateComplete;

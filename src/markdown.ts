@@ -11,23 +11,30 @@ import { styleMap } from "lit/directives/style-map.js";
 
 type Rendered = TemplateResult | string | typeof nothing | Rendered[];
 
-/** How `markdown()` reads its source: with `breaks`, each line break in a paragraph is kept. */
+/**
+ * How `markdown()` reads and renders its source: with `breaks`, each line break in a paragraph is
+ * kept; with `codeLines`, each code block's `pre` takes the foundation's `.code-lines`.
+ */
 export interface MarkdownOptions {
   breaks?: boolean;
+  codeLines?: boolean;
 }
 
 /**
- * The source as a template: headings, paragraphs, emphasis, strong, code spans, fenced and
- * indented code, ordered and unordered lists to any depth, task items, blockquotes, rules, links,
- * GFM tables and strikethrough, and line breaks, a paragraph's single line break kept too with
- * `breaks`. Raw HTML, block or inline, shows as its own text; an image shows its alt text; a link
- * is an anchor only to an http, https, or mailto URL or a relative one. Partial source, an
- * unclosed fence or a list still growing, renders what has arrived, and rendering a longer source
- * into the same container updates its DOM in place.
+ * The source as a template: headings, paragraphs, emphasis, strong, code spans, fenced and indented
+ * code, ordered and unordered lists to any depth, task items, blockquotes, rules, links, GFM tables
+ * and strikethrough, and line breaks, a paragraph's single line break kept too with `breaks`, and
+ * each code block's `pre` taking `.code-lines` with `codeLines`. Raw HTML, block or inline, shows
+ * as its own text; an image shows its alt text; a link is an anchor only to an http, https, or
+ * mailto URL or a relative one. Partial source, an unclosed fence or a list still growing, renders
+ * what has arrived, and rendering a longer source into the same container updates its DOM in place.
  */
-export function markdown(source: string, { breaks = false }: MarkdownOptions = {}): TemplateResult {
+export function markdown(
+  source: string,
+  { breaks = false, codeLines = false }: MarkdownOptions = {},
+): TemplateResult {
   const tokens = Lexer.lex(source, { ...getDefaults(), gfm: true, breaks });
-  return html`${blocks(tokens)}`;
+  return html`${blocks(tokens, codeLines ? "code-lines" : nothing)}`;
 }
 
 const schemes = new Set(["http:", "https:", "mailto:"]);
@@ -41,22 +48,24 @@ export function linkable(url: string): boolean {
   }
 }
 
-function blocks(tokens: Token[]): Rendered[] {
-  return tokens.map(block);
+type CodeClass = "code-lines" | typeof nothing;
+
+function blocks(tokens: Token[], code: CodeClass): Rendered[] {
+  return tokens.map((token) => block(token, code));
 }
 
-function block(token: Token): Rendered {
+function block(token: Token, code: CodeClass): Rendered {
   switch (token.type) {
     case "heading":
       return heading(token as Tokens.Heading);
     case "paragraph":
       return html`<p>${inline((token as Tokens.Paragraph).tokens)}</p>`;
     case "code":
-      return html`<pre><code>${(token as Tokens.Code).text}</code></pre>`;
+      return html`<pre class=${code}><code>${(token as Tokens.Code).text}</code></pre>`;
     case "blockquote":
-      return html`<blockquote>${blocks((token as Tokens.Blockquote).tokens)}</blockquote>`;
+      return html`<blockquote>${blocks((token as Tokens.Blockquote).tokens, code)}</blockquote>`;
     case "list":
-      return list(token as Tokens.List);
+      return list(token as Tokens.List, code);
     case "table":
       return table(token as Tokens.Table);
     case "hr":
@@ -95,8 +104,8 @@ function heading({ depth, tokens }: Tokens.Heading): TemplateResult {
   }
 }
 
-function list({ ordered, start, items }: Tokens.List): TemplateResult {
-  const content = items.map((item) => html`<li>${blocks(item.tokens)}</li>`);
+function list({ ordered, start, items }: Tokens.List, code: CodeClass): TemplateResult {
+  const content = items.map((item) => html`<li>${blocks(item.tokens, code)}</li>`);
   if (!ordered) return html`<ul>${content}</ul>`;
   return html`<ol start=${start === "" || start === 1 ? nothing : start}>${content}</ol>`;
 }

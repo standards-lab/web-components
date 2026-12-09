@@ -27,6 +27,7 @@
       import { figure, make, specimens } from "./specimen.js";
 
       const placeholder = "Ask about a run";
+      const twoLines = "Ask about a run\nor paste a run's id";
       const short = "Which stages ran for run-01J9X4R7Q2M8ZK3T5V6W?";
       const grown = [
         "Summarize the run's artifacts:",
@@ -57,6 +58,14 @@
           { label: "Busy with a draft: typing allowed, stop shown", build: composer({ busy: true, value: short }) },
           { label: "Disabled", build: composer({ disabled: true }) },
           { label: "Disabled with text", build: composer({ disabled: true, value: short }) },
+          {
+            label: "min-rows 2, empty: a two-line placeholder in a field two lines tall",
+            build: composer({ minRows: 2, placeholder: twoLines }),
+          },
+          {
+            label: "min-rows 2 with one short line typed: the field keeps its two lines",
+            build: composer({ minRows: 2, placeholder: twoLines, value: "Which stages ran?" }),
+          },
         ],
         { label: "Focused by Tab: the field", build: composer({ value: short }) },
       );

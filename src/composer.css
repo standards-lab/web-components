@@ -1,6 +1,7 @@
 /*
- * The composer's shadow-root sheet: the row of the growing field and its send or stop control,
- * the action stacking both its names on the utilities' alternatives.
+ * The composer's shadow-root sheet: the row of the growing field, held to the --min-rows lines its
+ * element sets on it, and its send or stop control, the action stacking both its names on the
+ * utilities' alternatives.
  * Unlayered, above the foundation's reset, elements, and utilities sheets; it reads only the
  * baseline tokens.
  * See docs/layout.md
@@ -17,6 +18,7 @@
 textarea {
   flex: 1 1 0;
   min-inline-size: 12ch;
+  min-block-size: calc(var(--min-rows) * 1lh + var(--control-edge));
   max-block-size: calc(8lh + var(--control-edge));
   field-sizing: content;
   resize: none;

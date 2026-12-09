@@ -284,6 +284,14 @@
         ),
         ...decided("01J9X4R7QQ", "read_file", '{"path":"/projects/harbor/notes.md"}', "Berth 7 is free from Thursday."),
       ];
+      const token = "eyJydW4iOiJydW4tMDFKOVg0UjdRMk04WkszVDVWNlciLCJzdGFnZXMiOlsiY2xhc3NpZnkiLCJzdW1tYXJpemUiXX0".repeat(3);
+      const longLines = [
+        user("Check this token:\n\n```\n" + token + "\n```"),
+        ...decided("01J9X4R7QR", "verify_token", JSON.stringify({ token }), `valid: ${token}`, "Ran"),
+        assistant("msg_01J9X4R7QS", "The token is valid. Its payload, decoded:\n\n```json\n" +
+          JSON.stringify({ run: "run-01J9X4R7Q2M8ZK3T5V6W", stages: ["classify", "summarize"], signature: token }) +
+          "\n```"),
+      ];
       const reasoningStates = [
         ["Reasoning streaming, its summary not yet arrived, opened", [streaming], opened],
         [
@@ -311,6 +319,11 @@
         ],
         ["Function outputs with their outcomes: ran, denied, refused, a long label, and none", outcomes, thread],
         ["Function outputs with their outcomes, opened", outcomes, opened],
+        [
+          "Long unbroken lines in a call's arguments, its output, and a Markdown code block, opened: wrapped by default, kept whole and scrolling under the reader's scroll preference",
+          longLines,
+          opened,
+        ],
       ].map(([label, items, build]) => ({ label: `${label}; verbose on`, build: build({ items, verbose: true }) }));
       states.splice(
         states.findIndex(({ label }) => label.startsWith("Reasoning")) + 2,

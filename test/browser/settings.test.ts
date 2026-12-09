@@ -74,6 +74,7 @@ const root = (page: Page): Promise<Record<string, string | null>> =>
       scheme: el.getAttribute("data-scheme"),
       space: el.getAttribute("data-space"),
       type: el.getAttribute("data-type"),
+      codeLines: el.getAttribute("data-code-lines"),
     };
   })()`);
 
@@ -207,6 +208,12 @@ describe("sl-settings", { timeout: 60_000 }, () => {
       { key: "scheme", legend: "Scheme", options: ["system", "light", "dark"], checked: "system" },
       { key: "space", legend: "Space", options: profiles.space, checked: defaults.space },
       { key: "type", legend: "Type", options: profiles.type, checked: defaults.type },
+      {
+        key: "codeLines",
+        legend: "Long lines in code blocks",
+        options: ["wrap", "scroll"],
+        checked: "wrap",
+      },
     ]);
     assert.ok(profiles.color.length > 2, "the full entry registers several palettes");
     assert.deepEqual(await page.evaluate(`window.errors`), []);
@@ -233,10 +240,36 @@ describe("sl-settings", { timeout: 60_000 }, () => {
     assert.deepEqual(await stored(page), before);
     assert.deepEqual(
       await root(page),
-      { ...before, scheme: null },
-      "system leaves data-scheme off",
+      { ...before, scheme: null, codeLines: null },
+      "system leaves data-scheme off, and wrap data-code-lines",
     );
     assert.deepEqual(await changes(page), Array(all.length * 4).fill(HOST));
+  });
+
+  test("the code-lines row shows wrap by default; scroll is applied to the root and stored at once, the stored theme kept", async () => {
+    const theme = { color: "another-page-only", scheme: "dark", space: "compact", type: "sans" };
+    await page.evaluate(
+      `localStorage.setItem(${JSON.stringify(PREFERENCES)}, ${JSON.stringify(JSON.stringify(theme))})`,
+    );
+    await page.goto(`${server.origin}${FIXTURE}`);
+    await page.evaluate(`window.ready.then(() => ${SETTLED})`);
+    assert.equal((await checked(page)).codeLines, "wrap", "wrap by default");
+    assert.equal((await root(page)).codeLines, null, "wrap leaves data-code-lines off");
+    await listen(page);
+
+    await arrow(page, "codeLines", 1);
+    assert.equal((await checked(page)).codeLines, "scroll");
+    assert.equal((await root(page)).codeLines, "scroll", "applied to the root at once");
+    assert.deepEqual(
+      await stored(page),
+      { ...theme, codeLines: "scroll" },
+      "stored, the theme kept",
+    );
+
+    await arrow(page, "codeLines", -1);
+    assert.equal((await root(page)).codeLines, null, "wrap again");
+    assert.deepEqual(await stored(page), { ...theme, codeLines: "wrap" });
+    assert.deepEqual(await changes(page), [HOST, HOST]);
   });
 
   test("the arrows are hidden from assistive technology, take no focus, and are no buttons", async () => {
@@ -245,7 +278,7 @@ describe("sl-settings", { timeout: 60_000 }, () => {
         glyph: el.textContent, hidden: el.getAttribute("aria-hidden"), tag: el.localName,
         tabIndex: el.tabIndex,
       }))`);
-    assert.equal(arrows.length, 8, "two arrows a row");
+    assert.equal(arrows.length, 10, "two arrows a row");
     for (const [i, el] of arrows.entries()) {
       assert.deepEqual(el, { glyph: i % 2 ? "▶" : "◀", hidden: "true", tag: "span", tabIndex: -1 });
     }
@@ -281,7 +314,9 @@ describe("sl-settings", { timeout: 60_000 }, () => {
     await press(page, "j");
     await press(page, "j");
     await press(page, "j");
-    assert.equal((await focusedRow(page))?.key, "type", "J stops at the last row");
+    await press(page, "j");
+    assert.equal((await focusedRow(page))?.key, "codeLines", "J stops at the last row");
+    await press(page, "k");
     await press(page, "k");
     await press(page, "k");
     await press(page, "k");
@@ -407,7 +442,13 @@ describe("sl-settings", { timeout: 60_000 }, () => {
   });
 
   test("the element reads both settings again as its dialog opens", async () => {
-    const choice = { color: "github", scheme: "dark", space: "compact", type: "sans" };
+    const choice = {
+      color: "github",
+      scheme: "dark",
+      space: "compact",
+      type: "sans",
+      codeLines: "scroll",
+    };
     await page.evaluate(`(() => {
       window.preferences.apply(${JSON.stringify(choice)});
       window.keys.changeSettings({ enabled: false, wait: 3000 });
@@ -424,7 +465,13 @@ describe("sl-settings", { timeout: 60_000 }, () => {
   });
 
   test("a change in the document reads both settings again", async () => {
-    const choice = { color: "github", scheme: "light", space: "compact", type: "sans" };
+    const choice = {
+      color: "github",
+      scheme: "light",
+      space: "compact",
+      type: "sans",
+      codeLines: "scroll",
+    };
     await page.evaluate(`(() => {
       window.preferences.apply(${JSON.stringify(choice)});
       window.keys.changeSettings({ enabled: false, wait: 1000 });
@@ -440,7 +487,13 @@ describe("sl-settings", { timeout: 60_000 }, () => {
   });
 
   test("another tab's change updates the root, the rows, and the keyboard settings", async () => {
-    const choice = { color: "github", scheme: "dark", space: "compact", type: "sans" };
+    const choice = {
+      color: "github",
+      scheme: "dark",
+      space: "compact",
+      type: "sans",
+      codeLines: "scroll",
+    };
     await page.evaluate(`(() => {
       localStorage.setItem(${JSON.stringify(PREFERENCES)}, ${JSON.stringify(JSON.stringify(choice))});
       dispatchEvent(new StorageEvent("storage", { key: ${JSON.stringify(PREFERENCES)} }));

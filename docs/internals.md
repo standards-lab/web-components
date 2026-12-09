@@ -55,6 +55,9 @@ each sheet is laid out as it is.
   choices.
 - `choices` is a `Map`, so a call id such as `constructor` or `__proto__` reads no inherited value.
 - The count is a `role="status"` paragraph, announced politely as it changes.
+- The conditions sit in the legend, between the tool and the owner, so they are part of the call's
+  group name, and in a box of their own apart from the owner, which names whose call it is. A call
+  with no condition renders no box, so its head is as it was.
 
 ## Chat thread
 
@@ -87,10 +90,25 @@ each sheet is laid out as it is.
   streaming, is no summary. The standalone line puts no whitespace before its kind, which would
   widen it past the summaries' marker.
 
+## Code lines
+
+- The controller mirrors the root's attribute rather than reading it in a selector, because a
+  shadow root's sheet can't select on an ancestor outside it; `:host([data-code-lines])` can.
+- It names the attribute itself rather than importing it from the foundation's `preferences.js`,
+  which applies the stored choice to the root as it loads: a page that uses a chat thread without
+  the preferences module keeps whatever it set on its root.
+- One `MutationObserver` on the root, filtered to the attribute, serves every connected host, and
+  disconnects when the last host does, so a page of many threads watches the root once and a page
+  that removed them all watches nothing.
+
 ## Composer
 
 - `send()` clears the field before `send` goes out, so a listener that sets `value`, restoring the
   draft when its send fails, keeps what it set.
+- `min-rows` sets a custom property on the field that its sheet's `min-block-size` reads, so the
+  field still sizes to its content above it. The native `rows` stays 1: under `field-sizing:
+  content` it sizes nothing, and a placeholder counts as content, so without the minimum a
+  two-line placeholder would shrink to one line as typing begins.
 - Send and stop are one button, so focus stays across the swap; both labels sit in its one cell.
 - A disabled control keeps focus and takes no keys, so when the button turns disabled while it holds
   focus, focus moves to the field; while the composer is disabled the field takes no focus either,
@@ -151,6 +169,9 @@ each sheet is laid out as it is.
   elsewhere on the page reaches this renderer. `breaks` is off unless the caller asks: the chat
   thread asks for a user's text, typed with its line breaks meant, and not for an answer, whose
   Markdown wraps its paragraphs' lines as it pleases.
+- `codeLines` is off unless the caller asks, since a code block that follows the preference needs
+  a host that mirrors it: the chat thread asks; the artifact viewer, whose document is as wide as
+  its longest line and scrolls as a whole, doesn't.
 - The lexer leaves named character references in text, link destinations, and titles for its own
   renderer's HTML to resolve, and text inside a raw block as written. They are resolved by the HTML
   parser in a `textarea`'s RCDATA, where no markup is parsed, of a document with no browsing

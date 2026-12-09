@@ -211,6 +211,22 @@ describe("markdown", { timeout: 60_000 }, () => {
     assert.equal(await rendered(source), "<p>one\ntwo</p><ul><li>three\nfour</li></ul>");
   });
 
+  test("with codeLines, each code block's pre takes .code-lines, in a list and a blockquote too; without, none does", async () => {
+    const source = "```\na\n```\n\n    b\n\n- c\n\n      d\n\n> ```\n> e\n> ```";
+    assert.equal(
+      await page.evaluate(`window.rendered(${JSON.stringify(source)}, { codeLines: true })`),
+      '<pre class="code-lines"><code>a</code></pre><pre class="code-lines"><code>b</code></pre>' +
+        '<ul><li><p>c</p><pre class="code-lines"><code>d</code></pre></li></ul>' +
+        '<blockquote><pre class="code-lines"><code>e</code></pre></blockquote>',
+    );
+    assert.equal(
+      await rendered(source),
+      "<pre><code>a</code></pre><pre><code>b</code></pre>" +
+        "<ul><li><p>c</p><pre><code>d</code></pre></li></ul>" +
+        "<blockquote><pre><code>e</code></pre></blockquote>",
+    );
+  });
+
   test("linkable admits the URLs a link is an anchor to, and refuses the rest", async () => {
     const urls = {
       "https://example.com": true,

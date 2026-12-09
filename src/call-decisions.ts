@@ -1,8 +1,9 @@
 // The call decisions, Lit with a shadow root: the calls an agent waits on a person's decision for,
-// each its tool, an optional owner label and summary, its arguments, and one choice of Allow once,
-// Always allow where the host labels it, or Deny with an optional note; then how many of the calls
-// are chosen and the control that sends them. It holds no choice: each change goes out as `choose`,
-// the host sets the choices back, and sending them goes out as `decide`. It binds no key.
+// each its tool, its optional conditions, owner label, and summary, its arguments, whose long lines
+// follow the reader's code-lines preference, and one choice of Allow once, Always allow where the
+// host labels it, or Deny with an optional note; then how many of the calls are chosen and the
+// control that sends them. It holds no choice: each change goes out as `choose`, the host sets the
+// choices back, and sending them goes out as `decide`. It binds no key.
 // See docs/internals.md
 
 import { html, LitElement, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
@@ -14,20 +15,23 @@ import reset from "@standards-lab/web-foundation/baseline/reset.css" with { type
 import utilities from "@standards-lab/web-foundation/utilities.css" with { type: "css" };
 import { define, emit } from "@standards-lab/web-foundation/dom.js";
 import { tryFormatJson } from "@standards-lab/web-foundation/format.js";
+import { CodeLines } from "./code-lines.ts";
 import styles from "./call-decisions.css" with { type: "css" };
 
 /** The tag the element defines. */
 export const tagName = "sl-call-decisions";
 
 /**
- * A call waiting on a decision: its id, its tool, and its arguments' text, JSON or not; whose call
- * it is, `owner`; a `summary` for the person deciding, shown above the arguments; and `always`,
- * the label of the Always allow choice, which is offered only when the label is given.
+ * A call waiting on a decision: its id, its tool, and its arguments' text, JSON or not; the
+ * `conditions` it runs under, short labels such as "Network on", each a chip after the tool; whose
+ * call it is, `owner`; a `summary` for the person deciding, shown above the arguments; and
+ * `always`, the label of the Always allow choice, which is offered only when the label is given.
  */
 export interface PendingCall {
   id: string;
   tool: string;
   arguments: string;
+  conditions?: readonly string[];
   owner?: string;
   summary?: string;
   always?: string;
@@ -87,6 +91,10 @@ function wellFormed(call: unknown): call is PendingCall {
   return filled(id) && filled(tool);
 }
 
+function conditionsOf(call: PendingCall): string[] {
+  return Array.isArray(call.conditions) ? call.conditions.filter(filled) : [];
+}
+
 function shown(calls: unknown): PendingCall[] {
   if (!Array.isArray(calls)) return [];
   const seen = new Set<string>();
@@ -121,11 +129,15 @@ function pretty(text: string): string {
 }
 
 /**
- * The calls `calls`, in order, each a group named by its tool, then its owner label, its summary,
- * its arguments, valid JSON formatted from its own tokens and any other text as it is, and its
- * choices: Allow once, Always allow labelled by the call's `always` when it gives one, and Deny,
- * which opens a note field. A call without an id or a tool, or with an id an earlier call has,
- * shows nothing; a blank owner, summary, always label, or arguments shows nothing of its own.
+ * The calls `calls`, in order, each a group named by its tool, then its conditions, each a chip
+ * kept on one line, in order, cut with an ellipsis, its whole text in its title, only when wider
+ * than the call, then its owner label, its summary, its arguments, valid JSON formatted from its
+ * own tokens and any other text as it is, and its choices: Allow once, Always allow labelled by the
+ * call's `always` when it gives one, and Deny, which opens a note field. A call without an id or a
+ * tool, or with an id an earlier call has, shows nothing; a blank condition, owner, summary, always
+ * label, or arguments shows nothing of its own, and a call with no conditions shows no chips. The
+ * arguments' long lines wrap, or, while the root's `data-code-lines` is `scroll`, stay whole and
+ * scroll sideways: the element mirrors the root's attribute onto itself and follows its changes.
  *
  * `choices` holds each call's choice by its id, as the host keeps them; an Always allow choice on
  * a call without an always label counts as no choice. Each change sends a bubbling, composed
@@ -152,6 +164,7 @@ export class CallDecisions extends LitElement {
 
   constructor() {
     super();
+    new CodeLines(this);
     this.calls = [];
     this.choices = new Map();
     this.busy = false;
@@ -196,14 +209,23 @@ export class CallDecisions extends LitElement {
     const chosen = optionOf(call, choice);
     const group = `decision-${index}`;
     const args = typeof call.arguments === "string" ? call.arguments : "";
+    const conditions = conditionsOf(call);
     return html`<li data-call=${call.id}>
       <fieldset ?disabled=${this.busy}>
         <legend class="head">
           <code class="tool text-break">${call.tool}</code>
+          ${
+            conditions.length
+              ? html`<span class="conditions">${conditions.map(
+                  (condition) =>
+                    html`<span class="condition text-truncate" title=${condition}>${condition}</span>`,
+                )}</span>`
+              : nothing
+          }
           ${filled(call.owner) ? html`<span class="owner text-break">${call.owner}</span>` : nothing}
         </legend>
         ${filled(call.summary) ? html`<p class="summary">${call.summary}</p>` : nothing}
-        ${args.trim() !== "" ? html`<pre class="arguments">${pretty(args)}</pre>` : nothing}
+        ${args.trim() !== "" ? html`<pre class="arguments code-lines">${pretty(args)}</pre>` : nothing}
         <div class="choices" role="radiogroup" aria-label=${CHOICES_LABEL}>
           ${this.#option(call, group, chosen, "once")}
           ${filled(call.always) ? this.#option(call, group, chosen, "always") : nothing}

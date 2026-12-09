@@ -416,6 +416,54 @@ describe("composer", { timeout: 60_000 }, () => {
     }
   });
 
+  test("min-rows holds the field at its lines: empty it is as tall as with one short line typed, and it still grows to eight", async () => {
+    const heights: Record<string, number> = await page.evaluate(`(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const host = document.createElement("div");
+      host.style.inlineSize = "20rem";
+      host.innerHTML = '<sl-composer min-rows="2"></sl-composer>' +
+        '<sl-composer min-rows="2"></sl-composer>' +
+        '<sl-composer></sl-composer><sl-composer min-rows="0"></sl-composer>' +
+        '<sl-composer min-rows="20"></sl-composer>';
+      document.querySelector("main").replaceChildren(host);
+      const [two, placeholder, one, zero, many] = host.querySelectorAll("sl-composer");
+      placeholder.placeholder = "Ask\\nanything";
+      const height = async (composer, value) => {
+        composer.value = value;
+        await composer.updateComplete;
+        await frame();
+        return composer.shadowRoot.querySelector("textarea").getBoundingClientRect().height;
+      };
+      return {
+        twoEmpty: await height(two, ""),
+        twoTyped: await height(two, "hi"),
+        twoGrown: await height(two, "1\\n2\\n3"),
+        twoFull: await height(two, Array.from({ length: 12 }, (_, i) => i).join("\\n")),
+        placeholderEmpty: await height(placeholder, ""),
+        placeholderTyped: await height(placeholder, "hi"),
+        oneEmpty: await height(one, ""),
+        oneTyped: await height(one, "hi"),
+        oneTwoLines: await height(one, "1\\n2"),
+        oneThreeLines: await height(one, "1\\n2\\n3"),
+        oneFull: await height(one, Array.from({ length: 12 }, (_, i) => i).join("\\n")),
+        zeroEmpty: await height(zero, ""),
+        manyEmpty: await height(many, ""),
+      };
+    })()`);
+    const near = (a: number, b: number, what: string) =>
+      assert.ok(Math.abs(a - b) < 0.5, `${what}: ${a}, not ${b}`);
+    near(heights.twoEmpty, heights.oneTwoLines, "min-rows 2, empty: two lines tall");
+    near(heights.twoTyped, heights.twoEmpty, "min-rows 2: one short line typed moves nothing");
+    near(heights.placeholderEmpty, heights.twoEmpty, "a two-line placeholder: two lines tall");
+    near(heights.placeholderTyped, heights.placeholderEmpty, "typing under the placeholder");
+    near(heights.twoGrown, heights.oneThreeLines, "min-rows 2 grows with a third line");
+    near(heights.twoFull, heights.oneFull, "min-rows 2 still stops at eight lines");
+    near(heights.oneEmpty, heights.oneTyped, "the default: one line, empty or typed");
+    assert.ok(heights.oneTwoLines > heights.oneEmpty, "the default grows from one line");
+    near(heights.zeroEmpty, heights.oneEmpty, "min-rows 0 counts as one");
+    near(heights.manyEmpty, heights.oneFull, "min-rows 20 counts as eight");
+  });
+
   test("value sets the field and typing sets value; the attributes set value, placeholder, and label", async () => {
     const shown: { first: string } = await page.evaluate(`(async () => {
       const composer = await window.mount({ value: "restored draft" });

@@ -1529,8 +1529,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        84,
-        `${profile}: 40 states twice, the three fits, and the focus state`,
+        86,
+        `${profile}: 41 states twice, the three fits, and the focus state`,
       );
       const wrapped = (narrow: boolean) =>
         shown.filter((thread) => thread.narrow === narrow).flatMap((thread) => thread.wrapped);
@@ -1644,8 +1644,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        20,
-        `${profile}: eight states twice, the three fits, and the focus state`,
+        24,
+        `${profile}: ten states twice, the three fits, and the focus state`,
       );
       assert.equal(
         shown.filter(({ scrolls }) => scrolls).length,
@@ -1737,8 +1737,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        22,
-        `${profile}: nine states twice, the three fits, and the focus state`,
+        26,
+        `${profile}: eleven states twice, the three fits, and the focus state`,
       );
       for (const [index, { narrow, outside, sideways, oneLine }] of shown.entries()) {
         const where = `${profile}, call decisions ${index}${narrow ? " at 390px" : ""}`;
