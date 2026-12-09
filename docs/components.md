@@ -160,6 +160,10 @@ the tests measure as they do.
   `verbose`, reasoning, function calls, and their outputs too, each collapsed in a native details,
   a reasoning item's summary on its line and its content inside, and a call's arguments and its
   output that are valid JSON formatted from their own tokens by the foundation's `format.js`. A
+  `function_call_output` item's optional `outcome`, a field the thread adds to Open Responses, is
+  a label its host sets, such as "Ran", "Denied", or "Refused", shown on the output's line after
+  its call's name and id and its status, one line, cut with an ellipsis when longer than the line;
+  one that isn't non-empty text shows nothing. A
   `subagent_result` item, which the thread adds to Open Responses, `{type, id?, name, status,
   href?, label?, content?, error?}`, shows in either mode as a collapsed line, "Sub-agent", its
   name, and its status as given, holding its link, `label` or else `href`, and none for a blank

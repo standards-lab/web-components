@@ -266,6 +266,24 @@
         summary: [],
         content: [{ type: "reasoning_text", text: "Paris is a city name. The tool takes a city" }],
       };
+      const decided = (id, name, args, output, outcome) => [
+        { type: "function_call", id: `fc_${id}`, status: "completed", call_id: `call_${id}`, name, arguments: args },
+        { type: "function_call_output", id: `fo_${id}`, call_id: `call_${id}`, output, outcome },
+      ];
+      const outcomes = [
+        user("Tidy the harbor's workspace."),
+        ...decided("01J9X4R7QL", "list_files", '{"path":"/projects/harbor"}', '["berths.csv","notes.md"]', "Ran"),
+        ...decided("01J9X4R7QM", "delete_file", '{"path":"/projects/harbor/berths.csv"}', "The person denied the call.", "Denied"),
+        ...decided("01J9X4R7QN", "run_shell", '{"command":"curl https://example.com"}', "The policy refuses network access.", "Refused"),
+        ...decided(
+          "01J9X4R7QP",
+          "write_file",
+          '{"path":"/etc/hosts"}',
+          "The policy refuses writes outside the workspace.",
+          "Refused by policy: writes outside the workspace /projects/harbor",
+        ),
+        ...decided("01J9X4R7QQ", "read_file", '{"path":"/projects/harbor/notes.md"}', "Berth 7 is free from Thursday."),
+      ];
       const reasoningStates = [
         ["Reasoning streaming, its summary not yet arrived, opened", [streaming], opened],
         [
@@ -291,6 +309,8 @@
           ],
           opened,
         ],
+        ["Function outputs with their outcomes: ran, denied, refused, a long label, and none", outcomes, thread],
+        ["Function outputs with their outcomes, opened", outcomes, opened],
       ].map(([label, items, build]) => ({ label: `${label}; verbose on`, build: build({ items, verbose: true }) }));
       states.splice(
         states.findIndex(({ label }) => label.startsWith("Reasoning")) + 2,

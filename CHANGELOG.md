@@ -4,6 +4,18 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `sl-chat-thread`'s `function_call_output` item gains an optional `outcome`, a label its host
+  sets for what came of the call, such as "Ran", "Denied", or "Refused". It shows on the output's
+  line, after its call's name and id and its status, past a middle dot, as a sub-agent result's
+  status does, folded or opened; it never breaks inside itself, and one longer than the line is
+  cut with an ellipsis, its whole text in its title. An outcome that isn't non-empty text shows
+  nothing, so an output without one shows as it did and no consumer breaks. The chat thread
+  specimen shows ran, denied, and refused outputs, one with a long label, and one with none.
+
 ## [0.5.0] - 2026-12-02
 
 This minor release breaks no consumer: the foundation peer stays `^0.5.0`, and every field it adds

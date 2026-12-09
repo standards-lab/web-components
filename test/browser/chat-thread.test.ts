@@ -20,6 +20,7 @@ interface Item {
   line: string | null;
   gist: string | null;
   separator: string | null;
+  outcome: string | null;
   plain: string[];
   markdown: string | null;
   refusal: string | null;
@@ -88,6 +89,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
               separator: li.querySelector(".summary-text")
                 ? getComputedStyle(li.querySelector(".summary-text"), "::before").content
                 : null,
+              outcome: text(li, ".outcome"),
               plain: [...li.querySelectorAll(".content > .text, .content > p.text")].map(
                 (el) => el.textContent),
               markdown: li.querySelector(".markdown")?.innerHTML.replace(/<!--[^>]*-->/g, "") ?? null,
@@ -368,6 +370,139 @@ describe("chat thread", { timeout: 60_000 }, () => {
         [true, 1],
       ],
     );
+  });
+
+  test("a function output's outcome shows on its line, after its call's name and id, folded and opened", async () => {
+    const items = [
+      call,
+      { ...output, id: "o_1", outcome: "Ran" },
+      { ...output, id: "o_2", outcome: "Denied" },
+      { ...output, id: "o_3", outcome: "Refused" },
+    ];
+    const folded = await shown({ items, verbose: true });
+    assert.deepEqual(
+      folded.items.slice(1).map(({ open, outcome, line }) => [open, outcome, line]),
+      [
+        [false, "Ran", "Function output get_weather call_1 Ran"],
+        [false, "Denied", "Function output get_weather call_1 Denied"],
+        [false, "Refused", "Function output get_weather call_1 Refused"],
+      ],
+    );
+    const opened: { open: boolean; outcome: string | null; title: string | null }[] =
+      await page.evaluate(`(async () => {
+        const root = document.querySelector("sl-chat-thread").shadowRoot;
+        for (const details of root.querySelectorAll("details")) details.open = true;
+        return [...root.querySelectorAll(".function_call_output")].map((details) => ({
+          open: details.open,
+          outcome: details.querySelector(":scope > summary > .outcome")?.textContent ?? null,
+          title: details.querySelector(":scope > summary > .outcome")?.getAttribute("title") ?? null,
+        }));
+      })()`);
+    assert.deepEqual(opened, [
+      { open: true, outcome: "Ran", title: "Ran" },
+      { open: true, outcome: "Denied", title: "Denied" },
+      { open: true, outcome: "Refused", title: "Refused" },
+    ]);
+    const separator: string = await page.evaluate(`getComputedStyle(
+      document.querySelector("sl-chat-thread").shadowRoot.querySelector(".outcome"), "::before").content`);
+    assert.equal(separator, '"·\u00a0" / ""');
+    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
+    assert.deepEqual(
+      nodes
+        .filter((node) => !node.ignored && node.role?.value === "DisclosureTriangle")
+        .map((node) => node.name?.value ?? ""),
+      [
+        "Function call get_weather call_1",
+        "Function output get_weather call_1 Ran",
+        "Function output get_weather call_1 Denied",
+        "Function output get_weather call_1 Refused",
+      ],
+    );
+    const hidden = await shown({
+      items: [user("Weather?"), call, { ...output, outcome: "Denied" }],
+    });
+    assert.deepEqual(
+      hidden.items.map(({ label, outcome }) => [label, outcome]),
+      [["User", null]],
+      "with verbose off, the output and its outcome are hidden",
+    );
+  });
+
+  test("a function output without an outcome, or with one that isn't non-empty text, shows none", async () => {
+    const outcomes = [undefined, "", "   ", 42, null, true, ["Ran"], { text: "Ran" }];
+    const view = await shown({
+      items: outcomes.map((outcome, index) => ({ ...output, id: `o_${index}`, outcome })),
+      verbose: true,
+    });
+    assert.equal(view.items.length, outcomes.length);
+    assert.deepEqual(
+      view.items.map(({ outcome, line }) => [outcome, line]),
+      outcomes.map(() => [null, "Function output call_1"]),
+    );
+  });
+
+  test("a short function output's outcome adds no row to its line; a long one never breaks inside itself, cut to the thread", async () => {
+    const id = "call_01J9X4R7QL";
+    const long = "Refused by policy: writes outside the workspace /projects/harbor";
+    const measure = (
+      width: string,
+      outcome: string | undefined,
+    ): Promise<{
+      scrolls: boolean;
+      summary: number;
+      rows: number;
+      cut: boolean;
+      inside: boolean;
+    }> =>
+      page.evaluate(`(async () => {
+        const thread = Object.assign(document.createElement("sl-chat-thread"), {
+          verbose: true,
+          items: ${JSON.stringify([
+            { ...call, call_id: id },
+            { ...output, call_id: id, outcome },
+          ])},
+        });
+        thread.style.inlineSize = "${width}";
+        document.querySelector("main").replaceChildren(thread);
+        await thread.updateComplete;
+        const frame = thread.shadowRoot.querySelector(".frame");
+        const summary = thread.shadowRoot.querySelector(".function_call_output > summary");
+        const label = summary.querySelector(".outcome");
+        const range = document.createRange();
+        if (label) range.selectNodeContents(label);
+        const edge = frame.getBoundingClientRect().left + frame.clientLeft + frame.clientWidth;
+        return {
+          scrolls: frame.scrollWidth > frame.clientWidth,
+          summary: summary.getBoundingClientRect().height,
+          rows: label
+            ? new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size
+            : 0,
+          cut: label ? label.scrollWidth > label.clientWidth : false,
+          inside: label ? label.getBoundingClientRect().right <= edge + 0.5 : true,
+        };
+      })()`);
+    for (const width of ["60rem", "18rem"]) {
+      const bare = await measure(width, undefined);
+      const ran = await measure(width, "Ran");
+      assert.equal(ran.summary, bare.summary, `at ${width}, a short outcome adds no row`);
+      assert.deepEqual(
+        [ran.scrolls, ran.rows, ran.cut, ran.inside],
+        [false, 1, false, true],
+        width,
+      );
+    }
+    const wide = await measure("60rem", long);
+    assert.deepEqual([wide.scrolls, wide.rows, wide.cut, wide.inside], [false, 1, false, true]);
+    assert.equal(wide.summary, (await measure("60rem", undefined)).summary);
+    const narrow = await measure("18rem", long);
+    assert.deepEqual(
+      [narrow.scrolls, narrow.rows, narrow.cut, narrow.inside],
+      [false, 1, true, true],
+      "at a narrow width, a long outcome keeps to one line, cut with an ellipsis, inside the frame",
+    );
+    const overflow: string = await page.evaluate(`getComputedStyle(
+      document.querySelector("sl-chat-thread").shadowRoot.querySelector(".outcome")).textOverflow`);
+    assert.equal(overflow, "ellipsis");
   });
 
   test("in a narrow thread a table's cells keep their words whole and a wide table scrolls in its own box, while a paragraph's long word breaks to fit", async () => {

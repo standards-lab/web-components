@@ -1,8 +1,8 @@
 /*
  * The chat thread's shadow-root sheet: the utilities' scrolling frame around the bare list of
  * items and the slotted children after it, each message's place and label row, a verbose item's
- * and a sub-agent result's line, a refusal's and a result error's mark, and the streaming
- * indicator's dot, which the motion sheet's pulse runs.
+ * and a sub-agent result's line, a function output's outcome held to its line, a refusal's and a
+ * result error's mark, and the streaming indicator's dot, which the motion sheet's pulse runs.
  * Unlayered, above the foundation's reset, elements, utilities, and motion sheets; it reads only
  * the baseline tokens.
  * See docs/layout.md
@@ -76,6 +76,10 @@ summary,
 .status,
 .outcome {
   display: inline-block;
+}
+.function_call_output .outcome {
+  max-inline-size: 100%;
+  vertical-align: top;
 }
 .id {
   color: var(--fg-3);

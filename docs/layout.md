@@ -130,6 +130,12 @@ layout each one promises.
   when longer than the line. Its content keeps the reply's color, not a verbose item's quieter one:
   it is the sub-agent's answer. Its link, error, and content stand a paragraph's space apart, as
   the elements sheet sets paragraphs.
+- A function output's outcome takes the sub-agent status's place and look: an inline block after
+  a middle dot, last on its line, so its arrival moves nothing before it, in the line's own color
+  and size. It is held to the line's width and cut with an ellipsis past it, so a long outcome
+  never breaks inside itself or widens the thread; on a line too narrow for it beside the call's
+  id it moves to the next line whole, as the id does. It is aligned to the line's top, which
+  keeps its text on the line's baseline though its box clips.
 - The `after` slot's box takes the list's inline padding and its block-end padding, the list's own
   block-end padding standing as the gap between the last item and the slotted children, the same
   as between items; it is hidden while nothing is slotted, so an empty slot adds nothing to the

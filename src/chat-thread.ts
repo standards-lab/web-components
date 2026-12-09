@@ -3,6 +3,8 @@
 // structural subset of Open Responses (spec 2026-04-24): messages, reasoning, function calls, and
 // their outputs, by the spec's JSON field names, so a response's output or a conversation's
 // history fits as it is; a sub-agent's result is an item of the thread's own, shaped as they are.
+// A function call's output takes one field of the thread's own, its outcome: a label its host
+// sets, such as "Ran", "Denied", or "Refused", shown on the output's line.
 // Content slotted as `after` follows the items inside the frame.
 // See docs/internals.md
 
@@ -90,13 +92,19 @@ export interface FunctionCallItem {
   arguments: string;
 }
 
-/** A `function_call_output` item: a call's result, a string or an array of input_text parts. */
+/**
+ * A `function_call_output` item: a call's result, a string or an array of input_text parts, with
+ * an optional outcome of the thread's own.
+ */
 export interface FunctionCallOutputItem {
   type: "function_call_output";
   id?: string;
   status?: ItemStatus;
   call_id: string;
   output: string | readonly InputTextPart[];
+  /** A label for what came of the call, such as "Ran", "Denied", or "Refused", shown on the
+   * output's line; one that isn't non-empty text shows nothing. */
+  outcome?: string;
 }
 
 /**
@@ -168,16 +176,18 @@ function end(frame: HTMLElement) {
  * in progress reads as streaming, and as its text grows it re-renders in place, the items above it
  * untouched; an incomplete or a failed message is labelled so. With `verbose` set, reasoning,
  * function calls, and their outputs show too, each collapsed in a native details; otherwise they
- * are hidden. A reasoning item's line carries its summary after its kind and status, and its
- * details holds its content alone; with a summary and no content, the line stands alone, with
- * nothing to expand. A sub-agent's result shows in either mode, collapsed in a native details whose
- * line reads "Sub-agent", its name, and its status, and which holds its link, then its error or its
- * content rendered as Markdown; one whose name or status isn't non-empty text, or whose other
- * fields aren't text where given, is skipped; a blank link is none, and a link to a URL the
- * Markdown wouldn't link is its label alone. Item and part types the thread doesn't know are
- * skipped. A word longer than the thread's line breaks to fit, except in a Markdown table, whose
- * cells keep their words whole and which scrolls sideways in its own box when wider than the
- * thread. Display-only: it sends no event and binds no key.
+ * are hidden. A function call's output whose `outcome` is non-empty text carries it on its line,
+ * after its kind, its call's name and id, and its status, kept on one line and cut with an
+ * ellipsis, its whole text in its title, when longer than the line. A reasoning item's line carries
+ * its summary after its kind and status, and its details holds its content alone; with a summary
+ * and no content, the line stands alone, with nothing to expand. A sub-agent's result shows in
+ * either mode, collapsed in a native details whose line reads "Sub-agent", its name, and its
+ * status, and which holds its link, then its error or its content rendered as Markdown; one whose
+ * name or status isn't non-empty text, or whose other fields aren't text where given, is skipped; a
+ * blank link is none, and a link to a URL the Markdown wouldn't link is its label alone. Item and
+ * part types the thread doesn't know are skipped. A word longer than the thread's line breaks to
+ * fit, except in a Markdown table, whose cells keep their words whole and which scrolls sideways in
+ * its own box when wider than the thread. Display-only: it sends no event and binds no key.
  *
  * The items are an ordered list of articles, not a log: order is the thread's meaning, and a list
  * tells assistive technology how many items there are and where each sits. A log's live region
@@ -417,6 +427,9 @@ export class ChatThread extends LitElement {
             .filter((part) => part?.type === "input_text")
             .map((part) => part.text)
             .join("\n");
+    const outcome = filled(item.outcome)
+      ? [html`<span class="outcome text-truncate" title=${item.outcome}>${item.outcome}</span>`]
+      : [];
     return this.#details(
       item,
       "Function output",
@@ -427,6 +440,7 @@ export class ChatThread extends LitElement {
       output.trim()
         ? html`<pre>${pretty(output)}</pre>`
         : html`<p class="empty text-quiet-s">No output.</p>`,
+      outcome,
     );
   }
 
