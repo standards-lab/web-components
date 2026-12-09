@@ -142,9 +142,9 @@ function pretty(text: string): string {
  * call's `always` when it gives one, which breaks the same way, and Deny, which opens a note
  * field. A call without an id or a tool, or with an id an earlier call has, shows nothing; a blank
  * condition, owner, summary, always label, or arguments shows nothing of its own, and a call with
- * no conditions shows no chips. The
- * arguments' long lines wrap, or, while the root's `data-code-lines` is `scroll`, stay whole and
- * scroll sideways: the element mirrors the root's attribute onto itself and follows its changes.
+ * no conditions shows no chips. The arguments' long lines wrap, or, while the root's
+ * `data-code-lines` is `scroll`, stay whole and scroll sideways: the element mirrors the root's
+ * attribute onto itself and follows its changes.
  *
  * `choices` holds each call's choice by its id, as the host keeps them; an Always allow choice on
  * a call without an always label counts as no choice. Each change sends a bubbling, composed
