@@ -27,6 +27,8 @@
       import { figure, make, specimens } from "./specimen.js";
 
       const placeholder = "Ask about a run";
+      const glyphs = "↵ to send · ⇧↵ for a newline";
+      const spoken = "Enter to send, Shift+Enter for a newline";
       const twoLines = "Ask about a run\nor paste a run's id";
       const short = "Which stages ran for run-01J9X4R7Q2M8ZK3T5V6W?";
       const grown = [
@@ -53,6 +55,10 @@
           {
             label: "Fourteen lines: held at eight, scrolled to the end",
             build: scrolled({ value: bound }),
+          },
+          {
+            label: `Keys as glyphs, described for assistive technology as "${spoken}"`,
+            build: composer({ placeholder: glyphs, description: spoken }),
           },
           { label: "Busy: stop in send's place", build: composer({ busy: true }) },
           { label: "Busy with a draft: typing allowed, stop shown", build: composer({ busy: true, value: short }) },

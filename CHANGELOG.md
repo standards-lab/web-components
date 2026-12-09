@@ -4,6 +4,20 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-09
+
+This minor release adds one optional property; a consumer that sets none sees the elements as
+before.
+
+### Added
+
+- `sl-composer` gains `description`, the field's accessible description, in a visually hidden
+  element its `aria-describedby` names. It says in words what a placeholder shows only while the
+  field is empty, or in glyphs a screen reader reads poorly, such as "↵ to send · ⇧↵ for a
+  newline". Empty or absent, the field has no description and no `aria-describedby`. Nothing
+  visible changes. The specimen shows a composer with that placeholder and the description "Enter
+  to send, Shift+Enter for a newline".
+
 ## [0.7.0] - 2026-12-09
 
 This minor release raises the foundation peer to `^0.6.0` for its code-lines preference and its
@@ -269,6 +283,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.8.0]: https://github.com/standards-lab/web-components/releases/tag/v0.8.0
 [0.7.0]: https://github.com/standards-lab/web-components/releases/tag/v0.7.0
 [0.6.0]: https://github.com/standards-lab/web-components/releases/tag/v0.6.0
 [0.5.0]: https://github.com/standards-lab/web-components/releases/tag/v0.5.0
