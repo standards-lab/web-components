@@ -388,36 +388,27 @@ export class ChatThread extends LitElement {
   }
 
   #actions(id: string | undefined) {
-    const actions: unknown = id && this.actions instanceof Map ? this.actions.get(id) : undefined;
+    if (!id || !(this.actions instanceof Map)) return nothing;
+    const actions: unknown = this.actions.get(id);
     const shown = Array.isArray(actions)
       ? (actions as (ItemAction | undefined)[]).filter(offered)
       : [];
     if (!shown.length) return nothing;
-    const press = (action: ItemAction) => () => {
-      if (action.disabled !== true)
-        emit<ActionDetail>(this, "action", { id: id!, name: action.name });
-    };
-    return html`<span class="actions">${shown.map((action) =>
-      filled(action.icon)
-        ? html`<button
-            type="button"
-            class="glyph-button action"
-            aria-label=${action.accessibleName}
-            ?disabled=${action.disabled === true}
-            @click=${press(action)}
-          >
-            ${unsafeHTML(action.icon)}
-          </button>`
-        : html`<button
-            type="button"
-            class="text-action action text-nowrap"
-            aria-label=${action.accessibleName}
-            ?disabled=${action.disabled === true}
-            @click=${press(action)}
-          >
-            ${action.label}
-          </button>`,
-    )}</span>`;
+    return html`<span class="actions">${shown.map((action) => {
+      const glyph = filled(action.icon);
+      return html`<button
+        type="button"
+        class=${glyph ? "glyph-button action" : "text-action action text-nowrap"}
+        aria-label=${action.accessibleName}
+        ?disabled=${action.disabled === true}
+        @click=${() => {
+          if (action.disabled !== true)
+            emit<ActionDetail>(this, "action", { id, name: action.name });
+        }}
+      >
+        ${glyph ? unsafeHTML(action.icon) : action.label}
+      </button>`;
+    })}</span>`;
   }
 
   #message(item: MessageItem) {
