@@ -1,14 +1,15 @@
 // The capture description web-tooling's web-screenshots bin reads for mise run screenshots: each
 // specimen page under examples/, whole in tiles; the chat thread's long code lines, wrapped and
-// kept whole under the reader's scroll, the call decisions' conditions, and the composer at
-// min-rows 2, each in its viewport at 1280px and at 390px with no focus brought; the drawer's page
-// in its viewport at a wide and a narrow width in four states, docked and frameless, frameless and
-// open below the dock, and its modal drawer open at the wide width, then with its Close reached by
-// Tab and its hint shown; the settings' page whole, then with the Settings dialog opened by S, wide
-// and narrow, focus in its rows; the shortcuts' page whole, then with the Help dialog opened by ?,
-// its Close reached by Tab and its hint shown; the palette, space, and type facets at the
-// foundation's defaults; --all's profiles; each page's registered profiles; and the repository
-// served as the browser tier serves it.
+// kept whole under the reader's scroll, its item actions as words and as glyphs, alone and beside a
+// long unbroken line, the call decisions' conditions, and the composer at min-rows 2, each in its
+// viewport at 1280px and at 390px with no focus brought; the drawer's page in its viewport at a
+// wide and a narrow width in four states, docked and frameless, frameless and open below the dock,
+// and its modal drawer open at the wide width, then with its Close reached by Tab and its hint
+// shown; the settings' page whole, then with the Settings dialog opened by S, wide and narrow,
+// focus in its rows; the shortcuts' page whole, then with the Help dialog opened by ?, its Close
+// reached by Tab and its hint shown; the palette, space, and type facets at the foundation's
+// defaults; --all's profiles; each page's registered profiles; and the repository served as the
+// browser tier serves it.
 
 import type {
   DescribedPage,
@@ -144,6 +145,18 @@ const focusedStates: Record<string, DescribedState[]> = {
       "the chat thread's long code lines, kept whole under scroll",
       LONG_LINES,
       "scroll",
+    ],
+    ["actions-words", "the chat thread's item actions as words", "Item actions as words: "],
+    ["actions-glyphs", "the chat thread's item actions as glyphs", "Item actions as glyphs: "],
+    [
+      "actions-words-long",
+      "the chat thread's item actions as words beside a long unbroken line",
+      "Item actions as words beside",
+    ],
+    [
+      "actions-glyphs-long",
+      "the chat thread's item actions as glyphs beside a long unbroken line",
+      "Item actions as glyphs beside",
     ],
   ]),
   composer: focused("composer", [

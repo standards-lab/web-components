@@ -4,6 +4,25 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-12-09
+
+This minor release adds one optional property and one event; a consumer that sets neither sees the
+elements as before.
+
+### Added
+
+- `sl-chat-thread` gains `actions`, a `Map` from a message's id to the actions it offers, each
+  `{name, label, accessibleName, icon?, disabled?}`. The actions sit at the end of the message's
+  header row, after its role and status, always shown. An action with an `icon`, a web-icons
+  module's svg that the app imports and passes, is a glyph button showing it alone, with no hint;
+  one without is a quiet text button showing its label. Each is named by its `accessibleName`,
+  which begins with its label, such as "Edit this message". A press sends `action`, bubbling and
+  composed, whose detail, `ActionDetail`, carries the item's id and the action's name; a disabled
+  action is drawn disabled and sends nothing. The actions stay on the header's line while it has
+  room, and wrap together after the role and status when it hasn't. A message with no entry shows
+  no actions, and the thread binds no key. The specimen shows the actions as words and as glyphs,
+  beside a long unbroken line, and on 200 items.
+
 ## [0.8.0] - 2026-12-09
 
 This minor release adds one optional property; a consumer that sets none sees the elements as
@@ -288,6 +307,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.9.0]: https://github.com/standards-lab/web-components/releases/tag/v0.9.0
 [0.8.0]: https://github.com/standards-lab/web-components/releases/tag/v0.8.0
 [0.7.0]: https://github.com/standards-lab/web-components/releases/tag/v0.7.0
 [0.6.0]: https://github.com/standards-lab/web-components/releases/tag/v0.6.0

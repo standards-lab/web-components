@@ -17,12 +17,16 @@
           "@lit/reactive-element": "/deps/@lit/reactive-element/reactive-element.js",
           "@lit/reactive-element/": "/deps/@lit/reactive-element/",
           "marked": "/deps/marked/lib/marked.esm.js",
-          "@standards-lab/web-foundation/": "/deps/@standards-lab/web-foundation/dist/"
+          "@standards-lab/web-foundation/": "/deps/@standards-lab/web-foundation/dist/",
+          "@standards-lab/web-icons/octicon/pencil-16": "/deps/@standards-lab/web-icons/dist/octicon/pencil-16.js",
+          "@standards-lab/web-icons/octicon/repo-forked-16": "/deps/@standards-lab/web-icons/dist/octicon/repo-forked-16.js"
         }
       }
     </script>
     <script type="module">
       import "@standards-lab/web-foundation/register-full.js";
+      import pencil from "@standards-lab/web-icons/octicon/pencil-16";
+      import forked from "@standards-lab/web-icons/octicon/repo-forked-16";
       import "../dist/chat-thread.js";
       import { figure, make, specimens } from "./specimen.js";
 
@@ -347,6 +351,51 @@
         label: "A decision form slotted after the items, in a held thread opened at its end",
         build: () => make("sl-chat-thread", { items: [...long, user("Review the harbor.")], className: "held" }, [decision()]),
       });
+      const said = (id, text) => ({ ...user(text), id });
+      const edit = { name: "edit", label: "Edit", accessibleName: "Edit this message" };
+      const fork = { name: "fork", label: "Fork", accessibleName: "Fork from this message" };
+      const icons = { edit: pencil, fork: forked };
+      const glyphs = (actions) => actions.map((action) => ({ ...action, icon: icons[action.name] }));
+      const offered = [
+        said("msg_act_1", "Which stages ran for run-01J9X4R7Q2M8ZK3T5V6W?"),
+        assistant("msg_act_2", "Two stages ran: **classify** and **summarize**."),
+        said("msg_act_3", "And how long did each take?"),
+        assistant("msg_act_4", "**classify** took 1.8 s, and **summ", "in_progress"),
+      ];
+      const offers = (form) =>
+        new Map([
+          ["msg_act_1", form([edit, fork])],
+          ["msg_act_2", form([fork])],
+          ["msg_act_3", form([{ ...edit, disabled: true }, fork])],
+        ]);
+      const overflowing = [
+        said("msg_over_1", "Check this token: " + token),
+        assistant("msg_over_2", token + "\n\nThe token decodes to the run's two stages.", "in_progress"),
+      ];
+      const both = (form) => new Map(overflowing.map(({ id }) => [id, form([edit, fork])]));
+      const many = Array.from({ length: 100 }, (_, turn) => [
+        said(`msg_many_${turn}u`, `Step ${turn + 1}: what happened in stage ${(turn % 2) + 1}?`),
+        assistant(`msg_many_${turn}a`, `Stage ${(turn % 2) + 1} ran and wrote its outputs.`),
+      ]).flat();
+      const manyOffers = (form) =>
+        new Map(many.map(({ id, role }) => [id, form(role === "user" ? [edit, fork] : [fork])]));
+      const plain = (actions) => actions;
+      for (const [name, form] of [["words", plain], ["glyphs", glyphs]]) {
+        states.push(
+          {
+            label: `Item actions as ${name}: Edit and Fork on the user's messages, Edit disabled while the reply streams, Fork on the assistant's, none on the streaming reply`,
+            build: thread({ items: offered, actions: offers(form) }),
+          },
+          {
+            label: `Item actions as ${name} beside a long unbroken first line, the reply's header holding its role, Streaming, and two actions`,
+            build: thread({ items: overflowing, actions: both(form) }),
+          },
+          {
+            label: `Item actions as ${name} on 200 items: held to 16rem by the page, opened at its end`,
+            build: thread({ items: many, actions: manyOffers(form), className: "held" }),
+          },
+        );
+      }
       specimens(states, {
         label: "Focused by Tab: the scrolling frame",
         build: thread({ items: long, className: "held" }),
@@ -368,7 +417,7 @@
   <body>
     <main class="unframed">
       <h1>Chat thread</h1>
-      <p><code>sl-chat-thread</code>, a conversation's items in order, in each of its states, with verbose off and on.</p>
+      <p><code>sl-chat-thread</code>, a conversation's items in order, in each of its states, with verbose off and on, and with item actions as words and as glyphs.</p>
 
       <section id="states">
         <h2>States</h2>

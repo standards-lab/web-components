@@ -5,6 +5,8 @@
 // history fits as it is; a sub-agent's result is an item of the thread's own, shaped as they are.
 // A function call's output takes one field of the thread's own, its outcome: a label its host
 // sets, such as "Ran", "Denied", or "Refused", shown on the output's line.
+// Its `actions` map an item's id to the actions a message offers, buttons at the end of its header
+// row, each press sent as `action` with the item's id and the action's name; it holds no app state.
 // Content slotted as `after` follows the items inside the frame. The thread's code blocks' long
 // lines follow the reader's code-lines preference.
 // See docs/internals.md
@@ -18,12 +20,14 @@ import {
   type TemplateResult,
 } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
 import elements from "@standards-lab/web-foundation/baseline/elements.css" with { type: "css" };
 import reset from "@standards-lab/web-foundation/baseline/reset.css" with { type: "css" };
+import glyphButton from "@standards-lab/web-foundation/glyph-button.css" with { type: "css" };
 import motion from "@standards-lab/web-foundation/motion.css" with { type: "css" };
 import utilities from "@standards-lab/web-foundation/utilities.css" with { type: "css" };
-import { define } from "@standards-lab/web-foundation/dom.js";
+import { define, emit } from "@standards-lab/web-foundation/dom.js";
 import { tryFormatJson } from "@standards-lab/web-foundation/format.js";
 import { CodeLines } from "./code-lines.ts";
 import { linkable, markdown } from "./markdown.ts";
@@ -130,6 +134,26 @@ export interface SubagentResultItem {
 export type ThreadItem =
   MessageItem | ReasoningItem | FunctionCallItem | FunctionCallOutputItem | SubagentResultItem;
 
+/**
+ * An action an item offers: its `name`, sent in `action`; its visible `label`; its
+ * `accessibleName`, which begins with the label; an optional `icon`, a web-icons module's svg, its
+ * default export, never a reader's input, which draws it as a glyph alone; and whether it is
+ * `disabled`.
+ */
+export interface ItemAction {
+  name: string;
+  label: string;
+  accessibleName: string;
+  icon?: string;
+  disabled?: boolean;
+}
+
+/** `action`'s detail: the item's id and the action's name. */
+export interface ActionDetail {
+  id: string;
+  name: string;
+}
+
 type LineItem = ReasoningItem | FunctionCallItem | FunctionCallOutputItem;
 
 function filled(value: unknown): value is string {
@@ -138,6 +162,15 @@ function filled(value: unknown): value is string {
 
 function optional(value: unknown): value is string | undefined {
   return value === undefined || typeof value === "string";
+}
+
+function offered(action: ItemAction | undefined): action is ItemAction {
+  return (
+    filled(action?.name) &&
+    filled(action.label) &&
+    filled(action.accessibleName) &&
+    optional(action.icon)
+  );
 }
 
 function wellFormed(item: SubagentResultItem): boolean {
@@ -194,7 +227,17 @@ function end(frame: HTMLElement) {
  * indented block in Markdown, wraps its long lines by default, so nothing scrolls sideways at any
  * width; while the root's `data-code-lines` is `scroll`, each line stays whole and the block
  * scrolls sideways in its own box. The thread mirrors the root's attribute onto itself and follows
- * its changes. Display-only: it sends no event and binds no key.
+ * its changes.
+ *
+ * `actions` maps a message's id to the actions it offers, each a button at the end of its header
+ * row, after its role and status, always shown. An action with an `icon` is a glyph button showing
+ * that icon alone, with no hint; one without is a quiet text button showing its label. Each is
+ * named by its `accessibleName`. A press sends `action`, bubbling and composed, with the item's id
+ * and the action's name; a disabled action is drawn disabled and sends nothing. The actions keep to
+ * the header row's line while it has room, and wrap together onto a line of their own when it
+ * hasn't. A message with no id, or none in the map, shows no actions, and an action whose name,
+ * label, or accessible name isn't non-empty text, or whose icon isn't text, is skipped. The thread
+ * holds no state of the app's and binds no key.
  *
  * The items are an ordered list of articles, not a log: order is the thread's meaning, and a list
  * tells assistive technology how many items there are and where each sits. A log's live region
@@ -222,15 +265,18 @@ function end(frame: HTMLElement) {
  * holds it to a height.
  */
 export class ChatThread extends LitElement {
-  static styles = [reset, elements, utilities, motion, styles];
+  static styles = [reset, elements, utilities, glyphButton, motion, styles];
 
   static properties = {
     items: { attribute: false },
+    actions: { attribute: false },
     verbose: { type: Boolean, reflect: true },
   } satisfies PropertyDeclarations;
 
   /** The conversation's items, oldest first. */
   declare items: readonly ThreadItem[];
+  /** The actions each message offers, by the message's id. */
+  declare actions: ReadonlyMap<string, readonly ItemAction[]>;
   /** Whether reasoning, function calls, and their outputs show; reflected to `verbose`. */
   declare verbose: boolean;
 
@@ -258,6 +304,7 @@ export class ChatThread extends LitElement {
     super();
     new CodeLines(this);
     this.items = [];
+    this.actions = new Map();
     this.verbose = false;
   }
 
@@ -340,6 +387,39 @@ export class ChatThread extends LitElement {
     return html`<span class="status text-nowrap ${status}">${dot}${label}</span>`;
   }
 
+  #actions(id: string | undefined) {
+    const actions: unknown = id && this.actions instanceof Map ? this.actions.get(id) : undefined;
+    const shown = Array.isArray(actions)
+      ? (actions as (ItemAction | undefined)[]).filter(offered)
+      : [];
+    if (!shown.length) return nothing;
+    const press = (action: ItemAction) => () => {
+      if (action.disabled !== true)
+        emit<ActionDetail>(this, "action", { id: id!, name: action.name });
+    };
+    return html`<span class="actions">${shown.map((action) =>
+      filled(action.icon)
+        ? html`<button
+            type="button"
+            class="glyph-button action"
+            aria-label=${action.accessibleName}
+            ?disabled=${action.disabled === true}
+            @click=${press(action)}
+          >
+            ${unsafeHTML(action.icon)}
+          </button>`
+        : html`<button
+            type="button"
+            class="text-action action text-nowrap"
+            aria-label=${action.accessibleName}
+            ?disabled=${action.disabled === true}
+            @click=${press(action)}
+          >
+            ${action.label}
+          </button>`,
+    )}</span>`;
+  }
+
   #message(item: MessageItem) {
     const role = item.role === "user" ? "User" : "Assistant";
     const parts = (item.content ?? []).map((part) => {
@@ -360,7 +440,7 @@ export class ChatThread extends LitElement {
       class="message ${item.role}"
       aria-busy=${item.status === "in_progress" ? "true" : nothing}
     >
-      <header class="meta text-quiet-s"><span class="role">${role}</span>${this.#status(item.status)}</header>
+      <header class="meta text-quiet-s"><span class="role">${role}</span>${this.#status(item.status)}${this.#actions(item.id)}</header>
       <div class="content">${parts}</div>
     </article>`;
   }

@@ -189,7 +189,7 @@ describe("components", { timeout: 60_000 }, () => {
           "sl-drawer": [...base, "utilities", "glyph-button", "dialog", "motion", "own"],
           "sl-stage-timeline": [...base, "utilities", "motion", "own"],
           "sl-upload-dropzone": [...base, "utilities", "motion", "own"],
-          "sl-chat-thread": [...base, "utilities", "motion", "own"],
+          "sl-chat-thread": [...base, "utilities", "glyph-button", "motion", "own"],
           "sl-status-badge": [...base, "own"],
           "sl-settings": [...base, "meta", "structure", "utilities", "own"],
         };
@@ -1489,7 +1489,7 @@ describe("components", { timeout: 60_000 }, () => {
         const box = thread.getBoundingClientRect();
         const frame = root.querySelector(".frame");
         const parts = [...root.querySelectorAll(
-          ".frame, ol, li, article, details, summary, .meta, .content, pre, table, p")];
+          ".frame, ol, li, article, details, summary, .meta, .actions, button, .content, pre, table, p")];
         return {
           narrow: thread.closest(".narrow") !== null,
           items: thread.items.length,
@@ -1502,7 +1502,7 @@ describe("components", { timeout: 60_000 }, () => {
               return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
             })
             .map((part) => part.localName + "." + part.className),
-          broken: [...root.querySelectorAll(".id, .name, .kind, .role, .status, .outcome, .markdown code:not(pre code)")]
+          broken: [...root.querySelectorAll(".id, .name, .kind, .role, .status, .outcome, .action, .markdown code:not(pre code)")]
             .filter((part) => lines(part) > 1 && !(part.matches(".id, .name") && fills(part)))
             .map((part) => part.textContent),
           wrapped: [...root.querySelectorAll(".id, .name")]
@@ -1529,8 +1529,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        86,
-        `${profile}: 41 states twice, the three fits, and the focus state`,
+        98,
+        `${profile}: 47 states twice, the three fits, and the focus state`,
       );
       const wrapped = (narrow: boolean) =>
         shown.filter((thread) => thread.narrow === narrow).flatMap((thread) => thread.wrapped);
@@ -1541,8 +1541,8 @@ describe("components", { timeout: 60_000 }, () => {
       );
       assert.equal(
         shown.filter(({ held }) => held).length,
-        11,
-        `${profile}: the long content, the two streamed, and the slotted form, twice each in the states and at 390px, and the long content once focused`,
+        15,
+        `${profile}: the long content, the two streamed, the slotted form, and the 200 items with actions in each form, twice each in the states and at 390px, and the long content once focused`,
       );
       for (const [
         index,

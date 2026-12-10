@@ -184,11 +184,20 @@ the tests measure as they do.
   children's, only from its end or on a user's message; unheld, it is as tall as its content and
   follows nothing, so a consumer that wants it followed holds it. Its code blocks, a call's
   arguments, an output, and a fenced or indented block in Markdown, take the foundation's
-  `.code-lines` and follow the reader's code-lines preference through `./code-lines.js`: by
-  default each long line wraps, so nothing scrolls sideways at any width; while the root's
-  `data-code-lines` is `scroll`, each line stays whole and the block scrolls sideways in its own
-  box. A Markdown table keeps its own sideways scroll either way. It exports its item types and
-  sends no event. It imports `./markdown.js`, so its page maps marked too.
+  `.code-lines` and follow the reader's code-lines preference through `./code-lines.js`: by default
+  each long line wraps, so nothing scrolls sideways at any width; while the root's `data-code-lines`
+  is `scroll`, each line stays whole and the block scrolls sideways in its own box. A Markdown table
+  keeps its own sideways scroll either way. `actions`, a `Map` from a message's id to its actions,
+  each `{name, label, accessibleName, icon?, disabled?}`, puts buttons at the end of that message's
+  header row, after its role and status, always shown: an action with an `icon`, a web-icons
+  module's svg that the app imports and passes, is a glyph button showing it alone, with no hint,
+  and one without is a quiet text button showing its label; each is named by its `accessibleName`,
+  which begins with its label. A press sends `action`, bubbling and composed, its detail the item's
+  id and the action's name; a disabled action is drawn disabled and sends nothing. The actions stay
+  on the header's line while it has room and wrap together after the role and status when it hasn't.
+  A message with no entry shows none, as before. It exports its item types, `ItemAction`, and
+  `ActionDetail`, holds no state of the app's, and binds no key. It imports `./markdown.js`, so its
+  page maps marked too.
 - `./composer.js`: `sl-composer`, a multi-line text field that grows to eight lines, and its send
   control. `min-rows` (`minRows`), 1 by default, is the fewest lines the field shows, so a host
   that sets 2 keeps a two-line placeholder from shrinking to one line as typing begins. A value
