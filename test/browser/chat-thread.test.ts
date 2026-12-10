@@ -6,7 +6,11 @@ import type { Browser, Page } from "@standards-lab/web-tooling/browser.js";
 import { serve } from "@standards-lab/web-tooling/server.js";
 import type { Server } from "@standards-lab/web-tooling/server.js";
 
+import pencil from "@standards-lab/web-icons/octicon/pencil-16";
+import forked from "@standards-lab/web-icons/octicon/repo-forked-16";
+
 import { deepFormatted } from "./support/deep.ts";
+import { glyphButton } from "./support/glyph-button.ts";
 import { served } from "./support/served.ts";
 
 interface Item {
@@ -1617,6 +1621,367 @@ describe("chat thread", { timeout: 60_000 }, () => {
         Object.assign(thread, fields);
         await thread.updateComplete;
       }
+      return sent;
+    })()`);
+    assert.deepEqual(sent, []);
+  });
+
+  const said = (id: string, text: string) => ({ ...user(text), id });
+  const edit = { name: "edit", label: "Edit", accessibleName: "Edit this message" };
+  const fork = { name: "fork", label: "Fork", accessibleName: "Fork from this message" };
+  const glyphs = [
+    { ...edit, icon: pencil },
+    { ...fork, icon: forked },
+  ];
+  const offered = [
+    said("m1", "Which stages ran?"),
+    assistant("m2", "Two stages ran."),
+    said("m3", "How long?"),
+    assistant("m4", "**classify** took", "in_progress"),
+  ];
+  const token =
+    "eyJydW4iOiJydW4tMDFKOVg0UjdRMk04WkszVDVWNlciLCJzdGFnZXMiOlsiY2xhc3NpZnkiXX0".repeat(4);
+  const long = [
+    said("u1", `Check ${token}`),
+    assistant("a1", `${token}\n\nIt decodes.`, "in_progress"),
+  ];
+
+  interface Offered {
+    id: string;
+    buttons: {
+      text: string;
+      label: string | null;
+      glyph: boolean;
+      disabled: boolean;
+      tabindex: string | null;
+      interestfor: string | null;
+    }[];
+  }
+
+  const offer = (
+    items: unknown[],
+    actions: Record<string, unknown>,
+    width = "",
+  ): Promise<Offered[]> =>
+    page.evaluate(`(async () => {
+      const thread = Object.assign(document.createElement("sl-chat-thread"), {
+        items: ${JSON.stringify(items)},
+        actions: new Map(Object.entries(${JSON.stringify(actions)})),
+      });
+      thread.style.inlineSize = ${JSON.stringify(width)};
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      return [...thread.shadowRoot.querySelectorAll("article")].map((article, index) => ({
+        id: thread.items[index].id ?? "",
+        buttons: [...article.querySelectorAll("header button")].map((button) => ({
+          text: button.textContent.trim(),
+          label: button.getAttribute("aria-label"),
+          glyph: button.classList.contains("glyph-button"),
+          disabled: button.disabled,
+          tabindex: button.getAttribute("tabindex"),
+          interestfor: button.getAttribute("interestfor"),
+        })),
+      }));
+    })()`);
+
+  const named = async (): Promise<string[]> => {
+    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
+    return nodes
+      .filter((node) => !node.ignored && node.role?.value === "button")
+      .map((node) => node.name?.value ?? "");
+  };
+
+  test("item actions as words: quiet text buttons at the end of a message's header row, each named by its accessible name, which begins with its label", async () => {
+    const shown = await offer(offered, {
+      m1: [edit, fork],
+      m2: [fork],
+      m3: [{ ...edit, disabled: true }, fork],
+    });
+    const button = (text: string, label: string, disabled = false) => ({
+      text,
+      label,
+      glyph: false,
+      disabled,
+      tabindex: null,
+      interestfor: null,
+    });
+    assert.deepEqual(shown, [
+      {
+        id: "m1",
+        buttons: [button("Edit", "Edit this message"), button("Fork", "Fork from this message")],
+      },
+      { id: "m2", buttons: [button("Fork", "Fork from this message")] },
+      {
+        id: "m3",
+        buttons: [
+          button("Edit", "Edit this message", true),
+          button("Fork", "Fork from this message"),
+        ],
+      },
+      { id: "m4", buttons: [] },
+    ]);
+    assert.deepEqual(await named(), [
+      "Edit this message",
+      "Fork from this message",
+      "Fork from this message",
+      "Edit this message",
+      "Fork from this message",
+    ]);
+    const layout: { last: boolean[]; quiet: boolean[]; after: boolean[] } =
+      await page.evaluate(`(() => {
+      const root = document.querySelector("sl-chat-thread").shadowRoot;
+      const headers = [...root.querySelectorAll("article > header")].filter((h) => h.querySelector("button"));
+      return {
+        last: headers.map((header) => header.lastElementChild.classList.contains("actions")),
+        quiet: [...root.querySelectorAll("header button")].map((button) => {
+          const own = getComputedStyle(button);
+          const header = getComputedStyle(button.closest("header"));
+          return own.fontSize === header.fontSize &&
+            (button.disabled || own.color === header.color);
+        }),
+        after: headers.map((header) => {
+          const role = header.querySelector(".role").getBoundingClientRect();
+          return header.querySelector(".actions").getBoundingClientRect().left >= role.right;
+        }),
+      };
+    })()`);
+    assert.deepEqual(layout.last, [true, true, true], "the actions end the header row");
+    assert.ok(layout.quiet.every(Boolean), "each text button is in the header's quiet small type");
+    assert.deepEqual(layout.after, [true, true, true], "the actions follow the role");
+  });
+
+  test("item actions as glyphs: glyph buttons showing the icon alone, with no hint, each named by its accessible name", async () => {
+    const shown = await offer(offered, {
+      m1: glyphs,
+      m3: [{ ...glyphs[0], disabled: true }, glyphs[1]],
+    });
+    assert.deepEqual(
+      shown.map(({ buttons }) =>
+        buttons.map(({ text, label, glyph, disabled, interestfor }) => [
+          text,
+          label,
+          glyph,
+          disabled,
+          interestfor,
+        ]),
+      ),
+      [
+        [
+          ["", "Edit this message", true, false, null],
+          ["", "Fork from this message", true, false, null],
+        ],
+        [],
+        [
+          ["", "Edit this message", true, true, null],
+          ["", "Fork from this message", true, false, null],
+        ],
+        [],
+      ],
+    );
+    for (const [index, markup] of [pencil, forked].entries()) {
+      const glyph = await glyphButton(
+        page,
+        `document.querySelector("sl-chat-thread").shadowRoot.querySelectorAll("header button")[${index}]`,
+        markup,
+      );
+      assert.deepEqual(
+        [glyph.classed, glyph.glyphs, glyph.matches, glyph.hidden, glyph.drawn, glyph.interestfor],
+        [true, 1, true, "true", true, null],
+        `glyph ${index}`,
+      );
+      assert.equal(glyph.surface, glyph.native, `glyph ${index} keeps the native button's surface`);
+    }
+    assert.deepEqual(await named(), [
+      "Edit this message",
+      "Fork from this message",
+      "Edit this message",
+      "Fork from this message",
+    ]);
+  });
+
+  test("a press sends a bubbling, composed action with the item's id and the action's name; a disabled action sends nothing", async () => {
+    const sent: { detail: unknown; bubbles: boolean; composed: boolean }[] =
+      await page.evaluate(`(async () => {
+      const thread = Object.assign(document.createElement("sl-chat-thread"), {
+        items: ${JSON.stringify(offered)},
+        actions: new Map([
+          ["m1", ${JSON.stringify([edit, fork])}],
+          ["m2", ${JSON.stringify(glyphs.slice(1))}],
+          ["m3", ${JSON.stringify([
+            { ...edit, disabled: true },
+            { ...glyphs[1], disabled: true },
+          ])}],
+        ]),
+      });
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      const sent = [];
+      document.addEventListener("action", (event) => sent.push({
+        detail: event.detail, bubbles: event.bubbles, composed: event.composed,
+      }));
+      for (const button of thread.shadowRoot.querySelectorAll("header button")) {
+        button.click();
+        button.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+      }
+      return sent;
+    })()`);
+    const press = (id: string, name: string) => ({
+      detail: { id, name },
+      bubbles: true,
+      composed: true,
+    });
+    assert.deepEqual(sent, [
+      press("m1", "edit"),
+      press("m1", "edit"),
+      press("m1", "fork"),
+      press("m1", "fork"),
+      press("m2", "fork"),
+      press("m2", "fork"),
+    ]);
+  });
+
+  test("an item with no entry in the map, or no id, shows no actions, and renders as with no map; a malformed action is skipped", async () => {
+    const markup = (actions: string): Promise<string[]> =>
+      page.evaluate(`(async () => {
+        const thread = Object.assign(document.createElement("sl-chat-thread"), {
+          items: ${JSON.stringify([...offered, user("No id.")])},
+          ${actions}
+        });
+        document.querySelector("main").replaceChildren(thread);
+        await thread.updateComplete;
+        return [...thread.shadowRoot.querySelectorAll("li")].map((li) =>
+          li.innerHTML.replace(/<!--[^>]*-->/g, ""));
+      })()`);
+    const bare = await markup("");
+    const mapped = await markup(`actions: new Map([["m2", ${JSON.stringify([fork])}]]),`);
+    assert.notEqual(mapped[1], bare[1], "the mapped item shows its action");
+    assert.deepEqual(
+      [mapped[0], mapped[2], mapped[3], mapped[4]],
+      [bare[0], bare[2], bare[3], bare[4]],
+      "the others are unchanged",
+    );
+    assert.deepEqual(
+      await markup("actions: new Map([['m1', []]]),"),
+      bare,
+      "an empty list is none",
+    );
+    assert.deepEqual(await markup("actions: { m1: [] },"), bare, "a map that isn't a Map is none");
+    const malformed = await offer(offered, {
+      m1: [
+        { name: "", label: "Edit", accessibleName: "Edit this message" },
+        { name: "edit", label: " ", accessibleName: "Edit this message" },
+        { name: "edit", label: "Edit", accessibleName: "" },
+        { ...fork, icon: 7 },
+        null,
+        fork,
+      ],
+    });
+    assert.deepEqual(
+      malformed[0].buttons.map(({ text }) => text),
+      ["Fork"],
+      "only the well-formed action shows",
+    );
+  });
+
+  test("the header row holds its actions on its line where they fit; at 390px, beside a long unbroken first line, they wrap as a group after the role and status and nothing overflows", async () => {
+    const measure = (
+      width: string,
+      actions: unknown[],
+    ): Promise<{
+      scrolls: boolean;
+      outside: string[];
+      rows: number[];
+      together: boolean[];
+      after: boolean[];
+    }> =>
+      page.evaluate(`(async () => {
+        const thread = Object.assign(document.createElement("sl-chat-thread"), {
+          items: ${JSON.stringify(long)},
+          actions: new Map(["u1", "a1"].map((id) => [id, ${JSON.stringify(actions)}])),
+        });
+        thread.style.inlineSize = "${width}";
+        document.querySelector("main").replaceChildren(thread);
+        await thread.updateComplete;
+        await document.fonts.ready;
+        const root = thread.shadowRoot;
+        const frame = root.querySelector(".frame");
+        const box = thread.getBoundingClientRect();
+        const headers = [...root.querySelectorAll("article > header")];
+        const rowsOf = (header) => {
+          let rows = 1;
+          let bottom = -Infinity;
+          for (const child of header.children) {
+            const rect = child.getBoundingClientRect();
+            if (rect.top >= bottom - 0.5 && bottom !== -Infinity) rows++;
+            bottom = Math.max(bottom, rect.bottom);
+          }
+          return rows;
+        };
+        return {
+          scrolls: frame.scrollWidth > frame.clientWidth,
+          outside: [...root.querySelectorAll("header, header *, .content")]
+            .filter((part) => {
+              const rect = part.getBoundingClientRect();
+              return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
+            })
+            .map((part) => part.localName + "." + part.className),
+          rows: headers.map(rowsOf),
+          together: headers.map((header) => {
+            const tops = [...header.querySelectorAll("button")].map((b) => Math.round(b.getBoundingClientRect().top));
+            return new Set(tops).size === 1;
+          }),
+          after: headers.map((header) => {
+            const actions = header.querySelector(".actions").getBoundingClientRect();
+            return [...header.children].filter((child) => !child.matches(".actions")).every((child) => {
+              const rect = child.getBoundingClientRect();
+              return actions.top >= rect.bottom - 0.5 || actions.left >= rect.right - 0.5;
+            });
+          }),
+        };
+      })()`);
+    for (const [form, actions] of [
+      ["words", [edit, fork]],
+      ["glyphs", glyphs],
+    ] as const) {
+      const wide = await measure("80rem", [...actions]);
+      assert.equal(wide.scrolls, false, `${form} at 80rem: scrolls sideways`);
+      assert.deepEqual(wide.outside, [], `${form} at 80rem: outside the thread`);
+      assert.deepEqual(wide.rows, [1, 1], `${form} at 80rem: one row each`);
+      const narrow = await measure("390px", [...actions]);
+      assert.equal(narrow.scrolls, false, `${form} at 390px: scrolls sideways`);
+      assert.deepEqual(narrow.outside, [], `${form} at 390px: outside the thread`);
+      assert.deepEqual(
+        narrow.together,
+        [true, true],
+        `${form} at 390px: the actions kept together`,
+      );
+      assert.deepEqual(narrow.after, [true, true], `${form} at 390px: after the role and status`);
+      const tight = await measure("12rem", [...actions]);
+      assert.equal(tight.scrolls, false, `${form} at 12rem: scrolls sideways`);
+      assert.deepEqual(tight.outside, [], `${form} at 12rem: outside the thread`);
+      assert.deepEqual(tight.after, [true, true], `${form} at 12rem: after the role and status`);
+      assert.ok(tight.rows[1] > 1, `${form} at 12rem: the reply's actions wrap to their own line`);
+    }
+  });
+
+  test("the thread holds no state of the app's: setting actions sends nothing, and the buttons are native ones in the Tab order", async () => {
+    const shown = await offer(offered, { m1: [edit, ...glyphs.slice(1)] });
+    assert.deepEqual(
+      shown[0].buttons.map(({ tabindex, disabled }) => [tabindex, disabled]),
+      [
+        [null, false],
+        [null, false],
+      ],
+    );
+    const sent: string[] = await page.evaluate(`(async () => {
+      const thread = document.querySelector("sl-chat-thread");
+      const sent = [];
+      const original = thread.dispatchEvent.bind(thread);
+      thread.dispatchEvent = (event) => (sent.push(event.type), original(event));
+      thread.actions = new Map([["m2", ${JSON.stringify([fork])}]]);
+      await thread.updateComplete;
+      thread.actions = new Map();
+      await thread.updateComplete;
       return sent;
     })()`);
     assert.deepEqual(sent, []);
