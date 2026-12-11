@@ -2234,7 +2234,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
     }
   });
 
-  test("a caption arriving moves nothing: each image reserves its caption's line", async () => {
+  test("a one-line caption arriving moves nothing: each image reserves its line", async () => {
     const moved: { before: number[]; after: number[]; heights: number[] } =
       await page.evaluate(`(async () => {
       const thread = Object.assign(document.createElement("sl-chat-thread"), {
@@ -2257,7 +2257,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
       ];
       const before = measure();
       const empty = root.querySelector("figcaption").getBoundingClientRect().height;
-      thread.captions = new Map([["u1", "Not sent: a model cannot receive images"]]);
+      thread.captions = new Map([["u1", "Not sent"]]);
       await thread.updateComplete;
       return { before, after: measure(), heights: [empty, root.querySelector("figcaption").getBoundingClientRect().height] };
     })()`);

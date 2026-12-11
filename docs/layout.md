@@ -149,7 +149,7 @@ layout each one promises.
   its content's width and a maximum block size of 24rem, so the browser scales it within both,
   keeping its aspect, and never crops or stretches it. In a user's message it is held to the bubble.
   Its caption is the elements sheet's figcaption, its line reserved by a minimum block size of one
-  line, so a caption set later moves nothing below it. An image stands a paragraph's space from
+  line, so a one-line caption set later moves nothing below it. An image stands a paragraph's space from
   the text beside it.
 
 ## Drawer

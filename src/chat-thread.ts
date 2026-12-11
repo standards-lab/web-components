@@ -267,8 +267,8 @@ function end(frame: HTMLElement) {
  * such as an http URL or an SVG, is skipped as an unknown part is. An image is at most the thread's
  * width, or its bubble's, and 24rem tall, its aspect kept, never cropped or stretched. `captions`
  * maps an item's id to a caption shown under each of its images; a caption that isn't non-empty
- * text shows none. Each image reserves its caption's line whether captioned or not, so a caption
- * set later moves nothing.
+ * text shows none. Each image reserves one line for its caption whether captioned or not, so a
+ * one-line caption set later moves nothing.
  *
  * The items are an ordered list of articles, not a log: order is the thread's meaning, and a list
  * tells assistive technology how many items there are and where each sits. A log's live region

@@ -20,7 +20,8 @@ one that reads only `send`'s `text` reads it as before.
   at most the thread's width, or its bubble's in a user's message, and 24rem tall, and keeps its
   aspect, never cropped or stretched. It is named "Image", or in a function output "Image from" its
   call's name. `captions`, a `Map` from an item's id to a caption, shows the caption under each of
-  that item's images. Each image reserves its caption's line, so a caption set later moves nothing.
+  that item's images. Each image reserves one line for its caption, so a one-line caption set later moves
+  nothing.
   The specimen shows a 4000×300 and a 300×4000 image in a user's message and a reply, a captioned
   image in a function output and in a user's message, and three skipped images.
 - `sl-composer` takes attachments while `accept`, a comma-separated list of media types, where
