@@ -41,7 +41,7 @@ const MAX_ROWS = 8;
 type Refusal = { file: File; reason: "type" | "size" | "count" };
 
 function limit(value: unknown, whole: boolean): number {
-  return typeof value === "number" && value > 0 && (whole ? Number.isInteger(value) : true)
+  return typeof value === "number" && value > 0 && (!whole || Number.isInteger(value))
     ? value
     : Infinity;
 }

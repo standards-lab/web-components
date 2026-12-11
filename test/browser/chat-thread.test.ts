@@ -118,8 +118,10 @@ describe("chat thread", { timeout: 60_000 }, () => {
         document.querySelector("main").replaceChildren(thread);
         await thread.updateComplete;
         const root = thread.shadowRoot;
+        for (const details of root.querySelectorAll("details")) details.open = true;
         const images = [...root.querySelectorAll("img")];
         await Promise.all(images.map((image) => image.decode().catch(() => {})));
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const box = thread.getBoundingClientRect();
         const frame = root.querySelector(".frame");
         return {
@@ -143,8 +145,6 @@ describe("chat thread", { timeout: 60_000 }, () => {
                 rect.right <= inner.right + 0.5,
               caption: caption.textContent.trim(),
               captionTop: under.top - rect.bottom,
-              captionHeight: under.height,
-              top: rect.top - box.top,
             };
           }),
         };
@@ -2042,8 +2042,6 @@ describe("chat thread", { timeout: 60_000 }, () => {
     within: boolean;
     caption: string;
     captionTop: number;
-    captionHeight: number;
-    top: number;
   }
 
   interface Pictures {
@@ -2175,36 +2173,12 @@ describe("chat thread", { timeout: 60_000 }, () => {
           ] },
         ],
       }`);
-      await page.evaluate(`(async () => {
-        const root = document.querySelector("sl-chat-thread").shadowRoot;
-        for (const details of root.querySelectorAll("details")) details.open = true;
-      })()`);
-      const opened: Pictures = await page.evaluate(`(async () => {
-        const thread = document.querySelector("sl-chat-thread");
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const root = thread.shadowRoot;
-        const box = thread.getBoundingClientRect();
-        const frame = root.querySelector(".frame");
-        return {
-          sideways: frame.scrollWidth - frame.clientWidth,
-          rem: 0,
-          images: [...root.querySelectorAll("img")].map((image) => {
-            const rect = image.getBoundingClientRect();
-            return {
-              natural: [image.naturalWidth, image.naturalHeight],
-              width: rect.width,
-              height: rect.height,
-              within: rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5,
-            };
-          }),
-        };
-      })()`);
       assert.equal(shown.images.length, 6, `${inlineSize}: six images`);
       assert.ok(
-        opened.sideways <= 0,
-        `${inlineSize}: the frame scrolls sideways by ${opened.sideways}`,
+        shown.sideways <= 0,
+        `${inlineSize}: the frame scrolls sideways by ${shown.sideways}`,
       );
-      for (const [index, { natural, width, height, within }] of opened.images.entries()) {
+      for (const [index, { natural, width, height, within }] of shown.images.entries()) {
         const where = `${inlineSize}, image ${index} of ${natural.join("×")}`;
         assert.ok(within, `${where}: outside the thread`);
         assert.ok(width > 0 && height > 0, `${where}: drawn ${width}×${height}`);
@@ -2215,7 +2189,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
           `${where}: drawn ${width}×${height}, its aspect lost`,
         );
       }
-      const [wide, tall] = opened.images.slice(2, 4);
+      const [wide, tall] = shown.images.slice(2, 4);
       assert.ok(tall.height > 24 * shown.rem - 0.5, `${inlineSize}: the tall image fills 24rem`);
       assert.ok(wide.width > tall.width, `${inlineSize}: the wide image takes the width`);
     }
@@ -2254,21 +2228,9 @@ describe("chat thread", { timeout: 60_000 }, () => {
         ["user", ""],
       ],
     );
-    const placed: { below: number; text: string } = await page.evaluate(`(async () => {
-      const root = document.querySelector("sl-chat-thread").shadowRoot;
-      const output = root.querySelectorAll("details")[1];
-      output.open = true;
-      const image = output.querySelector("img");
-      const caption = output.querySelector("figcaption");
-      return {
-        below: caption.getBoundingClientRect().top - image.getBoundingClientRect().bottom,
-        text: caption.textContent.trim(),
-      };
-    })()`);
-    assert.equal(placed.text, caption);
-    assert.ok(placed.below >= 0, `the output's caption sits under its image: ${placed.below}`);
-    for (const { item, captionTop } of shown.images.slice(0, 2)) {
-      assert.ok(captionTop >= 0, `${item}: the caption sits under its image: ${captionTop}`);
+    for (const { item, caption: text, captionTop } of shown.images) {
+      if (text)
+        assert.ok(captionTop >= 0, `${item}: the caption sits under its image: ${captionTop}`);
     }
   });
 

@@ -137,7 +137,7 @@ describe("composer", { timeout: 60_000 }, () => {
           refusals: [...root.querySelectorAll(".refusal")].map(text),
           status: root.querySelector(".refusals")?.getAttribute("role") ?? null,
           shown: [...root.querySelectorAll(".refusal")].every((refusal) => refusal.getBoundingClientRect().height > 0),
-          focused: root.activeElement?.className ?? null,
+          focused: root.activeElement?.getAttribute("aria-label") ?? root.activeElement?.localName ?? null,
         };
       };
       window.callSend = async () => {
@@ -826,24 +826,14 @@ describe("composer", { timeout: 60_000 }, () => {
         return window.attachments();
       })()`);
     const middle = await remove(1);
-    assert.deepEqual(middle.files, ["one.png", "three.png"]);
-    const focused: string | null = await page.evaluate(`(() => {
-      const root = document.querySelector("sl-composer").shadowRoot;
-      return root.activeElement?.getAttribute("aria-label") ?? null;
-    })()`);
-    assert.equal(focused, "Remove three.png");
+    assert.deepEqual(
+      [middle.files, middle.focused],
+      [["one.png", "three.png"], "Remove three.png"],
+    );
     const last = await remove(1);
-    assert.deepEqual(last.files, ["one.png"]);
-    const previous: string | null = await page.evaluate(
-      `document.querySelector("sl-composer").shadowRoot.activeElement?.getAttribute("aria-label") ?? null`,
-    );
-    assert.equal(previous, "Remove one.png");
+    assert.deepEqual([last.files, last.focused], [["one.png"], "Remove one.png"]);
     const only = await remove(0);
-    assert.deepEqual([only.files, only.strip], [[], null]);
-    const field: string | null = await page.evaluate(
-      `document.querySelector("sl-composer").shadowRoot.activeElement?.localName ?? null`,
-    );
-    assert.equal(field, "textarea");
+    assert.deepEqual([only.files, only.strip, only.focused], [[], null, "textarea"]);
   });
 
   test("a file of another type is refused, by the picker or by paste, with its reason shown beside the strip, and isn't attached", async () => {
@@ -998,7 +988,7 @@ describe("composer", { timeout: 60_000 }, () => {
         const composer = await window.mount({ accept: ${JSON.stringify(IMAGES)} });
         composer.style.inlineSize = "${width}";
         const specs = Array.from({ length: 10 }, (_, i) =>
-          [String(i) + "-" + "a".repeat(194) + ".png", "image/png"]);
+          [String(i) + "-" + "W".repeat(194) + ".png", "image/png"]);
         await window.pick(specs);
         const root = composer.shadowRoot;
         const strip = root.querySelector(".attachments").getBoundingClientRect();
