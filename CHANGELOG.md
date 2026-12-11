@@ -4,6 +4,15 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The repository's tooling takes chrome-headless-shell 159.0.8154.59, Chrome for Testing's Stable
+  release, in place of 160.0.8195.19, which is ahead of it.
+- The lock takes cross-spawn 7.1.2 and minimatch 11.0.12, past their published advisories. Both are
+  indirect, through ESLint's tooling, and reach no consumer.
+
 ## [0.10.0] - 2026-12-11
 
 This minor release adds image parts to the chat thread and attachments to the composer; a consumer
