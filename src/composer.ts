@@ -4,8 +4,9 @@
 // a key calls send(), the one implementation of the send rules, which the send control calls too.
 // While `accept` names a media type, it takes files of those types as attachments, through an
 // attach control's file picker or pasted into the field, shown as a strip of named chips above the
-// field, each removable, and sent with the text; a file of another type, or past `maxFiles` or
-// `maxFileSize`, is refused with its reason shown beside the strip.
+// field, each removable, and sent with the text; a file of another type, past `maxFiles`, or larger
+// than its media type's limit in `maxFileSizes`, or `maxFileSize` where that has none, is refused
+// with its reason shown beside the strip.
 // See docs/internals.md
 
 import { html, LitElement, nothing, type PropertyDeclarations } from "lit";
@@ -38,7 +39,9 @@ export type StopDetail = Record<string, never>;
 
 const MAX_ROWS = 8;
 
-type Refusal = { file: File; reason: "type" | "size" | "count" };
+type Refusal = { file: File } & (
+  { reason: "type" | "count" } | { reason: "size"; largest: number }
+);
 
 function limit(value: unknown, whole: boolean): number {
   return typeof value === "number" && value > 0 && (!whole || Number.isInteger(value))
@@ -55,11 +58,17 @@ function typesOf(accept: unknown): string[] {
     : [];
 }
 
-function accepted(types: string[], file: File): boolean {
+function matches(pattern: string, file: File): boolean {
   const type = file.type.toLowerCase();
-  return types.some((accepted) =>
-    accepted.endsWith("/*") ? type.startsWith(accepted.slice(0, -1)) : type === accepted,
-  );
+  return pattern.endsWith("/*") ? type.startsWith(pattern.slice(0, -1)) : type === pattern;
+}
+
+function largestOf(sizes: unknown, otherwise: unknown, file: File): number {
+  const matching = Object.entries(sizes ?? {})
+    .map(([pattern, size]): [string, unknown] => [pattern.trim().toLowerCase(), size])
+    .filter(([pattern]) => matches(pattern, file));
+  const entry = matching.find(([pattern]) => !pattern.endsWith("/*")) ?? matching[0];
+  return limit(entry ? entry[1] : otherwise, false);
 }
 
 function rowsOf(value: unknown): number {
@@ -99,9 +108,13 @@ function rowsOf(value: unknown): number {
  * files attached, is not attached; its name and the reason show under the strip until the next
  * attachment or send, in a status region a screen reader announces, a repeated refusal included,
  * and which takes no room while empty. A limit that isn't a positive number, a whole one for
- * `maxFiles`, is none. `send` carries the files with the text, and sending clears the strip; the
- * files never make text sendable alone. `files` is the attached files, which the app reads or
- * sets, such as to restore them with a draft.
+ * `maxFiles`, is none. `maxFileSizes` sets a limit per media type: an object that maps a media type
+ * or a `type/*`, matched as `accept` matches, to a limit in bytes. An exact type wins over a
+ * `type/*`, `maxFileSize` is the limit for a type no entry matches, and a type whose entry isn't a
+ * positive number has no limit, not even `maxFileSize`. A file refused for its size names the limit
+ * that refused it. `send` carries the files with the text, and sending clears the strip; the files
+ * never make text sendable alone. `files` is the attached files, which the app reads or sets, such
+ * as to restore them with a draft.
  *
  * Focus never rests on a disabled control: when the button turns disabled while it holds focus,
  * as stop activated with the field empty becomes send once the app clears busy, focus moves to the
@@ -122,6 +135,7 @@ export class Composer extends LitElement {
     accept: { type: String },
     maxFiles: { type: Number, attribute: "max-files" },
     maxFileSize: { type: Number, attribute: "max-file-size" },
+    maxFileSizes: { attribute: false },
     files: { attribute: false },
     refusals: { state: true },
     held: { state: true },
@@ -147,6 +161,8 @@ export class Composer extends LitElement {
   declare maxFiles: number | undefined;
   /** The largest file attached, in bytes, `max-file-size`; none by default. */
   declare maxFileSize: number | undefined;
+  /** The largest file attached of each media type or `type/*`, in bytes; none set by default. */
+  declare maxFileSizes: Readonly<Record<string, number>> | undefined;
   /** The attached files, in order; attaching and removing update it, and setting it sets them. */
   declare files: readonly File[];
   declare private refusals: readonly Refusal[];
@@ -166,6 +182,7 @@ export class Composer extends LitElement {
     this.accept = "";
     this.maxFiles = undefined;
     this.maxFileSize = undefined;
+    this.maxFileSizes = undefined;
     this.files = [];
     this.refusals = [];
     this.held = undefined;
@@ -190,12 +207,12 @@ export class Composer extends LitElement {
   #attach(files: File[]): void {
     const types = typesOf(this.accept);
     const most = limit(this.maxFiles, true);
-    const largest = limit(this.maxFileSize, false);
     const attached = [...(this.files ?? [])];
     const refusals: Refusal[] = [];
     for (const file of files) {
-      if (!accepted(types, file)) refusals.push({ file, reason: "type" });
-      else if (file.size > largest) refusals.push({ file, reason: "size" });
+      const largest = largestOf(this.maxFileSizes, this.maxFileSize, file);
+      if (!types.some((type) => matches(type, file))) refusals.push({ file, reason: "type" });
+      else if (file.size > largest) refusals.push({ file, reason: "size", largest });
       else if (attached.length >= most) refusals.push({ file, reason: "count" });
       else attached.push(file);
     }
@@ -279,8 +296,8 @@ export class Composer extends LitElement {
     if (button?.disabled && this.shadowRoot?.activeElement === button) this.#field?.focus();
   }
 
-  #reason({ reason }: Refusal) {
-    switch (reason) {
+  #reason(refusal: Refusal) {
+    switch (refusal.reason) {
       case "type":
         return html`isn't an accepted type:
           ${typesOf(this.accept).map(
@@ -288,7 +305,7 @@ export class Composer extends LitElement {
           )}`;
       case "size":
         return html`is larger than
-          <span class="text-nowrap">${formatBytes(limit(this.maxFileSize, false))}</span>`;
+          <span class="text-nowrap">${formatBytes(refusal.largest)}</span>`;
       case "count":
         return html`is past the limit of
           <span class="text-nowrap">${limit(this.maxFiles, true)} files</span>`;

@@ -1,16 +1,18 @@
 // The capture description web-tooling's web-screenshots bin reads for mise run screenshots: each
 // specimen page under examples/, whole in tiles; the chat thread's long code lines, wrapped and
 // kept whole under the reader's scroll, its item actions as words and as glyphs, alone and beside a
-// long unbroken line, its wide and tall images, and its captioned image in a function output, the
-// call decisions' conditions, and the composer at min-rows 2, with ten long-named attachments, and
-// with refused files, each in its viewport at 1280px and at 390px with no focus brought; the
-// drawer's page in its viewport at a wide and a narrow width in four states, docked and frameless,
-// frameless and open below the dock, and its modal drawer open at the wide width, then with its
-// Close reached by Tab and its hint shown; the settings' page whole, then with the Settings dialog
-// opened by S, wide and narrow, focus in its rows; the shortcuts' page whole, then with the Help
-// dialog opened by ?, its Close reached by Tab and its hint shown; the palette, space, and type
-// facets at the foundation's defaults; --all's profiles; each page's registered profiles; and the
-// repository served as the browser tier serves it.
+// long unbroken line, its wide and tall images, its captioned image in a function output, its clips
+// in messages and in a function output, and an image and a clip together under captions that wrap,
+// the call decisions' conditions, and the composer at min-rows 2, with ten long-named attachments,
+// and with files refused, by one limit and by a limit per media type, each in its viewport at
+// 1280px and at 390px with no focus brought; the drawer's page in its viewport at a wide and a
+// narrow width in four states, docked and frameless, frameless and open below the dock, and its
+// modal drawer open at the wide width, then with its Close reached by Tab and its hint shown; the
+// settings' page whole, then with the Settings dialog opened by S, wide and narrow, focus in its
+// rows; the shortcuts' page whole, then with the Help dialog opened by ?, its Close reached by Tab
+// and its hint shown; the palette, space, and type facets at the foundation's defaults; --all's
+// profiles; each page's registered profiles; and the repository served as the browser tier serves
+// it.
 
 import type {
   DescribedPage,
@@ -165,6 +167,17 @@ const focusedStates: Record<string, DescribedState[]> = {
       "the chat thread's captioned image in a function output",
       "A captioned image in a function output",
     ],
+    ["clip-message", "the chat thread's clips in a user's message and in a reply", "Clips: a WAV"],
+    [
+      "clip-output",
+      "the chat thread's captioned clip in a function output",
+      "A captioned clip in a function output",
+    ],
+    [
+      "image-and-clip",
+      "the chat thread's image and clip in one message, each with a caption that wraps",
+      "An image and a clip in one message",
+    ],
   ]),
   composer: focused("composer", [
     ["min-rows", "the composer at min-rows 2, empty and typed", "min-rows 2, empty"],
@@ -174,6 +187,11 @@ const focusedStates: Record<string, DescribedState[]> = {
       "Ten attachments",
     ],
     ["refusals", "the composer's refused files, each with its reason", "Refused:"],
+    [
+      "refusals-by-type",
+      "the composer's files refused for size, by the general limit and by audio's own",
+      "Refused for size",
+    ],
   ]),
   "call-decisions": focused("call-decisions", [
     ["conditions", "the call decisions' conditions", "A call with a condition"],

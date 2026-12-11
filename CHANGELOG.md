@@ -4,10 +4,42 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.11.0] - 2026-12-11
+
+This minor release adds audio clips to the chat thread and a size limit per media type to the
+composer. A consumer that sends no audio part and sets neither `clipCaptions` nor `maxFileSizes`
+sees the elements as before.
+
+### Added
+
+- `sl-chat-thread` shows an audio clip for each `go-ai:input_audio` part, `{type, data, format}`, in
+  a message's content or among a function output's parts. Open Responses has no audio input part;
+  this one is an extension from go-ai, the Go model client, and its type is exported as
+  `InputAudioPart`. The thread shows a clip only when its `format` is `wav` or `mp3` and its `data`
+  is non-empty, padded base64, and skips any other as it skips an unknown part. Each clip shows as
+  the browser's native audio player, named "Clip", or in a function output "Clip from" its call's
+  name. The player is never wider than the thread, or than its bubble in a user's message, and takes
+  the same room before the clip loads as after. A clip plays only when the reader plays it, and
+  keeps playing as items are added, text streams in, or a caption is set. The specimen shows clips
+  in a user's message and a reply, a captioned clip in a function output, an image and a clip
+  together under captions that wrap, and three skipped clips.
+- `sl-chat-thread` gains `clipCaptions`, a `Map` from an item's id to a caption, which shows the
+  caption under each of that item's clips. `captions` still captions only the item's images. Each
+  clip reserves one line for its caption, so a one-line caption set later moves nothing.
+- A clip plays from a `data:` URL, so a page whose Content-Security-Policy limits media must allow
+  `media-src data:`.
+- `sl-composer` gains `maxFileSizes`, a property with no attribute that limits size per media type.
+  It is an object that maps a media type or a `type/*`, matched as `accept` matches, to a limit in
+  bytes. An exact type wins over a `type/*`, and `maxFileSize` is the limit for a type that no entry
+  matches. A type whose entry isn't a positive number has no limit, not even `maxFileSize`. The
+  reason shown for a file refused for its size names the limit that refused it. The specimen shows
+  an image refused by `maxFileSize`, a clip refused by the `audio/*` entry, and an attached clip
+  larger than `maxFileSize`.
 
 ### Changed
 
+- `sl-chat-thread` checks an image's data URL when it first shows the image and when the URL
+  changes, not on every render, so large images no longer slow a reply streaming beside them.
 - The repository's tooling returns to chrome-headless-shell 159.0.8154.59, Chrome for Testing's
   Stable release, from 160.0.8195.19, a release ahead of Stable.
 - `pnpm-lock.yaml` takes cross-spawn 7.1.2 and minimatch 11.0.12, which clear the advisories
@@ -357,6 +389,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.11.0]: https://github.com/standards-lab/web-components/releases/tag/v0.11.0
 [0.10.0]: https://github.com/standards-lab/web-components/releases/tag/v0.10.0
 [0.9.0]: https://github.com/standards-lab/web-components/releases/tag/v0.9.0
 [0.8.0]: https://github.com/standards-lab/web-components/releases/tag/v0.8.0

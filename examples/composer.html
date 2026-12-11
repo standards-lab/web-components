@@ -113,6 +113,17 @@
               ["five.png"],
             ]),
           },
+          {
+            label: "Refused for size: an image over the general 5 MiB and a clip over audio's 10 MiB, a 6 MiB clip attached",
+            build: attached(
+              [
+                ["scan.png", "image/png", 6 * 1024 * 1024],
+                ["meeting.wav", "audio/wav", 11 * 1024 * 1024],
+                ["note.mp3", "audio/mpeg", 6 * 1024 * 1024],
+              ],
+              { accept: `${images}, audio/wav, audio/mpeg`, maxFileSizes: { "audio/*": 10 * 1024 * 1024 } },
+            ),
+          },
           { label: "Disabled with an attachment", build: attached([["timing-chart.png"]], { disabled: true }) },
         ],
         { label: "Focused by Tab: the field", build: composer({ value: short }) },
@@ -133,7 +144,7 @@
   <body>
     <main class="unframed">
       <h1>Composer</h1>
-      <p><code>sl-composer</code>, a multi-line text field and its send control, in each of its states, with image attachments and their refusals.</p>
+      <p><code>sl-composer</code>, a multi-line text field and its send control, in each of its states, with image and audio attachments and their refusals.</p>
 
       <section id="states">
         <h2>States</h2>

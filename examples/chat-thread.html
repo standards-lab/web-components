@@ -28,6 +28,7 @@
       import pencil from "@standards-lab/web-icons/octicon/pencil-16";
       import forked from "@standards-lab/web-icons/octicon/repo-forked-16";
       import "../dist/chat-thread.js";
+      import * as media from "../test/fixtures/media.js";
       import { figure, make, specimens } from "./specimen.js";
 
       const user = (text) => ({ type: "message", role: "user", content: [{ type: "input_text", text }] });
@@ -417,6 +418,10 @@
         content: [{ type: role === "user" ? "input_text" : "output_text", text }, ...images],
       });
       const notSent = "Not sent: text-only-model cannot receive images";
+      const clip = { type: "go-ai:input_audio", data: media.wavBase64(12), format: "wav" };
+      const tone = { type: "go-ai:input_audio", data: media.mp3Base64.repeat(20), format: "mp3" };
+      const notHeard = "Not sent: text-only-model cannot receive audio";
+      const why = "It was chosen for this session before the message was written, and the sampling model it would fall back to, vision-and-speech-model-2026-12-11, isn't served by this session's provider, so the message went out with its text alone.";
       states.push(
         {
           label: "Images: a 4000×300 and a 300×4000 image in a user's message and in the reply, each within the thread's width and 24rem tall",
@@ -462,6 +467,64 @@
             ],
           }),
         },
+        {
+          label: "Clips: a WAV clip in a user's message, captioned, and a WAV and an MP3 clip in the reply, each the native player",
+          build: thread({
+            clipCaptions: new Map([["msg_clip_1", notHeard]]),
+            items: [
+              shown("msg_clip_1", "user", "What's said here?", [clip]),
+              shown("msg_clip_2", "assistant", "Nothing: both of these are silent too.", [clip, tone]),
+            ],
+          }),
+        },
+        {
+          label: "A captioned clip in a function output, opened, between its text",
+          build: opened({
+            verbose: true,
+            clipCaptions: new Map([["out_clip_1", notHeard]]),
+            items: [
+              user("Record twelve seconds of the harbor."),
+              { type: "function_call", id: "fc_clip_1", status: "completed", call_id: "call_clip_1", name: "record_audio", arguments: '{"place":"harbor","seconds":12}' },
+              {
+                type: "function_call_output",
+                id: "out_clip_1",
+                call_id: "call_clip_1",
+                output: [{ type: "input_text", text: "harbor.wav, 12 s" }, clip, { type: "input_text", text: "Recorded at 8 kHz." }],
+              },
+              assistant("msg_clip_3", "The recording is above; the model couldn't hear it."),
+            ],
+          }),
+        },
+        {
+          label: "An image and a clip in one message, in the reply, and in a function output, opened, each kind its own caption, long enough to wrap",
+          build: opened({
+            verbose: true,
+            captions: new Map(["msg_both_1", "msg_both_2", "out_both_1"].map((id) => [id, `${notSent}. ${why}`])),
+            clipCaptions: new Map(["msg_both_1", "msg_both_2", "out_both_1"].map((id) => [id, `${notHeard}. ${why}`])),
+            items: [
+              shown("msg_both_1", "user", "Does the recording match the chart?", [picture(640, 160), clip]),
+              shown("msg_both_2", "assistant", "Here they are again.", [picture(640, 160), clip]),
+              {
+                type: "function_call_output",
+                id: "out_both_1",
+                call_id: "call_both_1",
+                output: [{ type: "input_text", text: "chart.png and harbor.wav" }, picture(640, 160), clip],
+              },
+            ],
+          }),
+        },
+        {
+          label: "Clips the thread skips: an Ogg clip, one with no data, and one whose data isn't base64",
+          build: thread({
+            items: [
+              shown("msg_clip_4", "user", "Three clips the thread won't play.", [
+                { ...clip, format: "ogg" },
+                { ...clip, data: "" },
+                { ...clip, data: "not base64" },
+              ]),
+            ],
+          }),
+        },
       );
       specimens(states, {
         label: "Focused by Tab: the scrolling frame",
@@ -484,7 +547,7 @@
   <body>
     <main class="unframed">
       <h1>Chat thread</h1>
-      <p><code>sl-chat-thread</code>, a conversation's items in order, in each of its states, with verbose off and on, with item actions as words and as glyphs, and with images and their captions.</p>
+      <p><code>sl-chat-thread</code>, a conversation's items in order, in each of its states, with verbose off and on, with item actions as words and as glyphs, and with images and audio clips and their captions.</p>
 
       <section id="states">
         <h2>States</h2>

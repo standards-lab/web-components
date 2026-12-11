@@ -149,6 +149,60 @@ describe("chat thread", { timeout: 60_000 }, () => {
           }),
         };
       };
+      window.media = await import("/test/fixtures/media.js");
+      window.clip = (seconds = 0.25) =>
+        ({ type: "go-ai:input_audio", data: window.media.wavBase64(seconds), format: "wav" });
+      window.clips = async ({ inlineSize, ...fields }) => {
+        const thread = Object.assign(document.createElement("sl-chat-thread"), fields);
+        if (inlineSize) thread.style.inlineSize = inlineSize;
+        document.querySelector("main").replaceChildren(thread);
+        await thread.updateComplete;
+        const root = thread.shadowRoot;
+        for (const details of root.querySelectorAll("details")) details.open = true;
+        const players = [...root.querySelectorAll("audio")];
+        const frame = root.querySelector(".frame");
+        const measure = () => ({
+          thread: thread.getBoundingClientRect().height,
+          players: players.map((player) => {
+            const { left, top, width, height } = player.getBoundingClientRect();
+            return { left, top, width, height };
+          }),
+        });
+        const unloaded = players.every((player) => player.readyState === 0);
+        const before = measure();
+        await Promise.all(players.map((player) => new Promise((resolve) => {
+          if (player.readyState > 0 || player.error) return resolve();
+          player.addEventListener("loadedmetadata", resolve);
+          player.addEventListener("error", resolve);
+        })));
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const box = thread.getBoundingClientRect();
+        return {
+          sideways: Math.max(frame.scrollWidth - frame.clientWidth,
+            ...[...root.querySelectorAll(".content")].map((content) =>
+              content.scrollWidth - content.clientWidth)),
+          unloaded,
+          before,
+          after: measure(),
+          clips: players.map((player) => {
+            const rect = player.getBoundingClientRect();
+            const inner = player.closest(".content").getBoundingClientRect();
+            const caption = player.closest("figure").querySelector("figcaption");
+            return {
+              item: player.closest("li").className.replace("item ", ""),
+              name: player.getAttribute("aria-label"),
+              controls: player.controls,
+              type: player.src.slice(0, player.src.indexOf(",")),
+              duration: player.duration,
+              still: player.paused && !player.autoplay && player.currentTime === 0,
+              within: rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5 &&
+                rect.left >= inner.left - 0.5 && rect.right <= inner.right + 0.5,
+              caption: caption.textContent.trim(),
+              captionTop: caption.getBoundingClientRect().top - rect.bottom,
+            };
+          }),
+        };
+      };
       window.shown = async (fields) => {
         const thread = Object.assign(document.createElement("sl-chat-thread"), fields);
         document.querySelector("main").replaceChildren(thread);
@@ -2264,5 +2318,318 @@ describe("chat thread", { timeout: 60_000 }, () => {
     assert.deepEqual(moved.after, moved.before);
     assert.ok(moved.heights[0] > 0, "the empty caption's line is reserved");
     assert.equal(moved.heights[1], moved.heights[0]);
+  });
+
+  interface Places {
+    thread: number;
+    players: { left: number; top: number; width: number; height: number }[];
+  }
+
+  interface Clips {
+    sideways: number;
+    unloaded: boolean;
+    before: Places;
+    after: Places;
+    clips: {
+      item: string;
+      name: string;
+      controls: boolean;
+      type: string;
+      duration: number;
+      still: boolean;
+      within: boolean;
+      caption: string;
+      captionTop: number;
+    }[];
+  }
+
+  const clips = (fields: string): Promise<Clips> => page.evaluate(`window.clips(${fields})`);
+  const MP3 = `{ type: "go-ai:input_audio", data: window.media.mp3Base64, format: "mp3" }`;
+
+  test("a go-ai:input_audio part shows as the native player for a WAV and an MP3 clip, in a message named Clip and in a function output named for its call, and none plays by itself", async () => {
+    const shown = await clips(`{
+      verbose: true,
+      items: [
+        { type: "message", id: "u1", role: "user", content: [
+          { type: "input_text", text: "These two" }, window.clip(), ${MP3},
+        ] },
+        ${JSON.stringify(call)},
+        { type: "function_call_output", id: "o1", call_id: "call_1", output: [
+          { type: "input_text", text: "a tone" }, window.clip(), ${MP3},
+        ] },
+        { type: "function_call_output", id: "o2", call_id: "call_unknown", output: [window.clip()] },
+      ],
+    }`);
+    const wav = "data:audio/wav;base64";
+    const mp3 = "data:audio/mpeg;base64";
+    assert.deepEqual(
+      shown.clips.map(({ item, name, type }) => [item, name, type]),
+      [
+        ["user", "Clip", wav],
+        ["user", "Clip", mp3],
+        ["verbose", "Clip from get_weather", wav],
+        ["verbose", "Clip from get_weather", mp3],
+        ["verbose", "Clip", wav],
+      ],
+    );
+    for (const [index, { controls, duration, still, type }] of shown.clips.entries()) {
+      assert.ok(controls, `clip ${index}: its controls show`);
+      assert.ok(still, `clip ${index}: it doesn't play by itself`);
+      assert.ok(
+        type === wav ? duration === 0.25 : duration > 0.1 && duration < 0.3,
+        `clip ${index}: it loads, ${duration}s long`,
+      );
+    }
+    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
+    assert.deepEqual(
+      nodes
+        .filter(({ ignored, role }) => !ignored && role?.value === "Audio")
+        .map(({ name }) => name?.value),
+      shown.clips.map(({ name }) => name),
+      "each player's name in the accessibility tree",
+    );
+  });
+
+  test("an output's text parts, images, and clips keep their order", async () => {
+    const order: string[] = await page.evaluate(`(async () => {
+      const thread = Object.assign(document.createElement("sl-chat-thread"), {
+        verbose: true,
+        items: [{ type: "function_call_output", call_id: "call_1", output: [
+          { type: "input_text", text: "one" },
+          { type: "input_text", text: "two" },
+          window.clip(),
+          { type: "input_text", text: " " },
+          { type: "input_image", image_url: window.imageURL("image/png") },
+          { type: "input_text", text: "three" },
+        ] }],
+      });
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      return [...thread.shadowRoot.querySelector("details .content").children].map((child) =>
+        child.localName === "pre" ? child.textContent : child.querySelector("audio, img").localName);
+    })()`);
+    assert.deepEqual(order, ["one\ntwo", "audio", "img", "three"]);
+  });
+
+  test("a clip whose format is neither wav nor mp3, or whose data isn't non-empty base64, is skipped, with no error", async () => {
+    const shown: { errors: string[]; media: number; empty: string | null; texts: string[] } =
+      await page.evaluate(`(async () => {
+      const errors = [];
+      const onError = (event) => errors.push(String(event.message));
+      window.addEventListener("error", onError);
+      const { type, data } = window.clip();
+      const parts = [
+        ...["ogg", "WAV", "", "constructor", 7, null, undefined].map((format) => ({ type, data, format })),
+        ...["", " ", "a b=", "UklGR", "=", "====", "UklG=AAA", "UklG\\nUklG", "data:audio/wav;base64,UklG", 7, null, undefined, ["UklG"]]
+          .map((data) => ({ type, data, format: "wav" })),
+        { type },
+        { type: "input_audio", data, format: "wav" },
+      ];
+      const thread = Object.assign(document.createElement("sl-chat-thread"), {
+        verbose: true,
+        items: [
+          { type: "message", role: "user", content: [{ type: "input_text", text: "kept" }, ...parts] },
+          { type: "function_call_output", call_id: "call_1", output: parts },
+        ],
+      });
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      window.removeEventListener("error", onError);
+      const root = thread.shadowRoot;
+      return {
+        errors,
+        media: root.querySelectorAll("audio, figure").length,
+        empty: root.querySelector(".empty")?.textContent ?? null,
+        texts: [...root.querySelectorAll(".markdown")].map((el) => el.textContent.trim()),
+      };
+    })()`);
+    assert.deepEqual(shown, { errors: [], media: 0, empty: "No output.", texts: ["kept"] });
+  });
+
+  test("a clip stays within the thread, a user's bubble, a reply, and an output, at 390px and 1280px, nothing scrolling sideways, and nothing shifts as it loads", async () => {
+    for (const inlineSize of ["390px", "1280px"]) {
+      const shown = await clips(`{
+        inlineSize: "${inlineSize}",
+        verbose: true,
+        items: [
+          { type: "message", id: "u1", role: "user", content: [window.clip()] },
+          { type: "message", id: "a1", role: "assistant", content: [window.clip()] },
+          { type: "function_call_output", id: "o1", call_id: "call_1", output: [window.clip()] },
+        ],
+      }`);
+      assert.equal(shown.clips.length, 3, `${inlineSize}: three clips`);
+      assert.ok(shown.sideways <= 0, `${inlineSize}: scrolls sideways by ${shown.sideways}`);
+      for (const { item, within } of shown.clips)
+        assert.ok(within, `${inlineSize}, ${item}: the player is outside its content`);
+      assert.ok(shown.unloaded, `${inlineSize}: first measured before any metadata loads`);
+      assert.ok(
+        shown.before.players.every(({ width, height }) => width > 0 && height > 0),
+        `${inlineSize}: each player has its room before it loads`,
+      );
+      assert.deepEqual(shown.after, shown.before, `${inlineSize}: loading moves nothing`);
+    }
+  });
+
+  test("clipCaptions captions each of an item's clips and captions each of its images, each kind its own, in a message and in a function output; a blank one shows none", async () => {
+    const parts = `[
+      { type: "input_image", image_url: window.imageURL("image/png", 40, 30) },
+      window.clip(), ${MP3},
+      { type: "input_image", image_url: window.imageURL("image/png", 40, 30) },
+    ]`;
+    const fields = (captions: string, clipCaptions: string) => `{
+      verbose: true,
+      ...(${captions} && { captions: ${captions} }),
+      ...(${clipCaptions} && { clipCaptions: ${clipCaptions} }),
+      items: [
+        { type: "message", id: "u1", role: "user", content: ${parts} },
+        { type: "message", id: "a1", role: "assistant", content: [window.clip()] },
+        { type: "function_call_output", id: "o1", call_id: "call_1", output: ${parts} },
+        { type: "message", role: "user", content: [window.clip()] },
+      ],
+    }`;
+    const both = `new Map([["u1", "No images"], ["o1", "No images"], ["a1", "No images"]])`;
+    const clipped = `new Map([["u1", "No audio"], ["o1", "No audio"], ["a1", " "]])`;
+    const read = async (captions: string, clipCaptions: string) => {
+      const shown = await clips(fields(captions, clipCaptions));
+      const all: string[][] = await page.evaluate(`
+        [...document.querySelector("sl-chat-thread").shadowRoot.querySelectorAll("li")].map((li) =>
+          [...li.querySelectorAll("figure")].map((figure) =>
+            figure.querySelector("audio, img").localName + ": " +
+              figure.querySelector("figcaption").textContent.trim()))`);
+      return { shown, all };
+    };
+    const { shown, all } = await read(both, clipped);
+    const mixed = ["img: No images", "audio: No audio", "audio: No audio", "img: No images"];
+    assert.deepEqual(all, [mixed, ["audio: "], mixed, ["audio: "]]);
+    for (const { item, captionTop } of shown.clips)
+      assert.ok(captionTop >= 0, `${item}: the caption sits under its clip: ${captionTop}`);
+    const images = ["img: No images", "audio: ", "audio: ", "img: No images"];
+    assert.deepEqual(
+      (await read(both, "undefined")).all,
+      [images, ["audio: "], images, ["audio: "]],
+      "captions alone captions no clip",
+    );
+  });
+
+  test("a one-line clip caption arriving moves nothing: each clip reserves its line", async () => {
+    const moved: { before: number[]; after: number[]; heights: number[] } =
+      await page.evaluate(`(async () => {
+      const thread = Object.assign(document.createElement("sl-chat-thread"), {
+        items: [
+          { type: "message", id: "u1", role: "user", content: [window.clip()] },
+          { type: "message", id: "a1", role: "assistant", content: [{ type: "output_text", text: "Heard." }] },
+        ],
+      });
+      thread.style.inlineSize = "390px";
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      const root = thread.shadowRoot;
+      const height = (selector) => root.querySelector(selector).getBoundingClientRect().height;
+      const top = (selector) => root.querySelector(selector).getBoundingClientRect().top;
+      const measure = () => [thread.getBoundingClientRect().height, top("audio"), top(".assistant")];
+      const before = measure();
+      const empty = height("figcaption");
+      thread.clipCaptions = new Map([["u1", "Not sent"]]);
+      await thread.updateComplete;
+      return { before, after: measure(), heights: [empty, height("figcaption")] };
+    })()`);
+    assert.deepEqual(moved.after, moved.before);
+    assert.ok(moved.heights[0] > 0, "the empty caption's line is reserved");
+    assert.equal(moved.heights[1], moved.heights[0]);
+  });
+
+  test("playing clips play on, never reloaded, as items are added, text streams, and captions are set, in a message, a streaming reply, and an output whose text arrives before its clip", async () => {
+    await page.cdp("Runtime.evaluate", { expression: "0", userGesture: true });
+    const { steps, loads }: { steps: { step: string; kept: boolean[] }[]; loads: string[] } =
+      await page.evaluate(`(async () => {
+      const part = () => window.clip(60);
+      const items = (said, printed, ...more) => [
+        { type: "message", id: "u1", role: "user", content: [{ type: "input_text", text: "Listen" }, part()] },
+        { type: "function_call_output", id: "o1", call_id: "call_1", output: [{ type: "input_text", text: printed }, part()] },
+        { type: "message", id: "a1", role: "assistant", status: "in_progress", content: [{ type: "output_text", text: said }, part()] },
+        ...more,
+      ];
+      const thread = Object.assign(document.createElement("sl-chat-thread"), { verbose: true, items: items("", "") });
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      const read = () => [...thread.shadowRoot.querySelectorAll("audio")];
+      const players = read();
+      const loads = [];
+      for (const player of players) {
+        player.muted = true;
+        await player.play();
+        for (const type of ["emptied", "loadstart"])
+          player.addEventListener(type, () => loads.push(type));
+      }
+      const steps = [];
+      const step = async (step, fields) => {
+        const times = players.map((player) => player.currentTime);
+        Object.assign(thread, fields);
+        await thread.updateComplete;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        const now = read();
+        steps.push({ step, kept: players.map((player, index) =>
+          now[index] === player && !player.paused && player.currentTime >= times[index]) });
+      };
+      await step("text streams into the reply", { items: items("It", "") });
+      await step("text streams into the output", { items: items("It", "a tone") });
+      const added = { type: "message", id: "u2", role: "user", content: [{ type: "input_text", text: "And?" }, part()] };
+      await step("an item is added", { items: items("It's silent", "a tone", added) });
+      await step("a clip caption is set", { clipCaptions: new Map([["u1", "Not sent"], ["o1", "Not sent"], ["a1", "Not sent"]]) });
+      await step("an image caption is set", { captions: new Map([["u1", "Not sent"]]) });
+      for (const player of players) player.pause();
+      return { steps, loads };
+    })()`);
+    for (const { step, kept } of steps) assert.deepEqual(kept, [true, true, true], step);
+    assert.equal(steps.length, 5);
+    assert.deepEqual(loads, [], "no clip reloads");
+  });
+
+  test("an image or a clip changed in place shows its new content on the next render, or is skipped while it is invalid, in a message and in an output", async () => {
+    const steps: { step: string; shown: string[][]; wanted: string[] }[] =
+      await page.evaluate(`(async () => {
+      const png = window.imageURL("image/png");
+      const other = window.imageURL("image/png", 4, 4);
+      const { data } = window.clip();
+      const longer = window.clip(0.5).data;
+      const picture = () => ({ type: "input_image", image_url: png });
+      const parts = [[picture(), window.clip()], [picture(), window.clip()]];
+      const items = [
+        { type: "message", id: "u1", role: "user", content: parts[0] },
+        { type: "function_call_output", id: "o1", call_id: "call_1", output: parts[1] },
+      ];
+      const thread = Object.assign(document.createElement("sl-chat-thread"), { verbose: true, items });
+      document.querySelector("main").replaceChildren(thread);
+      const wav = (data) => "data:audio/wav;base64," + data;
+      const steps = [];
+      const step = async (step, image, clip, wanted, render) => {
+        for (const [first, second] of parts) {
+          Object.assign(first, image);
+          Object.assign(second, clip);
+        }
+        render();
+        await thread.updateComplete;
+        steps.push({
+          step,
+          wanted,
+          shown: [...thread.shadowRoot.querySelectorAll(".content")].map((content) =>
+            [...content.querySelectorAll("img, audio")].map((media) => media.getAttribute("src"))),
+        });
+      };
+      const again = () => (thread.items = [...items]);
+      const captioned = () => (thread.captions = new Map());
+      await step("as given", {}, {}, [png, wav(data)], again);
+      await step("other data", { image_url: other }, { data: longer }, [other, wav(longer)], again);
+      await step("other data, the items untouched", { image_url: png }, { data }, [png, wav(data)], captioned);
+      await step("invalid data", { image_url: png + "!" }, { data: data + "!" }, [], again);
+      await step("valid again", { image_url: png }, { data }, [png, wav(data)], again);
+      await step("another format", {}, { format: "mp3" }, [png, "data:audio/mpeg;base64," + data], again);
+      await step("an unknown format", {}, { format: "ogg" }, [png], again);
+      await step("an image's data, under a clip's type", {}, { data: other, format: undefined }, [png], again);
+      await step("the same data, now an image", {}, { type: "input_image", image_url: other }, [png, other], again);
+      return steps;
+    })()`);
+    assert.equal(steps.length, 9);
+    for (const { step, shown, wanted } of steps) assert.deepEqual(shown, [wanted, wanted], step);
   });
 });

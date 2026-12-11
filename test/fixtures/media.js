@@ -1,8 +1,11 @@
-// The artifact viewer's media fixtures, for its specimen page and its browser tier: each a Blob,
-// built fresh for each call.
-// summary.pdf, 549 B: one 300 x 200 pt page reading "Run summary" in Helvetica. chart.png, 167 B:
-// a 160 x 90 bar chart. clip.webm, 567 B: one second of a 64 x 36 VP9 clip in one color, no audio
-// track. silence.wav is built, not stored: a quarter second of 8 kHz, 8-bit mono silence, 2,044 B.
+// The artifact viewer's and the chat thread's media fixtures, for their specimen pages and their
+// browser tiers: the viewer's each a Blob, built fresh for each call, and the thread's clips
+// base64. summary.pdf, 549 B: one 300 x 200 pt page reading "Run summary" in Helvetica. chart.png,
+// 167 B: a 160 x 90 bar chart. clip.webm, 567 B: one second of a 64 x 36 VP9 clip in one color, no
+// audio track. silence.wav is built, not stored: a quarter second of 8 kHz, 8-bit mono silence,
+// 2,044 B. silence.mp3, 864 B: 0.2 seconds of 32 kHz mono silence, MPEG-1 Layer III at 32 kbit/s.
+// The chat thread's clips are silence.mp3 and a WAV of the same silence as silence.wav, as long as
+// asked.
 // See docs/testing.md
 
 const bytes = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
@@ -58,16 +61,14 @@ export const webm = () =>
     { type: "video/webm" },
   );
 
-/** A quarter second of silence, audio/wav: a RIFF header over 2,000 unsigned 8-bit samples at
- * their midpoint, 128. */
-export const wav = () => {
-  const samples = 2000;
+const silence = (seconds) => {
   const fmtChunkSize = 16;
   const pcm = 1;
   const channels = 1;
   const sampleRate = 8000;
   const bitsPerSample = 8;
   const bytesPerFrame = (channels * bitsPerSample) / 8;
+  const samples = seconds * sampleRate;
   const view = new DataView(new ArrayBuffer(44 + samples));
   const ascii = (at, text) => [...text].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
   ascii(0, "RIFF");
@@ -83,5 +84,28 @@ export const wav = () => {
   ascii(36, "data");
   view.setUint32(40, samples, true);
   for (let i = 0; i < samples; i++) view.setUint8(44 + i, 128);
-  return new Blob([view], { type: "audio/wav" });
+  return new Uint8Array(view.buffer);
 };
+
+/** A quarter second of silence, audio/wav: a RIFF header over 2,000 unsigned 8-bit samples at
+ * their midpoint, 128. */
+export const wav = () => new Blob([silence(0.25)], { type: "audio/wav" });
+
+/** Silence of the length given, in seconds, as a WAV file's bytes in base64. */
+export const wavBase64 = (seconds) => silence(seconds).toBase64();
+
+/** A 0.2-second MP3 of silence, its bytes in base64. */
+export const mp3Base64 =
+  "//sYxAADwAABpAAAACAAADSAAAAETEFNRTQuMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV" +
+  "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FNC4wVVVVVVVV" +
+  "VVVVVVVV//sYxD2DwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV" +
+  "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FNC4w" +
+  "VVVVVVVVVVVVVVVV//sYxHsDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV" +
+  "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV" +
+  "VVVVVVVVVVVVVVVVVVVVVVVV//sYxLiDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV" +
+  "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV" +
+  "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//sYxMIDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV" +
+  "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV" +
+  "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//sYxMIDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVV" +
+  "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV" +
+  "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";

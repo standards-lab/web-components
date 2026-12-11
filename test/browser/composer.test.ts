@@ -944,6 +944,90 @@ describe("composer", { timeout: 60_000 }, () => {
     assert.equal(shown.refusals.length, 1);
   });
 
+  test("maxFileSizes limits each media type apart: an exact type wins over a type/*, whatever their order and case, maxFileSize limits a type no entry matches, and each refusal names its file's limit", async () => {
+    const specs: [string, string, number][] = [
+      ["clip.wav", "audio/wav", 3001],
+      ["exact.wav", "audio/wav", 3000],
+      ["clip.mp3", "audio/mpeg", 2001],
+      ["exact.mp3", "audio/mpeg", 2000],
+      ["photo.png", "image/png", 1001],
+      ["exact.png", "image/png", 1000],
+    ];
+    const sizes = [
+      { "audio/*": 2000, "audio/wav": 3000 },
+      { " Audio/WAV ": 3000, "AUDIO/*": 2000 },
+    ];
+    for (const maxFileSizes of sizes) {
+      const where = JSON.stringify(maxFileSizes);
+      await mount({ accept: "image/*, audio/*", maxFileSize: 1000, maxFileSizes });
+      const shown = await pick(specs);
+      assert.deepEqual(shown.files, ["exact.wav", "exact.mp3", "exact.png"], where);
+      assert.deepEqual(
+        shown.refusals,
+        [
+          "clip.wav is larger than 3 kB",
+          "clip.mp3 is larger than 2 kB",
+          "photo.png is larger than 1 kB",
+        ],
+        where,
+      );
+    }
+    const after: Attachments = await page.evaluate(`(() => {
+      Object.assign(document.querySelector("sl-composer"), { maxFileSize: 5000, maxFileSizes: { "audio/*": 9000 } });
+      return window.attachments();
+    })()`);
+    assert.deepEqual(
+      after.refusals,
+      [
+        "clip.wav is larger than 3 kB",
+        "clip.mp3 is larger than 2 kB",
+        "photo.png is larger than 1 kB",
+      ],
+      "a limit changed later leaves a refusal's own",
+    );
+  });
+
+  test("a maxFileSizes entry that isn't a positive number is no limit for the types it matches, and a value that isn't an object sets none", async () => {
+    for (const entry of [0, -1, null, "10"]) {
+      await mount({
+        accept: "image/*, audio/*",
+        maxFileSize: 10,
+        maxFileSizes: { "audio/*": 20, "audio/wav": entry },
+      });
+      const shown = await pick([
+        ["long.wav", "audio/wav", 9000],
+        ["long.mp3", "audio/mpeg", 9000],
+        ["photo.png", "image/png", 9000],
+      ]);
+      assert.deepEqual(shown.files, ["long.wav"], JSON.stringify(entry));
+      assert.deepEqual(
+        shown.refusals,
+        ["long.mp3 is larger than 20 bytes", "photo.png is larger than 10 bytes"],
+        JSON.stringify(entry),
+      );
+    }
+    for (const maxFileSizes of [null, 7, "audio/wav", []]) {
+      await mount({ accept: "audio/*", maxFileSize: 10, maxFileSizes });
+      const shown = await pick([["long.wav", "audio/wav", 9000]]);
+      assert.deepEqual(
+        [shown.files, shown.refusals],
+        [[], ["long.wav is larger than 10 bytes"]],
+        JSON.stringify(maxFileSizes),
+      );
+    }
+    await mount({ accept: "image/*, audio/*", maxFileSizes: { "audio/*": 20 } });
+    const unmatched = await pick([["photo.png", "image/png", 9000]]);
+    assert.deepEqual(unmatched.files, ["photo.png"], "no entry and no maxFileSize is no limit");
+    const attribute: boolean = await page.evaluate(`(async () => {
+      const composer = document.querySelector("sl-composer");
+      composer.setAttribute("maxfilesizes", "1");
+      composer.setAttribute("max-file-sizes", "1");
+      await composer.updateComplete;
+      return typeof composer.maxFileSizes === "object";
+    })()`);
+    assert.ok(attribute, "maxFileSizes is a property alone");
+  });
+
   test("send carries the attached files with the text, then clears the strip and its refusals; files alone don't make it sendable", async () => {
     await mount({ accept: IMAGES });
     await pick([

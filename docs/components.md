@@ -205,9 +205,23 @@ the tests measure as they do.
   skips an unknown part. An image is at most the thread's width and 24rem tall, and keeps its
   aspect. `captions`, a `Map` from an item's id to a caption, shows the caption under each of that
   item's images, such as "Not sent: a model cannot receive images". Each image reserves its
-  caption's line, so a caption set later moves nothing. It exports its item types, `ItemAction`,
-  and `ActionDetail`, holds no application state, and binds no key. It imports `./markdown.js`, so
-  its page maps marked too.
+  caption's line, so a one-line caption set later moves nothing.
+
+  A `go-ai:input_audio` part, `{type, data, format}`, shows as an audio clip in the same places.
+  Open Responses has no audio input part; this one is an extension from go-ai, the Go model client.
+  The thread shows a clip only when its `format` is `wav` or `mp3` and its `data` is the clip's
+  bytes in non-empty, padded base64, and skips any other as it skips an unknown part. Each clip
+  shows as the browser's native audio player, named "Clip", or in a function output "Clip from" its
+  call's name. The player is the browser's own size, or narrower to fit the thread, and takes the
+  same room before the clip loads as after. A clip plays only when the reader plays it, and keeps
+  playing as items are added, text streams in, or a caption is set. `clipCaptions`, a `Map` like
+  `captions`, shows a caption under each of an item's clips, while `captions` captions only its
+  images. Each clip reserves its caption's line as an image does. A clip plays from a `data:` URL,
+  so a page whose Content-Security-Policy limits media must allow `media-src data:`.
+
+  The module exports its item types, `ItemAction`, and `ActionDetail`. The thread holds no
+  application state and binds no key. The module imports `./markdown.js`, so its page maps marked
+  too.
 - `./composer.js`: `sl-composer`, a multi-line text field that grows to eight lines, and its send
   control. `min-rows` (`minRows`), 1 by default, is the fewest lines the field shows, so a host
   that sets 2 keeps a two-line placeholder from shrinking to one line as typing begins. A value
@@ -224,12 +238,18 @@ the tests measure as they do.
   types, and files pasted into the field attach too. Each attached file is a chip in a strip above
   the field, with a remove control and its name, cut by an ellipsis when longer than the strip; the
   chips wrap as a row. A file of another type, larger than `max-file-size` (`maxFileSize`) bytes,
-  or past `max-files` (`maxFiles`) files isn't attached. Its name and the reason show under the
-  strip until the next attachment or send, in a status region that a screen reader announces, a
-  repeated refusal included. `send`'s detail carries the files, `{text, files}`, and sending clears
-  the strip; files alone don't make the composer sendable without text. The app reads or sets the
-  attached files through `files`. With no `accept`, the default, the composer shows and sends as
-  it does without attachments, with `files` empty.
+  or past `max-files` (`maxFiles`) files isn't attached. `maxFileSizes`, a property with no
+  attribute, sets a limit per media type. It is an object that maps a media type or a `type/*`,
+  matched as `accept` matches, to a limit in bytes, such as `{"audio/*": 10485760}`. An exact type
+  wins over a `type/*`, and `maxFileSize` is the limit for a type that no entry matches. A type
+  whose entry isn't a positive number has no limit, not even `maxFileSize`, and a `maxFileSize` that
+  isn't a positive number is no limit either. A refused file's name and the reason, which for a size
+  names the limit that refused the file, show under the strip until the next attachment or send, in
+  a status region that a screen reader announces, a repeated refusal included. `send`'s detail
+  carries the files, `{text, files}`, and sending clears the strip; files alone don't make the
+  composer sendable without text. The app reads or sets the attached files through `files`. With no
+  `accept`, the default, the composer shows and sends as it does without attachments, with `files`
+  empty.
 - `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a person's decision for.
   Each call is a group named by its tool. Its optional `conditions`, short labels such as "Network
   on", follow in order as chips in a row that wraps between them. Each chip stays on one line and
