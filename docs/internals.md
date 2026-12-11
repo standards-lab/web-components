@@ -91,20 +91,23 @@ each sheet is laid out as it is.
 - A reasoning item's summary parts join into one run; a part with no text yet, as one just begun
   streaming, is no summary. The standalone line puts no whitespace before its kind, which would
   widen it past the summaries' marker.
-- A clip plays from a data URL rather than an object URL, so the thread has none to revoke.
-- An image's or a clip's base64 can run to many megabytes, so the thread checks it, and builds a
-  clip's URL, once, not on each render of a reply streaming beside it. It keeps, by the item's key
-  and the part's index, the strings it last read there and the URL they gave, or none, and uses that
-  URL while the part's type and strings are the same. It compares the strings rather than the part
-  objects, so a part changed in place is checked again, and one copied into a new object isn't.
-- Two references to one string compare at once, but equal copies compare character by character. So
-  each render keeps the strings it read, and a copy supplied once is compared once. The URL given to
-  Lit stays the first one, the string Lit last committed, so Lit's own comparison is at once too.
-- Each render keeps only the parts it read, so a removed item's strings are let go.
-- A playing clip stops when its element is removed or moved, or its `src` set again, so an update
-  keeps each clip's element in its place: the items render through the keyed `repeat`, and an
-  output's blank text keeps its position among the parts, so text arriving in it shifts no clip
-  after it. An item whose id changes is a new item, and its clips start again.
+- A clip plays from a data URL rather than an object URL, so the thread has no URL to revoke.
+- An image's or a clip's base64 can run to many megabytes, so the thread checks it once, and builds
+  a clip's URL once, rather than on each render of a reply streaming beside it. For each part, by
+  the item's key and the part's index, the thread keeps the part's type and strings and the URL they
+  gave, or none for a part it skips. The next render uses that URL while the type and the strings
+  are the same. The thread compares the strings rather than the part objects, so a part changed in
+  place is checked again, and one copied into a new object isn't.
+- Comparing two references to one string is immediate, but comparing equal copies reads every
+  character. Each render therefore keeps the strings it read, so a new copy is compared in full only
+  on the first render that reads it. The thread gives Lit the URL it first kept, which is the string
+  Lit last committed, so Lit's own comparison is immediate too.
+- Each render keeps only the parts it read, so the thread doesn't hold a removed item's strings.
+- A playing clip stops when its element is removed or moved, or its `src` is set again, so an update
+  keeps each clip's element in its place. The items render through the keyed `repeat`, and an
+  output's blank text keeps its position among the parts, so text arriving in it doesn't move a clip
+  after it. An item whose id changes renders as a new item, so its clips load again and a playing
+  one stops.
 
 ## Code lines
 
@@ -131,8 +134,8 @@ each sheet is laid out as it is.
   and focus is left where it is.
 - A paste that carries files attaches them and prevents the default only when it carries no plain
   text, so a paste of a spreadsheet cell, which carries both, still pastes its text.
-- A refusal for size keeps the limit its file was held to, so a limit set later, or another type's,
-  never changes what a shown refusal says.
+- A refusal for size keeps the limit that refused its file, so each refusal shown names its own
+  file's limit, and a limit changed later doesn't change it.
 - The composer empties the file picker's input after each pick, so picking the same file again
   fires `change`.
 - While attachments are offered, the composer always renders the refusals' status region, empty

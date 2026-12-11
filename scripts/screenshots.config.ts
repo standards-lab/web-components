@@ -1,11 +1,11 @@
 // The capture description web-tooling's web-screenshots bin reads for mise run screenshots: each
 // specimen page under examples/, whole in tiles; the chat thread's long code lines, wrapped and
-// kept whole under the reader's scroll, its item actions as words and as glyphs, alone and beside
-// a long unbroken line, its wide and tall images, its captioned image in a function output, its
-// clips in messages and in a function output, and an image and a clip together under captions that
-// wrap, the call decisions' conditions, and the composer at min-rows 2, with ten long-named
-// attachments, and with files refused, by one limit and by their types' own, each in its viewport
-// at 1280px and at 390px with no focus brought; the drawer's page in its viewport at a wide and a
+// kept whole under the reader's scroll, its item actions as words and as glyphs, alone and beside a
+// long unbroken line, its wide and tall images, its captioned image in a function output, its clips
+// in messages and in a function output, and an image and a clip together under captions that wrap,
+// the call decisions' conditions, and the composer at min-rows 2, with ten long-named attachments,
+// and with files refused, by one limit and by a limit per media type, each in its viewport at
+// 1280px and at 390px with no focus brought; the drawer's page in its viewport at a wide and a
 // narrow width in four states, docked and frameless, frameless and open below the dock, and its
 // modal drawer open at the wide width, then with its Close reached by Tab and its hint shown; the
 // settings' page whole, then with the Settings dialog opened by S, wide and narrow, focus in its
@@ -189,8 +189,8 @@ const focusedStates: Record<string, DescribedState[]> = {
     ["refusals", "the composer's refused files, each with its reason", "Refused:"],
     [
       "refusals-by-type",
-      "the composer's files refused by their media types' own limits",
-      "Refused by its type's own limit",
+      "the composer's files refused for size, by the general limit and by audio's own",
+      "Refused for size",
     ],
   ]),
   "call-decisions": focused("call-decisions", [

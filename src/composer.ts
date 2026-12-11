@@ -108,13 +108,13 @@ function rowsOf(value: unknown): number {
  * files attached, is not attached; its name and the reason show under the strip until the next
  * attachment or send, in a status region a screen reader announces, a repeated refusal included,
  * and which takes no room while empty. A limit that isn't a positive number, a whole one for
- * `maxFiles`, is none. `maxFileSizes` limits each media type apart: an object from a media type or
- * a `type/*`, matched as `accept` matches, to bytes, where an exact type wins over a `type/*`, an
- * entry that isn't a positive number is no limit for the types it matches, and `maxFileSize` is the
- * limit for a type no entry matches. A file refused for its size names the limit it was held to.
- * `send` carries the files with the text, and sending clears the strip; the files never make text
- * sendable alone. `files` is the attached files, which the app reads or sets, such as to restore
- * them with a draft.
+ * `maxFiles`, is none. `maxFileSizes` sets a limit per media type: an object that maps a media type
+ * or a `type/*`, matched as `accept` matches, to a limit in bytes. An exact type wins over a
+ * `type/*`, `maxFileSize` is the limit for a type no entry matches, and a type whose entry isn't a
+ * positive number has no limit, not even `maxFileSize`. A file refused for its size names the limit
+ * that refused it. `send` carries the files with the text, and sending clears the strip; the files
+ * never make text sendable alone. `files` is the attached files, which the app reads or sets, such
+ * as to restore them with a draft.
  *
  * Focus never rests on a disabled control: when the button turns disabled while it holds focus,
  * as stop activated with the field empty becomes send once the app clears busy, focus moves to the
