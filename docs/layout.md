@@ -147,7 +147,7 @@ layout each one promises.
 - A streaming status's dot pulses unless motion is reduced.
 - An image keeps the reset's block display and automatic height, held by a maximum inline size of
   its content's width and a maximum block size of 24rem, so the browser scales it within both,
-  its aspect kept, and never crops or stretches it. In a user's message it is held to the bubble.
+  keeping its aspect, and never crops or stretches it. In a user's message it is held to the bubble.
   Its caption is the elements sheet's figcaption, its line reserved by a minimum block size of one
   line, so a caption set later moves nothing below it. An image stands a paragraph's space from
   the text beside it.

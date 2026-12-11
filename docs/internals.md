@@ -105,8 +105,8 @@ each sheet is laid out as it is.
 
 ## Composer
 
-- `send()` clears the field before `send` goes out, so a listener that sets `value`, restoring the
-  draft when its send fails, keeps what it set.
+- `send()` clears the field and the files before `send` goes out, so a listener that sets `value`
+  or `files`, restoring the draft when its send fails, keeps what it set.
 - `min-rows` sets a custom property on the field that its sheet's `min-block-size` reads, so the
   field still sizes to its content above it. The native `rows` stays 1: under
   `field-sizing: content` it sizes nothing, and a placeholder counts as content, so without the
@@ -117,14 +117,13 @@ each sheet is laid out as it is.
   and focus is left where it is.
 - A paste that carries files attaches them and prevents the default only when it carries no plain
   text, so a paste of a spreadsheet cell, which carries both, still pastes its text.
-- The picker is emptied after each pick, so picking the same file again sends `change`.
-- The refusals' status region is always rendered while attachments are offered, empty and zero
-  height until a refusal, so it is in the accessibility tree before its first announcement. A
-  refusal that follows a shown one empties the region for a frame, held at its height, before
-  filling it, so a screen reader announces it even when its text repeats, and nothing below moves.
-  `updateComplete` waits for the fill.
-- `send()` clears the files with the text before `send` goes out, so a listener that restores them
-  keeps what it set.
+- The composer empties the file picker's input after each pick, so picking the same file again
+  fires `change`.
+- While attachments are offered, the composer always renders the refusals' status region, empty
+  and zero height until a refusal, so the region is in the accessibility tree before its first
+  announcement. A refusal that follows a shown one empties the region for a frame, held at its
+  height, then fills it, so a screen reader announces the refusal even when its text repeats, and
+  nothing below moves. `updateComplete` waits for the fill.
 
 ## Document list
 

@@ -199,35 +199,37 @@ the tests measure as they do.
   when it hasn't. A message with no id, or none in the map, shows no actions, and an action whose
   name, label, or accessible name isn't non-empty text, or whose icon isn't text, is skipped. An
   `input_image` part, `{type, image_url, detail?}`, in a message or among a function output's
-  parts, shows as an image in its place among the text, named "Image", or in an output "Image from"
-  its call's name, only when its `image_url` is a base64 data URL of a PNG, JPEG, GIF, or WebP
-  image; any other, such as an http URL or an SVG, is skipped as an unknown part is. An image is at
-  most the thread's width and 24rem tall, its aspect kept. `captions`, a `Map` from an item's id
-  to a caption, shows the caption under each of that item's images, such as "Not sent: a model
-  cannot receive images"; each image reserves its caption's line, so a caption set later moves
-  nothing. It exports its item types, `ItemAction`, and `ActionDetail`, holds no application
-  state, and binds no key. It imports `./markdown.js`, so its page maps marked too.
+  parts, shows as an image in its place among the text, named "Image", or in a function output
+  "Image from" its call's name. The thread shows it only when its `image_url` is a base64 data URL
+  of a PNG, JPEG, GIF, or WebP image, and skips any other, such as an http URL or an SVG, as it
+  skips an unknown part. An image is at most the thread's width and 24rem tall, and keeps its
+  aspect. `captions`, a `Map` from an item's id to a caption, shows the caption under each of that
+  item's images, such as "Not sent: a model cannot receive images". Each image reserves its
+  caption's line, so a caption set later moves nothing. It exports its item types, `ItemAction`,
+  and `ActionDetail`, holds no application state, and binds no key. It imports `./markdown.js`, so
+  its page maps marked too.
 - `./composer.js`: `sl-composer`, a multi-line text field that grows to eight lines, and its send
   control. `min-rows` (`minRows`), 1 by default, is the fewest lines the field shows, so a host
   that sets 2 keeps a two-line placeholder from shrinking to one line as typing begins. A value
   that isn't a whole number of one or more counts as one, and a value above eight counts as eight.
-  A stop control replaces the send control while `busy`. The composer dispatches `send` with the
-  text, then clears the field, and dispatches `stop` when the stop control is activated. Its
+  A stop control replaces the send control while `busy`. The composer clears the field and the
+  files, then dispatches `send` with them, and dispatches `stop` when the stop control is activated. Its
   `send()` does what activating send does, so an app that sends on a key calls it; the composer
   binds no key. `label`, "Message" by default, names the field, and the optional `description`
   describes it, each in a visually hidden element, so a placeholder in glyphs, such as "↵ to send
   · ⇧↵ for a newline", can be said in words, such as "Enter to send, Shift+Enter for a newline";
-  empty, the field has no description. While `accept`, a comma-separated list of media types, names
-  one, the composer takes files of those types as attachments: an attach control before the field,
-  a paperclip glyph button named "Attach files", opens the native file picker limited to them, and
-  files pasted into the field attach too. Each attached file is a chip in a strip above the field,
-  its name cut with an ellipsis when longer than the strip, with a remove control; the chips wrap as
-  a row. A file of another type, larger than `max-file-size` (`maxFileSize`) bytes, or past
-  `max-files` (`maxFiles`) files, isn't attached, and its name and reason show under the strip
-  until the next attachment or send. `send`'s detail carries the files, `{text, files}`, and
-  sending clears the strip; files alone don't make the text sendable. `files` is the attached
-  files, which the app reads or sets. With no `accept`, the default, the composer shows and sends
-  as without attachments, `files` empty.
+  empty, the field has no description. While `accept`, a comma-separated list of media types, where
+  `type/*` matches every subtype, names one, the composer takes files of those types as attachments. An attach control before the field,
+  a paperclip glyph button named "Attach files", opens the native file picker limited to those
+  types, and files pasted into the field attach too. Each attached file is a chip in a strip above
+  the field, with a remove control and its name, cut by an ellipsis when longer than the strip; the
+  chips wrap as a row. A file of another type, larger than `max-file-size` (`maxFileSize`) bytes,
+  or past `max-files` (`maxFiles`) files isn't attached. Its name and the reason show under the
+  strip until the next attachment or send, in a status region that a screen reader announces, a
+  repeated refusal included. `send`'s detail carries the files, `{text, files}`, and sending clears
+  the strip; files alone don't make the composer sendable without text. The app reads or sets the
+  attached files through `files`. With no `accept`, the default, the composer shows and sends as
+  it does without attachments, with `files` empty.
 - `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a person's decision for.
   Each call is a group named by its tool. Its optional `conditions`, short labels such as "Network
   on", follow in order as chips in a row that wraps between them. Each chip stays on one line and
