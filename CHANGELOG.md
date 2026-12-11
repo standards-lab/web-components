@@ -4,6 +4,16 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The repository's tooling returns to chrome-headless-shell 159.0.8154.59, Chrome for Testing's
+  Stable release, from 160.0.8195.19, a release ahead of Stable.
+- `pnpm-lock.yaml` takes cross-spawn 7.1.2 and minimatch 11.0.12, which clear the advisories
+  published against 7.0.6 and 11.0.9. Only ESLint's tooling depends on either package, so neither
+  reaches a consumer.
+
 ## [0.10.0] - 2026-12-11
 
 This minor release adds image parts to the chat thread and attachments to the composer; a consumer
@@ -347,6 +357,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.10.0]: https://github.com/standards-lab/web-components/releases/tag/v0.10.0
 [0.9.0]: https://github.com/standards-lab/web-components/releases/tag/v0.9.0
 [0.8.0]: https://github.com/standards-lab/web-components/releases/tag/v0.8.0
 [0.7.0]: https://github.com/standards-lab/web-components/releases/tag/v0.7.0
