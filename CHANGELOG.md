@@ -4,6 +4,36 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] - 2026-12-11
+
+This minor release adds image parts to the chat thread and attachments to the composer; a consumer
+that sends no image part and sets neither `captions` nor `accept` sees the elements as before, and
+one that reads only `send`'s `text` reads it as before.
+
+### Added
+
+- `sl-chat-thread` renders `input_image` parts, `{type, image_url, detail?}`, exported as
+  `InputImagePart`, in a message's content and among a function output's parts, where each run of
+  text parts joins into one block between the images. An image shows only when its `image_url` is
+  a base64 data URL of a PNG, JPEG, GIF, or WebP image; any other, such as an http URL, an SVG, or a
+  text data URL, is skipped as an unknown part is. An image is at most the thread's width and 24rem
+  tall, its aspect kept, never cropped or stretched, and is named "Image", or in an output "Image
+  from" its call's name. `captions`, a `Map` from an item's id to a caption, shows the caption under
+  each of that item's images; each image reserves its caption's line, so a caption set later moves
+  nothing. The specimen shows a 4000×300 and a 300×4000 image in a user's message and a reply, a
+  captioned image in a function output and in a user's message, and three skipped images.
+- `sl-composer` takes attachments while `accept`, a comma-separated list of media types, names one.
+  An attach control before the field, a paperclip glyph button named "Attach files", opens the
+  native file picker limited to those types, and files pasted into the field attach too. Each file
+  is a chip in a strip above the field, its name cut with an ellipsis, with a remove control named
+  for the file; the chips wrap. A file of another type, larger than `max-file-size` (`maxFileSize`)
+  bytes, or past `max-files` (`maxFiles`) files isn't attached, and its name and reason show under
+  the strip. `send`'s detail, `SendDetail`, gains `files`, the attached files in order, and sending
+  clears the strip; files alone don't make the text sendable. `files` is the attached files, which
+  the app reads or sets. The composer binds no key. The specimen shows the attach control, three
+  attachments, ten attachments with 200-character names, refused files, and a disabled composer
+  with an attachment.
+
 ## [0.9.0] - 2026-12-09
 
 This minor release adds one optional property and one event; a consumer that doesn't set the

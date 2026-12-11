@@ -20,9 +20,9 @@ and the components share one copy of each, and a restyle of the foundation's she
 name reaches the components' shadow roots too. Install all three by their tags:
 
 ```
-pnpm add github:standards-lab/web-components#v0.9.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
-bun add github:standards-lab/web-components#v0.9.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
-npm install --allow-git=root github:standards-lab/web-components#v0.9.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+pnpm add github:standards-lab/web-components#v0.10.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+bun add github:standards-lab/web-components#v0.10.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+npm install --allow-git=root github:standards-lab/web-components#v0.10.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
 ```
 
 npm 12 refuses git dependencies unless `--allow-git` allows them; `root` allows the ones the
