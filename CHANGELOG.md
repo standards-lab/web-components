@@ -35,6 +35,8 @@ sees the elements as before.
 
 ### Changed
 
+- `sl-chat-thread` checks an image's data URL when it first shows the image and when the URL
+  changes, not on every render, so a reply streams beside large images without the delay.
 - The repository's tooling returns to chrome-headless-shell 159.0.8154.59, Chrome for Testing's
   Stable release, from 160.0.8195.19, a release ahead of Stable.
 - `pnpm-lock.yaml` takes cross-spawn 7.1.2 and minimatch 11.0.12, which clear the advisories

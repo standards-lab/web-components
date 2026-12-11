@@ -2584,4 +2584,52 @@ describe("chat thread", { timeout: 60_000 }, () => {
     assert.equal(steps.length, 5);
     assert.deepEqual(loads, [], "no clip reloads");
   });
+
+  test("an image or a clip changed in place shows its new content on the next render, or is skipped while it is invalid, in a message and in an output", async () => {
+    const steps: { step: string; shown: string[][]; wanted: string[] }[] =
+      await page.evaluate(`(async () => {
+      const png = window.imageURL("image/png");
+      const other = window.imageURL("image/png", 4, 4);
+      const { data } = window.clip();
+      const longer = window.clip(0.5).data;
+      const picture = () => ({ type: "input_image", image_url: png });
+      const parts = [[picture(), window.clip()], [picture(), window.clip()]];
+      const items = [
+        { type: "message", id: "u1", role: "user", content: parts[0] },
+        { type: "function_call_output", id: "o1", call_id: "call_1", output: parts[1] },
+      ];
+      const thread = Object.assign(document.createElement("sl-chat-thread"), { verbose: true, items });
+      document.querySelector("main").replaceChildren(thread);
+      const wav = (data) => "data:audio/wav;base64," + data;
+      const steps = [];
+      const step = async (step, image, clip, wanted, render) => {
+        for (const [first, second] of parts) {
+          Object.assign(first, image);
+          Object.assign(second, clip);
+        }
+        render();
+        await thread.updateComplete;
+        steps.push({
+          step,
+          wanted,
+          shown: [...thread.shadowRoot.querySelectorAll(".content")].map((content) =>
+            [...content.querySelectorAll("img, audio")].map((media) => media.getAttribute("src"))),
+        });
+      };
+      const again = () => (thread.items = [...items]);
+      const captioned = () => (thread.captions = new Map());
+      await step("as given", {}, {}, [png, wav(data)], again);
+      await step("other data", { image_url: other }, { data: longer }, [other, wav(longer)], again);
+      await step("other data, the items untouched", { image_url: png }, { data }, [png, wav(data)], captioned);
+      await step("invalid data", { image_url: png + "!" }, { data: data + "!" }, [], again);
+      await step("valid again", { image_url: png }, { data }, [png, wav(data)], again);
+      await step("another format", {}, { format: "mp3" }, [png, "data:audio/mpeg;base64," + data], again);
+      await step("an unknown format", {}, { format: "ogg" }, [png], again);
+      await step("an image's data, under a clip's type", {}, { data: other, format: undefined }, [png], again);
+      await step("the same data, now an image", {}, { type: "input_image", image_url: other }, [png, other], again);
+      return steps;
+    })()`);
+    assert.equal(steps.length, 9);
+    for (const { step, shown, wanted } of steps) assert.deepEqual(shown, [wanted, wanted], step);
+  });
 });

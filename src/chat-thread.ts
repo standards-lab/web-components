@@ -27,7 +27,6 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from "lit";
-import { guard } from "lit/directives/guard.js";
 import { repeat } from "lit/directives/repeat.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
@@ -212,6 +211,15 @@ function playable(part: InputAudioPart): boolean {
   );
 }
 
+type MediaPart = InputImagePart | InputAudioPart;
+
+type Checked = { type: string; source: unknown; format: unknown; url: string | undefined };
+
+function urlOf(part: MediaPart): string | undefined {
+  if (part.type === "input_image") return pictured(part) ? part.image_url : undefined;
+  return playable(part) ? `data:${CLIP_TYPES.get(part.format)};base64,${part.data}` : undefined;
+}
+
 function filled(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
 }
@@ -363,6 +371,10 @@ export class ChatThread extends LitElement {
   /** Whether reasoning, function calls, and their outputs show; reflected to `verbose`. */
   declare verbose: boolean;
 
+  #checked = new Map<string, Checked>();
+
+  #before = new Map<string, Checked>();
+
   #follow = false;
 
   #height = 0;
@@ -501,24 +513,33 @@ export class ChatThread extends LitElement {
     return html`<figcaption class="caption">${filled(caption) ? caption : ""}</figcaption>`;
   }
 
-  #image(part: InputImagePart, id: string | undefined, alt: string) {
-    return html`<figure class="media image">
-      <img src=${part.image_url} alt=${alt} />
-      ${this.#caption(this.captions, id)}
-    </figure>`;
+  #url(key: string, part: MediaPart): string | undefined {
+    const { type } = part;
+    const [source, format] =
+      part.type === "input_image" ? [part.image_url, undefined] : [part.data, part.format];
+    const before = this.#before.get(key);
+    const same = before?.type === type && before.format === format && before.source === source;
+    const url = same ? before.url : urlOf(part);
+    this.#checked.set(key, { type, source, format, url });
+    return url;
   }
 
-  #clip({ data, format }: InputAudioPart, id: string | undefined, name: string) {
-    const url = guard([data, format], () => `data:${CLIP_TYPES.get(format)};base64,${data}`);
+  #media(type: MediaPart["type"], url: string, id: string | undefined, from = "") {
+    if (type === "input_image") {
+      return html`<figure class="media image">
+        <img src=${url} alt=${`Image${from}`} />
+        ${this.#caption(this.captions, id)}
+      </figure>`;
+    }
     return html`<figure class="media clip">
-      <audio controls src=${url} aria-label=${name}></audio>
+      <audio controls src=${url} aria-label=${`Clip${from}`}></audio>
       ${this.#caption(this.clipCaptions, id)}
     </figure>`;
   }
 
-  #message(item: MessageItem) {
+  #message(item: MessageItem, key: string) {
     const role = item.role === "user" ? "User" : "Assistant";
-    const parts = (item.content ?? []).map((part) => {
+    const parts = (item.content ?? []).map((part, index) => {
       switch (part?.type) {
         case "input_text":
           return html`<div class="markdown">${markdown(part.text ?? "", { breaks: true, codeLines: true })}</div>`;
@@ -529,9 +550,10 @@ export class ChatThread extends LitElement {
             <strong class="label">Refusal</strong> <span>${part.refusal}</span>
           </p>`;
         case "input_image":
-          return pictured(part) ? this.#image(part, item.id, "Image") : nothing;
-        case "go-ai:input_audio":
-          return playable(part) ? this.#clip(part, item.id, "Clip") : nothing;
+        case "go-ai:input_audio": {
+          const url = this.#url(`${key}/${index}`, part);
+          return url ? this.#media(part.type, url, item.id) : nothing;
+        }
         default:
           return nothing;
       }
@@ -607,31 +629,25 @@ export class ChatThread extends LitElement {
     );
   }
 
-  #output(item: FunctionCallOutputItem, name: string | undefined) {
+  #output(item: FunctionCallOutputItem, name: string | undefined, key: string) {
     const parts =
       typeof item.output === "string"
         ? [{ type: "input_text" as const, text: item.output }]
         : (item.output ?? []);
-    const blocks: (string[] | InputImagePart | InputAudioPart)[] = [];
-    for (const part of parts) {
+    const blocks: (string[] | { type: MediaPart["type"]; url: string })[] = [];
+    for (const [index, part] of parts.entries()) {
       const last = blocks.at(-1);
       if (part?.type === "input_text") {
         if (Array.isArray(last)) last.push(part.text);
         else blocks.push([part.text]);
-      } else if (
-        (part?.type === "input_image" && pictured(part)) ||
-        (part?.type === "go-ai:input_audio" && playable(part))
-      ) {
-        blocks.push(part);
+      } else if (part?.type === "input_image" || part?.type === "go-ai:input_audio") {
+        const url = this.#url(`${key}/${index}`, part);
+        if (url) blocks.push({ type: part.type, url });
       }
     }
     const from = name ? ` from ${name}` : "";
     const body = blocks.map((block) => {
-      if (!Array.isArray(block)) {
-        return block.type === "input_image"
-          ? this.#image(block, item.id, `Image${from}`)
-          : this.#clip(block, item.id, `Clip${from}`);
-      }
+      if (!Array.isArray(block)) return this.#media(block.type, block.url, item.id, from);
       const text = block.join("\n");
       return text.trim() ? html`<pre class="code-lines">${pretty(text)}</pre>` : nothing;
     });
@@ -678,6 +694,8 @@ export class ChatThread extends LitElement {
   }
 
   render() {
+    this.#before = this.#checked;
+    this.#checked = new Map();
     const names = new Map<string, string>();
     const shown: { key: string; kind: string; view: TemplateResult }[] = [];
     (this.items ?? []).forEach((item, index) => {
@@ -685,7 +703,7 @@ export class ChatThread extends LitElement {
       switch (item?.type) {
         case "message":
           if (item.role === "user" || item.role === "assistant") {
-            shown.push({ key, kind: item.role, view: this.#message(item) });
+            shown.push({ key, kind: item.role, view: this.#message(item, key) });
           }
           return;
         case "reasoning":
@@ -697,7 +715,11 @@ export class ChatThread extends LitElement {
           return;
         case "function_call_output":
           if (this.verbose) {
-            shown.push({ key, kind: "verbose", view: this.#output(item, names.get(item.call_id)) });
+            shown.push({
+              key,
+              kind: "verbose",
+              view: this.#output(item, names.get(item.call_id), key),
+            });
           }
           return;
         case "subagent_result":
@@ -705,6 +727,7 @@ export class ChatThread extends LitElement {
           return;
       }
     });
+    this.#before = new Map();
     return html`<div class="frame scroll-frame" tabindex="0" role="region" aria-label="Conversation">
       ${
         shown.length

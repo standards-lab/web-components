@@ -91,9 +91,16 @@ each sheet is laid out as it is.
 - A reasoning item's summary parts join into one run; a part with no text yet, as one just begun
   streaming, is no summary. The standalone line puts no whitespace before its kind, which would
   widen it past the summaries' marker.
-- A clip plays from a data URL rather than an object URL, so the thread has none to revoke. Lit's
-  `guard` builds the URL again only when the clip's data or format changes, so a reply streaming
-  beside a clip of many megabytes copies none of them.
+- A clip plays from a data URL rather than an object URL, so the thread has none to revoke.
+- An image's or a clip's base64 can run to many megabytes, so the thread checks it, and builds a
+  clip's URL, once, not on each render of a reply streaming beside it. It keeps, by the item's key
+  and the part's index, the strings it last read there and the URL they gave, or none, and uses that
+  URL while the part's type and strings are the same. It compares the strings rather than the part
+  objects, so a part changed in place is checked again, and one copied into a new object isn't.
+- Two references to one string compare at once, but equal copies compare character by character. So
+  each render keeps the strings it read, and a copy supplied once is compared once. The URL given to
+  Lit stays the first one, the string Lit last committed, so Lit's own comparison is at once too.
+- Each render keeps only the parts it read, so a removed item's strings are let go.
 - A playing clip stops when its element is removed or moved, or its `src` set again, so an update
   keeps each clip's element in its place: the items render through the keyed `repeat`, and an
   output's blank text keeps its position among the parts, so text arriving in it shifts no clip
