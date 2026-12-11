@@ -34,6 +34,11 @@ one that reads only `send`'s `text` reads it as before.
   attachments, ten attachments with 200-character names, refused files, and a disabled composer
   with an attachment.
 
+### Changed
+
+- The repository's tooling takes pnpm 12.29.0, `@types/node` 26.6.12, and eslint-plugin-import-x
+  4.20.0.
+
 ## [0.9.0] - 2026-12-09
 
 This minor release adds one optional property and one event; a consumer that doesn't set the
