@@ -91,6 +91,13 @@ each sheet is laid out as it is.
 - A reasoning item's summary parts join into one run; a part with no text yet, as one just begun
   streaming, is no summary. The standalone line puts no whitespace before its kind, which would
   widen it past the summaries' marker.
+- A clip plays from a data URL rather than an object URL, so the thread has none to revoke. Lit's
+  `guard` builds the URL again only when the clip's data or format changes, so a reply streaming
+  beside a clip of many megabytes copies none of them.
+- A playing clip stops when its element is removed or moved, or its `src` set again, so an update
+  keeps each clip's element in its place: the items render through the keyed `repeat`, and an
+  output's blank text keeps its position among the parts, so text arriving in it shifts no clip
+  after it. An item whose id changes is a new item, and its clips start again.
 
 ## Code lines
 
@@ -117,6 +124,8 @@ each sheet is laid out as it is.
   and focus is left where it is.
 - A paste that carries files attaches them and prevents the default only when it carries no plain
   text, so a paste of a spreadsheet cell, which carries both, still pastes its text.
+- A refusal for size keeps the limit its file was held to, so a limit set later, or another type's,
+  never changes what a shown refusal says.
 - The composer empties the file picker's input after each pick, so picking the same file again
   fires `change`.
 - While attachments are offered, the composer always renders the refusals' status region, empty

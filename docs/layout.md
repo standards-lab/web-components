@@ -151,6 +151,9 @@ layout each one promises.
   Its caption is the elements sheet's figcaption, its line reserved by a minimum block size of one
   line, so a one-line caption set later moves nothing below it. An image stands a paragraph's space from
   the text beside it.
+- A clip's player keeps the browser's own size, which holds before its metadata loads, as a block
+  held by a maximum inline size of its content's width, so in a user's bubble at 390px it narrows
+  rather than widens the thread. Its caption's line and the space around it are an image's.
 
 ## Drawer
 

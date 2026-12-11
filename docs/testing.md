@@ -108,8 +108,9 @@ the behavior and layout each one holds to.
 
 ## Artifact viewer
 
-- The media fixtures in `test/fixtures/media.js` hold their bytes as base64, since the static
-  server serves only `.html`, `.js`, and `.css`; each is small enough to keep in source.
+- The media fixtures in `test/fixtures/media.js`, which the chat thread's clips share, hold their
+  bytes as base64, since the static server serves only `.html`, `.js`, and `.css`; each is small
+  enough to keep in source.
 - The binary content is a PNG, since its signature holds U+001A, a control character text never
   holds.
 - chrome-headless-shell has no PDF viewer plugin, so a PDF's pages never render under test; the PDF
@@ -124,6 +125,8 @@ the behavior and layout each one holds to.
   frames after the click; a smooth scroll still under way would read short of the end, so these
   reads show the scroll is instant. Reduced motion only makes a scroll less smooth, so the
   instant-scroll cases run with motion allowed.
+- The browser refuses `play()` until a page has had a user's gesture, so the playing clips' case
+  grants one over CDP first. Its clips are a minute long, so none ends while the case runs.
 
 ## Drawer
 

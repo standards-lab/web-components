@@ -1490,7 +1490,7 @@ describe("components", { timeout: 60_000 }, () => {
         const box = thread.getBoundingClientRect();
         const frame = root.querySelector(".frame");
         const parts = [...root.querySelectorAll(
-          ".frame, ol, li, article, details, summary, .meta, .actions, button, .content, pre, table, p")];
+          ".frame, ol, li, article, details, summary, .meta, .actions, button, .content, pre, table, p, figure, img, audio, figcaption")];
         return {
           narrow: thread.closest(".narrow") !== null,
           items: thread.items.length,
@@ -1530,8 +1530,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        104,
-        `${profile}: 50 states twice, the three fits, and the focus state`,
+        112,
+        `${profile}: 54 states twice, the three fits, and the focus state`,
       );
       const wrapped = (narrow: boolean) =>
         shown.filter((thread) => thread.narrow === narrow).flatMap((thread) => thread.wrapped);
@@ -1645,8 +1645,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        36,
-        `${profile}: sixteen states twice, the three fits, and the focus state`,
+        38,
+        `${profile}: seventeen states twice, the three fits, and the focus state`,
       );
       assert.equal(
         shown.filter(({ scrolls }) => scrolls).length,

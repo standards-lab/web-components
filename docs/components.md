@@ -205,7 +205,18 @@ the tests measure as they do.
   skips an unknown part. An image is at most the thread's width and 24rem tall, and keeps its
   aspect. `captions`, a `Map` from an item's id to a caption, shows the caption under each of that
   item's images, such as "Not sent: a model cannot receive images". Each image reserves its
-  caption's line, so a caption set later moves nothing. It exports its item types, `ItemAction`,
+  caption's line, so a caption set later moves nothing. A `go-ai:input_audio` part,
+  `{type, data, format}`, go-ai's client extension of Open Responses, shows in the same places as
+  the browser's native audio player, named "Clip", or in a function output "Clip from" its call's
+  name. The thread shows it only when its `format` is `wav` or `mp3` and its `data` is the clip's
+  bytes in non-empty, padded base64, and skips any other as it skips an unknown part. A clip plays
+  only when the reader plays it, and a playing clip plays on as items are added, text streams in,
+  or a caption is set. Its player is the browser's own size, or narrower to fit the thread, and
+  takes the same room before the clip loads as after. `clipCaptions`, a `Map` like `captions`,
+  shows a caption under each of an item's clips, and `captions` captions its images alone, so an
+  item with both kinds shows each its own; each clip reserves its caption's line as an image does.
+  A clip plays from a `data:` URL, so a page whose Content-Security-Policy limits media must allow
+  `media-src data:`. It exports its item types, `ItemAction`,
   and `ActionDetail`, holds no application state, and binds no key. It imports `./markdown.js`, so
   its page maps marked too.
 - `./composer.js`: `sl-composer`, a multi-line text field that grows to eight lines, and its send
@@ -224,7 +235,12 @@ the tests measure as they do.
   types, and files pasted into the field attach too. Each attached file is a chip in a strip above
   the field, with a remove control and its name, cut by an ellipsis when longer than the strip; the
   chips wrap as a row. A file of another type, larger than `max-file-size` (`maxFileSize`) bytes,
-  or past `max-files` (`maxFiles`) files isn't attached. Its name and the reason show under the
+  or past `max-files` (`maxFiles`) files isn't attached. `maxFileSizes`, a property with no
+  attribute, limits each media type apart: an object from a media type or a `type/*`, matched as
+  `accept` matches, to bytes, such as `{"audio/*": 10485760}`. An exact type wins over a `type/*`,
+  and `maxFileSize` is the limit for a type that no entry matches. An entry that isn't a positive
+  number is no limit for the types it matches, as such a `maxFileSize` is none. A file refused for
+  its size names the limit it was held to. A refused file's name and the reason show under the
   strip until the next attachment or send, in a status region that a screen reader announces, a
   repeated refusal included. `send`'s detail carries the files, `{text, files}`, and sending clears
   the strip; files alone don't make the composer sendable without text. The app reads or sets the
