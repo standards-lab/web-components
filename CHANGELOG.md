@@ -8,10 +8,11 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 
 ### Changed
 
-- The repository's tooling takes chrome-headless-shell 159.0.8154.59, Chrome for Testing's Stable
-  release, in place of 160.0.8195.19, which is ahead of it.
-- The lock takes cross-spawn 7.1.2 and minimatch 11.0.12, past their published advisories. Both are
-  indirect, through ESLint's tooling, and reach no consumer.
+- The repository's tooling returns to chrome-headless-shell 159.0.8154.59, Chrome for Testing's
+  Stable release, from 160.0.8195.19, a release ahead of Stable.
+- `pnpm-lock.yaml` takes cross-spawn 7.1.2 and minimatch 11.0.12, which clear the advisories
+  published against 7.0.6 and 11.0.9. Only ESLint's tooling depends on either package, so neither
+  reaches a consumer.
 
 ## [0.10.0] - 2026-12-11
 
@@ -356,6 +357,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.10.0]: https://github.com/standards-lab/web-components/releases/tag/v0.10.0
 [0.9.0]: https://github.com/standards-lab/web-components/releases/tag/v0.9.0
 [0.8.0]: https://github.com/standards-lab/web-components/releases/tag/v0.8.0
 [0.7.0]: https://github.com/standards-lab/web-components/releases/tag/v0.7.0
