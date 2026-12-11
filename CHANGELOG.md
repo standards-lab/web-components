@@ -4,7 +4,34 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.11.0] - 2026-12-11
+
+This minor release adds audio clips to the chat thread and a size limit per media type to the
+composer; a consumer that sends no audio part and sets neither `clipCaptions` nor `maxFileSizes`
+sees the elements as before.
+
+### Added
+
+- `sl-chat-thread` renders `go-ai:input_audio` parts, `{type, data, format}`, go-ai's client
+  extension of Open Responses, exported as `InputAudioPart`, in a message's content and among a
+  function output's parts. Each shows as the browser's native audio player, which plays only when
+  the reader plays it. The thread shows a clip only when its `format` is `wav` or `mp3` and its
+  `data` is non-empty, padded base64, and skips any other as it skips an unknown part. A clip is
+  named "Clip", or in a function output "Clip from" its call's name. Its player is never wider than
+  the thread, or its bubble in a user's message, and takes the same room before the clip loads as
+  after. A playing clip plays on as items are added, text streams in, or a caption is set.
+  `clipCaptions`, a `Map` from an item's id to a caption, shows the caption under each of that
+  item's clips, and `captions` still captions its images alone. Each clip reserves one line for its
+  caption, so a one-line caption set later moves nothing. A page whose Content-Security-Policy
+  limits media must allow `media-src data:`. The specimen shows clips in a user's message and a
+  reply, a captioned clip in a function output, an image and a clip together under captions that
+  wrap, and three skipped clips.
+- `sl-composer` takes a size limit per media type. `maxFileSizes`, a property with no attribute, is
+  an object from a media type or a `type/*`, matched as `accept` matches, to bytes. An exact type
+  wins over a `type/*`, and `maxFileSize` is the limit for a type that no entry matches. An entry
+  that isn't a positive number is no limit for the types it matches. A file refused for its size
+  names the limit it was held to. The specimen shows an image and a clip, each refused by its own
+  limit.
 
 ### Changed
 
@@ -357,6 +384,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.11.0]: https://github.com/standards-lab/web-components/releases/tag/v0.11.0
 [0.10.0]: https://github.com/standards-lab/web-components/releases/tag/v0.10.0
 [0.9.0]: https://github.com/standards-lab/web-components/releases/tag/v0.9.0
 [0.8.0]: https://github.com/standards-lab/web-components/releases/tag/v0.8.0
