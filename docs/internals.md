@@ -115,6 +115,11 @@ each sheet is laid out as it is.
 - A disabled control keeps focus and takes no keys, so when the button turns disabled while it holds
   focus, focus moves to the field; while the composer is disabled the field takes no focus either,
   and focus is left where it is.
+- A paste that carries files attaches them and prevents the default only when it carries no plain
+  text, so a paste of a spreadsheet cell, which carries both, still pastes its text.
+- The picker is emptied after each pick, so picking the same file again sends `change`.
+- `send()` clears the files with the text before `send` goes out, so a listener that restores them
+  keeps what it set.
 
 ## Document list
 

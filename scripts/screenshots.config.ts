@@ -1,15 +1,16 @@
 // The capture description web-tooling's web-screenshots bin reads for mise run screenshots: each
 // specimen page under examples/, whole in tiles; the chat thread's long code lines, wrapped and
 // kept whole under the reader's scroll, its item actions as words and as glyphs, alone and beside a
-// long unbroken line, the call decisions' conditions, and the composer at min-rows 2, each in its
-// viewport at 1280px and at 390px with no focus brought; the drawer's page in its viewport at a
-// wide and a narrow width in four states, docked and frameless, frameless and open below the dock,
-// and its modal drawer open at the wide width, then with its Close reached by Tab and its hint
-// shown; the settings' page whole, then with the Settings dialog opened by S, wide and narrow,
-// focus in its rows; the shortcuts' page whole, then with the Help dialog opened by ?, its Close
-// reached by Tab and its hint shown; the palette, space, and type facets at the foundation's
-// defaults; --all's profiles; each page's registered profiles; and the repository served as the
-// browser tier serves it.
+// long unbroken line, its wide and tall images, and its captioned image in a function output, the
+// call decisions' conditions, and the composer at min-rows 2, with ten long-named attachments, and
+// with refused files, each in its viewport at 1280px and at 390px with no focus brought; the
+// drawer's page in its viewport at a wide and a narrow width in four states, docked and frameless,
+// frameless and open below the dock, and its modal drawer open at the wide width, then with its
+// Close reached by Tab and its hint shown; the settings' page whole, then with the Settings dialog
+// opened by S, wide and narrow, focus in its rows; the shortcuts' page whole, then with the Help
+// dialog opened by ?, its Close reached by Tab and its hint shown; the palette, space, and type
+// facets at the foundation's defaults; --all's profiles; each page's registered profiles; and the
+// repository served as the browser tier serves it.
 
 import type {
   DescribedPage,
@@ -158,9 +159,21 @@ const focusedStates: Record<string, DescribedState[]> = {
       "the chat thread's item actions as glyphs beside a long unbroken line",
       "Item actions as glyphs beside",
     ],
+    ["images", "the chat thread's 4000×300 and 300×4000 images", "Images: a 4000×300"],
+    [
+      "image-caption",
+      "the chat thread's captioned image in a function output",
+      "A captioned image in a function output",
+    ],
   ]),
   composer: focused("composer", [
     ["min-rows", "the composer at min-rows 2, empty and typed", "min-rows 2, empty"],
+    [
+      "attachments-long",
+      "the composer's ten attachments with 200-character names",
+      "Ten attachments",
+    ],
+    ["refusals", "the composer's refused files, each with its reason", "Refused:"],
   ]),
   "call-decisions": focused("call-decisions", [
     ["conditions", "the call decisions' conditions", "A call with a condition"],

@@ -6,6 +6,9 @@ import type { Browser, Page } from "@standards-lab/web-tooling/browser.js";
 import { serve } from "@standards-lab/web-tooling/server.js";
 import type { Server } from "@standards-lab/web-tooling/server.js";
 
+import paperclip from "@standards-lab/web-icons/octicon/paperclip-16";
+
+import { glyphButton } from "./support/glyph-button.ts";
 import { served } from "./support/served.ts";
 
 interface Shown {
@@ -93,6 +96,50 @@ describe("composer", { timeout: 60_000 }, () => {
         action.click();
         return window.read();
       };
+      window.file = (name, type, size = 8) => new File([new Uint8Array(size)], name, { type });
+      window.files = (specs) => specs.map(([name, type, size]) => window.file(name, type, size));
+      window.pick = async (specs) => {
+        const composer = document.querySelector("sl-composer");
+        const picker = composer.shadowRoot.querySelector("input[type=file]");
+        const transfer = new DataTransfer();
+        for (const file of window.files(specs)) transfer.items.add(file);
+        picker.files = transfer.files;
+        picker.dispatchEvent(new Event("change", { bubbles: true }));
+        return window.attachments();
+      };
+      window.paste = async (specs, text) => {
+        const composer = document.querySelector("sl-composer");
+        const field = composer.shadowRoot.querySelector("textarea");
+        const transfer = new DataTransfer();
+        for (const file of window.files(specs)) transfer.items.add(file);
+        if (text !== undefined) transfer.setData("text/plain", text);
+        const event = new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true, composed: true });
+        field.dispatchEvent(event);
+        return { prevented: event.defaultPrevented, ...(await window.attachments()) };
+      };
+      window.attachments = async () => {
+        const composer = document.querySelector("sl-composer");
+        await composer.updateComplete;
+        const root = composer.shadowRoot;
+        const text = (element) => element.textContent.replace(/\\s+/g, " ").trim();
+        const strip = root.querySelector(".attachments");
+        return {
+          files: (composer.files ?? []).map((file) => file.name),
+          attach: root.querySelector(".attach")?.getAttribute("aria-label") ?? null,
+          picker: root.querySelector("input[type=file]")?.accept ?? null,
+          strip: strip?.getAttribute("aria-label") ?? null,
+          chips: [...root.querySelectorAll(".attachment")].map((chip) => ({
+            name: text(chip.querySelector(".name")),
+            title: chip.querySelector(".name").title,
+            remove: chip.querySelector(".remove").getAttribute("aria-label"),
+            disabled: chip.querySelector(".remove").disabled,
+          })),
+          refusals: [...root.querySelectorAll(".refusal")].map(text),
+          status: root.querySelector(".refusals")?.getAttribute("role") ?? null,
+          shown: [...root.querySelectorAll(".refusal")].every((refusal) => refusal.getBoundingClientRect().height > 0),
+          focused: root.activeElement?.className ?? null,
+        };
+      };
       window.callSend = async () => {
         document.querySelector("sl-composer").send();
         return window.read();
@@ -152,7 +199,12 @@ describe("composer", { timeout: 60_000 }, () => {
     const after = await clickAction();
     assert.deepEqual(after.sent, ["send"]);
     assert.deepEqual(after.heard, [
-      { type: "send", detail: { text: "Which stages ran?" }, bubbles: true, composed: true },
+      {
+        type: "send",
+        detail: { text: "Which stages ran?", files: [] },
+        bubbles: true,
+        composed: true,
+      },
     ]);
     assert.deepEqual(
       [after.value, after.field, after.actionDisabled, after.focused],
@@ -165,7 +217,7 @@ describe("composer", { timeout: 60_000 }, () => {
     const after = await clickAction();
     assert.deepEqual(
       after.heard.map(({ detail }) => detail),
-      [{ text: "  first line\nsecond line  " }],
+      [{ text: "  first line\nsecond line  ", files: [] }],
     );
   });
 
@@ -199,7 +251,12 @@ describe("composer", { timeout: 60_000 }, () => {
     const after = await callSend();
     assert.deepEqual(after.sent, ["send"]);
     assert.deepEqual(after.heard, [
-      { type: "send", detail: { text: "  Which stages ran?\n" }, bubbles: true, composed: true },
+      {
+        type: "send",
+        detail: { text: "  Which stages ran?\n", files: [] },
+        bubbles: true,
+        composed: true,
+      },
     ]);
     assert.deepEqual(
       [after.value, after.field, after.actionDisabled, after.focused],
@@ -653,5 +710,329 @@ describe("composer", { timeout: 60_000 }, () => {
       return window.sent;
     })()`);
     assert.deepEqual(sent, []);
+  });
+
+  interface Attachments {
+    files: string[];
+    attach: string | null;
+    picker: string | null;
+    strip: string | null;
+    chips: { name: string; title: string; remove: string; disabled: boolean }[];
+    refusals: string[];
+    status: string | null;
+    shown: boolean;
+    focused: string | null;
+    prevented?: boolean;
+  }
+
+  const IMAGES = "image/png, image/jpeg, image/gif, image/webp";
+  const pick = (specs: [string, string, number?][]): Promise<Attachments> =>
+    page.evaluate(`window.pick(${JSON.stringify(specs)})`);
+  const paste = (specs: [string, string, number?][], text?: string): Promise<Attachments> =>
+    page.evaluate(`window.paste(${JSON.stringify(specs)}, ${JSON.stringify(text)})`);
+  const attachments = (): Promise<Attachments> => page.evaluate("window.attachments()");
+
+  test("with no accept the composer offers no attachments: no attach control, no strip, and a pasted file attaches nothing", async () => {
+    await mount({});
+    const shown = await attachments();
+    assert.deepEqual(
+      [shown.attach, shown.picker, shown.strip, shown.status],
+      [null, null, null, null],
+    );
+    const pasted = await paste([["a.png", "image/png"]]);
+    assert.deepEqual([pasted.files, pasted.prevented], [[], false]);
+    const buttons: number = await page.evaluate(
+      `document.querySelector("sl-composer").shadowRoot.querySelectorAll("button").length`,
+    );
+    assert.equal(buttons, 1, "send alone");
+  });
+
+  test("the attach control is a paperclip glyph button named Attach files, before the field, opening the picker limited to the accepted types", async () => {
+    await mount({ accept: IMAGES });
+    const shown = await attachments();
+    assert.deepEqual(
+      [shown.attach, shown.picker, shown.chips, shown.refusals, shown.status],
+      ["Attach files", "image/png,image/jpeg,image/gif,image/webp", [], [], "status"],
+    );
+    const glyph = await glyphButton(
+      page,
+      `document.querySelector("sl-composer").shadowRoot.querySelector(".attach")`,
+      paperclip,
+    );
+    assert.deepEqual(
+      [glyph.classed, glyph.glyphs, glyph.matches, glyph.hidden, glyph.drawn, glyph.hint],
+      [true, 1, true, "true", true, "Attach files"],
+    );
+    const order: { clicked: number; order: string[] } = await page.evaluate(`(() => {
+      const root = document.querySelector("sl-composer").shadowRoot;
+      const picker = root.querySelector("input[type=file]");
+      let clicked = 0;
+      picker.click = () => clicked++;
+      root.querySelector(".attach").click();
+      const order = [...root.querySelectorAll(".attach, textarea, .action")].map((el) =>
+        el.matches(".attach") ? "attach" : el.matches(".action") ? "send" : el.localName);
+      return { clicked, order };
+    })()`);
+    assert.equal(order.clicked, 1);
+    assert.deepEqual(order.order, ["attach", "textarea", "send"]);
+  });
+
+  test("picked files show as named chips in order, each with a remove control named for its file", async () => {
+    await mount({ accept: IMAGES });
+    const shown = await pick([
+      ["chart.png", "image/png"],
+      ["photo.jpeg", "image/jpeg"],
+      ["loop.gif", "image/gif"],
+      ["still.webp", "image/webp"],
+    ]);
+    assert.deepEqual(shown.files, ["chart.png", "photo.jpeg", "loop.gif", "still.webp"]);
+    assert.equal(shown.strip, "Attachments");
+    assert.deepEqual(
+      shown.chips.map(({ name, title, remove }) => [name, title, remove]),
+      shown.files.map((name) => [name, name, `Remove ${name}`]),
+    );
+    const more = await pick([["more.png", "image/png"]]);
+    assert.deepEqual(more.files, [...shown.files, "more.png"], "a second pick adds to the strip");
+    const picker: string = await page.evaluate(
+      `document.querySelector("sl-composer").shadowRoot.querySelector("input[type=file]").value`,
+    );
+    assert.equal(picker, "", "the picker is emptied, so the same file can be picked again");
+  });
+
+  test("image files pasted into the field attach; with no text pasted alongside, the paste inserts nothing", async () => {
+    await mount({ accept: IMAGES, value: "draft" });
+    const pasted = await paste([["Screenshot.png", "image/png"]]);
+    assert.deepEqual([pasted.files, pasted.prevented], [["Screenshot.png"], true]);
+    const both = await paste([["cell.png", "image/png"]], "a cell's text");
+    assert.deepEqual([both.files, both.prevented], [["Screenshot.png", "cell.png"], false]);
+    const text = await paste([], "only text");
+    assert.deepEqual([text.files.length, text.prevented], [2, false]);
+    const shown = await read();
+    assert.equal(shown.value, "draft", "the composer's text is left to the field");
+  });
+
+  test("removing a chip drops its file and moves focus to the next remove control, the previous for the last, and the field for the only one", async () => {
+    await mount({ accept: IMAGES });
+    await pick([
+      ["one.png", "image/png"],
+      ["two.png", "image/png"],
+      ["three.png", "image/png"],
+    ]);
+    const remove = (index: number): Promise<Attachments> =>
+      page.evaluate(`(async () => {
+        const composer = document.querySelector("sl-composer");
+        composer.shadowRoot.querySelectorAll(".remove")[${index}].click();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        return window.attachments();
+      })()`);
+    const middle = await remove(1);
+    assert.deepEqual(middle.files, ["one.png", "three.png"]);
+    const focused: string | null = await page.evaluate(`(() => {
+      const root = document.querySelector("sl-composer").shadowRoot;
+      return root.activeElement?.getAttribute("aria-label") ?? null;
+    })()`);
+    assert.equal(focused, "Remove three.png");
+    const last = await remove(1);
+    assert.deepEqual(last.files, ["one.png"]);
+    const previous: string | null = await page.evaluate(
+      `document.querySelector("sl-composer").shadowRoot.activeElement?.getAttribute("aria-label") ?? null`,
+    );
+    assert.equal(previous, "Remove one.png");
+    const only = await remove(0);
+    assert.deepEqual([only.files, only.strip], [[], null]);
+    const field: string | null = await page.evaluate(
+      `document.querySelector("sl-composer").shadowRoot.activeElement?.localName ?? null`,
+    );
+    assert.equal(field, "textarea");
+  });
+
+  test("a file of another type is refused, by the picker or by paste, with its reason shown beside the strip, and isn't attached", async () => {
+    await mount({ accept: IMAGES });
+    const shown = await pick([
+      ["notes.txt", "text/plain"],
+      ["chart.png", "image/png"],
+      ["logo.svg", "image/svg+xml"],
+    ]);
+    assert.deepEqual(shown.files, ["chart.png"]);
+    assert.deepEqual(shown.refusals, [
+      "notes.txt isn't an accepted type: image/png, image/jpeg, image/gif, image/webp",
+      "logo.svg isn't an accepted type: image/png, image/jpeg, image/gif, image/webp",
+    ]);
+    assert.ok(shown.shown, "the refusals are visible");
+    const placed: { strip: number; refusals: number; field: number } = await page.evaluate(`(() => {
+      const root = document.querySelector("sl-composer").shadowRoot;
+      const top = (selector) => root.querySelector(selector).getBoundingClientRect().top;
+      return { strip: top(".attachments"), refusals: top(".refusals"), field: top("textarea") };
+    })()`);
+    assert.ok(
+      placed.strip < placed.refusals && placed.refusals < placed.field,
+      `the refusals sit under the strip, above the field: ${JSON.stringify(placed)}`,
+    );
+    const pasted = await paste([["page.bmp", "image/bmp"]]);
+    assert.deepEqual(pasted.files, ["chart.png"]);
+    assert.deepEqual(pasted.refusals, [
+      "page.bmp isn't an accepted type: image/png, image/jpeg, image/gif, image/webp",
+    ]);
+    const next = await pick([["more.png", "image/png"]]);
+    assert.deepEqual([next.files, next.refusals], [["chart.png", "more.png"], []]);
+  });
+
+  test("a file larger than max-file-size, or past max-files, is refused with its reason, and the rest attach", async () => {
+    await page.evaluate(`(async () => {
+      const host = document.createElement("div");
+      host.innerHTML = '<sl-composer accept="image/png,image/jpeg" max-files="2" max-file-size="5242880"></sl-composer>';
+      document.querySelector("main").replaceChildren(host);
+      await host.firstElementChild.updateComplete;
+    })()`);
+    const shown = await pick([
+      ["huge.png", "image/png", 5242881],
+      ["exact.png", "image/png", 5242880],
+      ["small.jpeg", "image/jpeg", 10],
+      ["third.png", "image/png", 10],
+    ]);
+    assert.deepEqual(shown.files, ["exact.png", "small.jpeg"]);
+    assert.deepEqual(shown.refusals, [
+      "huge.png is larger than 5.2 MB",
+      "third.png is past the limit of 2 files",
+    ]);
+    const limits: unknown[] = await page.evaluate(`(() => {
+      const composer = document.querySelector("sl-composer");
+      return [composer.accept, composer.maxFiles, composer.maxFileSize];
+    })()`);
+    assert.deepEqual(limits, ["image/png,image/jpeg", 2, 5242880]);
+  });
+
+  test("a limit that isn't a positive number is none, and a type/* in accept takes its subtypes", async () => {
+    await mount({ accept: "image/*", maxFiles: 0, maxFileSize: -1 });
+    const shown = await pick([
+      ["a.png", "image/png", 9_000_000],
+      ["b.avif", "image/avif"],
+      ["c.txt", "text/plain"],
+    ]);
+    assert.deepEqual(shown.files, ["a.png", "b.avif"]);
+    assert.equal(shown.refusals.length, 1);
+  });
+
+  test("send carries the attached files with the text, then clears the strip and its refusals; files alone don't make it sendable", async () => {
+    await mount({ accept: IMAGES });
+    await pick([
+      ["chart.png", "image/png"],
+      ["notes.txt", "text/plain"],
+    ]);
+    const blank = await callSend();
+    assert.deepEqual(blank.sent, [], "files with no text send nothing");
+    assert.deepEqual((await attachments()).files, ["chart.png"]);
+    const sent: { names: string[][]; texts: string[]; files: boolean } =
+      await page.evaluate(`(async () => {
+      const composer = document.querySelector("sl-composer");
+      const names = [];
+      const texts = [];
+      let files = false;
+      composer.addEventListener("send", (event) => {
+        names.push(event.detail.files.map((file) => file.name));
+        texts.push(event.detail.text);
+        files = event.detail.files.every((file) => file instanceof File);
+      });
+      composer.value = "What does this show?";
+      await composer.updateComplete;
+      composer.shadowRoot.querySelector(".action").click();
+      return { names, texts, files };
+    })()`);
+    assert.deepEqual(sent, {
+      names: [["chart.png"]],
+      texts: ["What does this show?"],
+      files: true,
+    });
+    const after = await attachments();
+    assert.deepEqual([after.files, after.chips, after.refusals, after.strip], [[], [], [], null]);
+  });
+
+  test("send clears the files before send goes out, so a listener that restores them keeps them", async () => {
+    await mount({ accept: IMAGES, value: "draft" });
+    await pick([["kept.png", "image/png"]]);
+    const after: Attachments = await page.evaluate(`(() => {
+      const composer = document.querySelector("sl-composer");
+      composer.addEventListener("send", (event) => (composer.files = event.detail.files), { once: true });
+      composer.send();
+      return window.attachments();
+    })()`);
+    assert.deepEqual(
+      [after.files, after.chips.map(({ name }) => name)],
+      [["kept.png"], ["kept.png"]],
+    );
+  });
+
+  test("while disabled, the attach and remove controls are disabled, and neither a pick nor a paste attaches", async () => {
+    await mount({ accept: IMAGES });
+    await pick([["kept.png", "image/png"]]);
+    const shown: { attach: boolean } = await page.evaluate(`(async () => {
+      const composer = document.querySelector("sl-composer");
+      composer.disabled = true;
+      await composer.updateComplete;
+      return { attach: composer.shadowRoot.querySelector(".attach").disabled };
+    })()`);
+    const picked = await pick([["more.png", "image/png"]]);
+    const pasted = await paste([["pasted.png", "image/png"]]);
+    assert.equal(shown.attach, true);
+    assert.deepEqual(
+      [picked.files, picked.chips.map(({ disabled }) => disabled), pasted.files],
+      [["kept.png"], [true], ["kept.png"]],
+    );
+  });
+
+  test("busy, the composer still takes attachments for the next message", async () => {
+    await mount({ accept: IMAGES, busy: true });
+    const shown = await pick([["next.png", "image/png"]]);
+    assert.deepEqual(shown.files, ["next.png"]);
+  });
+
+  test("ten attachments with 200-character names wrap as a strip, each chip cut with an ellipsis inside the composer's width, at 390px and 1280px, nothing scrolling sideways", async () => {
+    for (const width of ["390px", "1280px"]) {
+      const shown: {
+        sideways: number;
+        rows: number;
+        outside: number;
+        cut: boolean[];
+        ellipsis: boolean;
+      } = await page.evaluate(`(async () => {
+        const composer = await window.mount({ accept: ${JSON.stringify(IMAGES)} });
+        composer.style.inlineSize = "${width}";
+        const specs = Array.from({ length: 10 }, (_, i) =>
+          [String(i) + "-" + "a".repeat(194) + ".png", "image/png"]);
+        await window.pick(specs);
+        const root = composer.shadowRoot;
+        const strip = root.querySelector(".attachments").getBoundingClientRect();
+        const chips = [...root.querySelectorAll(".attachment")];
+        const tops = new Set(chips.map((chip) => Math.round(chip.getBoundingClientRect().top)));
+        const names = chips.map((chip) => chip.querySelector(".name"));
+        return {
+          sideways: Math.max(composer.scrollWidth - composer.clientWidth,
+            document.documentElement.scrollWidth - document.documentElement.clientWidth),
+          rows: tops.size,
+          outside: chips.filter((chip) => {
+            const rect = chip.getBoundingClientRect();
+            return rect.left < strip.left - 0.5 || rect.right > strip.right + 0.5;
+          }).length,
+          cut: names.map((name) => name.scrollWidth > name.clientWidth),
+          ellipsis: names.every((name) => getComputedStyle(name).textOverflow === "ellipsis"),
+        };
+      })()`);
+      assert.ok(shown.sideways <= 0, `${width}: scrolls sideways by ${shown.sideways}`);
+      assert.equal(shown.rows, 10, `${width}: each long chip takes a row of the strip`);
+      assert.equal(shown.outside, 0, `${width}: chips outside the strip`);
+      assert.deepEqual(shown.cut, Array(10).fill(true), `${width}: each name cut`);
+      assert.ok(shown.ellipsis, `${width}: cut with an ellipsis`);
+    }
+  });
+
+  test("short names share the strip's rows, wrapping between chips", async () => {
+    const rows: number = await page.evaluate(`(async () => {
+      const composer = await window.mount({ accept: ${JSON.stringify(IMAGES)} });
+      composer.style.inlineSize = "390px";
+      await window.pick(Array.from({ length: 10 }, (_, i) => ["shot-" + i + ".png", "image/png"]));
+      const chips = [...composer.shadowRoot.querySelectorAll(".attachment")];
+      return new Set(chips.map((chip) => Math.round(chip.getBoundingClientRect().top))).size;
+    })()`);
+    assert.ok(rows > 1 && rows < 10, `ten short chips in ${rows} rows`);
   });
 });

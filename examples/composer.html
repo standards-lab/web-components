@@ -17,7 +17,9 @@
           "@lit/reactive-element": "/deps/@lit/reactive-element/reactive-element.js",
           "@lit/reactive-element/": "/deps/@lit/reactive-element/",
           "marked": "/deps/marked/lib/marked.esm.js",
-          "@standards-lab/web-foundation/": "/deps/@standards-lab/web-foundation/dist/"
+          "@standards-lab/web-foundation/": "/deps/@standards-lab/web-foundation/dist/",
+          "@standards-lab/web-icons/octicon/paperclip-16": "/deps/@standards-lab/web-icons/dist/octicon/paperclip-16.js",
+          "@standards-lab/web-icons/octicon/x-16": "/deps/@standards-lab/web-icons/dist/octicon/x-16.js"
         }
       }
     </script>
@@ -47,6 +49,21 @@
         });
         return element;
       };
+      const images = "image/png, image/jpeg, image/gif, image/webp";
+      const file = (name, type = "image/png", size = 120_000) => new File([new Uint8Array(size)], name, { type });
+      const attached = (specs, { disabled = false, ...fields } = {}) => () => {
+        const element = composer({ accept: images, maxFiles: 4, maxFileSize: 5 * 1024 * 1024, ...fields })();
+        element.updateComplete.then(() => {
+          const picker = element.shadowRoot.querySelector("input[type=file]");
+          const transfer = new DataTransfer();
+          for (const spec of specs) transfer.items.add(file(...spec));
+          picker.files = transfer.files;
+          picker.dispatchEvent(new Event("change"));
+          element.disabled = disabled;
+        });
+        return element;
+      };
+      const longName = (i) => `${i}-${"run-01J9X4R7Q2M8ZK3T5V6W-stage-timing-chart-".repeat(5).slice(0, 195)}.png`;
       specimens(
         [
           { label: "Empty: send disabled", build: composer({}) },
@@ -72,6 +89,31 @@
             label: "min-rows 2 with one short line typed: the field keeps its two lines",
             build: composer({ minRows: 2, placeholder: twoLines, value: "Which stages ran?" }),
           },
+          { label: "Attachments offered: the attach control before the field", build: attached([]) },
+          {
+            label: "Three images attached, with a draft",
+            build: attached(
+              [["timing-chart.png"], ["screenshot 2026-12-11 at 09.14.02.jpeg", "image/jpeg"], ["loop.gif", "image/gif"]],
+              { value: short },
+            ),
+          },
+          {
+            label: "Ten attachments with 200-character names: each chip cut with an ellipsis, the strip wrapping",
+            build: attached(Array.from({ length: 10 }, (_, i) => [longName(i)]), { maxFiles: 10 }),
+          },
+          {
+            label: "Refused: a file of another type, one over 5 MiB, and one past four files, each with its reason",
+            build: attached([
+              ["one.png"],
+              ["two.png"],
+              ["notes.txt", "text/plain"],
+              ["scan.png", "image/png", 6 * 1024 * 1024],
+              ["three.png"],
+              ["four.png"],
+              ["five.png"],
+            ]),
+          },
+          { label: "Disabled with an attachment", build: attached([["timing-chart.png"]], { disabled: true }) },
         ],
         { label: "Focused by Tab: the field", build: composer({ value: short }) },
       );
@@ -91,7 +133,7 @@
   <body>
     <main class="unframed">
       <h1>Composer</h1>
-      <p><code>sl-composer</code>, a multi-line text field and its send control, in each of its states.</p>
+      <p><code>sl-composer</code>, a multi-line text field and its send control, in each of its states, with image attachments and their refusals.</p>
 
       <section id="states">
         <h2>States</h2>

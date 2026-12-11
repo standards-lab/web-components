@@ -104,6 +104,51 @@ describe("chat thread", { timeout: 60_000 }, () => {
           }),
         };
       };
+      window.imageURL = (type, width = 2, height = 2) => {
+        if (type === "image/gif") return "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+        const canvas = Object.assign(document.createElement("canvas"), { width, height });
+        const context = canvas.getContext("2d");
+        context.fillStyle = "#3a7";
+        context.fillRect(0, 0, width, height);
+        return canvas.toDataURL(type);
+      };
+      window.pictures = async (fields) => {
+        const thread = Object.assign(document.createElement("sl-chat-thread"), fields);
+        if (fields.inlineSize) thread.style.inlineSize = fields.inlineSize;
+        document.querySelector("main").replaceChildren(thread);
+        await thread.updateComplete;
+        const root = thread.shadowRoot;
+        const images = [...root.querySelectorAll("img")];
+        await Promise.all(images.map((image) => image.decode().catch(() => {})));
+        const box = thread.getBoundingClientRect();
+        const frame = root.querySelector(".frame");
+        return {
+          sideways: frame.scrollWidth - frame.clientWidth,
+          rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+          images: images.map((image) => {
+            const rect = image.getBoundingClientRect();
+            const figure = image.closest("figure");
+            const caption = figure.querySelector("figcaption");
+            const under = caption.getBoundingClientRect();
+            const content = image.closest(".content");
+            const inner = content.getBoundingClientRect();
+            return {
+              item: image.closest("li").className.replace("item ", ""),
+              alt: image.alt,
+              loaded: image.complete && image.naturalWidth > 0,
+              natural: [image.naturalWidth, image.naturalHeight],
+              width: rect.width,
+              height: rect.height,
+              within: rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5 &&
+                rect.right <= inner.right + 0.5,
+              caption: caption.textContent.trim(),
+              captionTop: under.top - rect.bottom,
+              captionHeight: under.height,
+              top: rect.top - box.top,
+            };
+          }),
+        };
+      };
       window.shown = async (fields) => {
         const thread = Object.assign(document.createElement("sl-chat-thread"), fields);
         document.querySelector("main").replaceChildren(thread);
@@ -1985,5 +2030,277 @@ describe("chat thread", { timeout: 60_000 }, () => {
       return sent;
     })()`);
     assert.deepEqual(sent, []);
+  });
+
+  interface Picture {
+    item: string;
+    alt: string;
+    loaded: boolean;
+    natural: [number, number];
+    width: number;
+    height: number;
+    within: boolean;
+    caption: string;
+    captionTop: number;
+    captionHeight: number;
+    top: number;
+  }
+
+  interface Pictures {
+    sideways: number;
+    rem: number;
+    images: Picture[];
+  }
+
+  const pictures = (fields: string): Promise<Pictures> =>
+    page.evaluate(`window.pictures(${fields})`);
+
+  const TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+
+  test("an input_image part shows as an image for each of PNG, JPEG, GIF, and WebP data URLs, in a message named Image and in a function output named for its call", async () => {
+    const shown = await pictures(`{
+      verbose: true,
+      items: [
+        { type: "message", id: "u1", role: "user", content: [
+          { type: "input_text", text: "These four" },
+          ...${JSON.stringify(TYPES)}.map((type) => ({ type: "input_image", image_url: window.imageURL(type) })),
+        ] },
+        ${JSON.stringify(call)},
+        { type: "function_call_output", id: "o1", call_id: "call_1", output: [
+          { type: "input_text", text: "a chart" },
+          ...${JSON.stringify(TYPES)}.map((type) => ({ type: "input_image", image_url: window.imageURL(type), detail: "low" })),
+        ] },
+      ],
+    }`);
+    assert.deepEqual(
+      shown.images.map(({ item, alt, loaded }) => [item, alt, loaded]),
+      [
+        ...TYPES.map(() => ["user", "Image", true]),
+        ...TYPES.map(() => ["verbose", "Image from get_weather", true]),
+      ],
+    );
+    const text: { message: string | null; output: string | null } = await page.evaluate(`(() => {
+      const root = document.querySelector("sl-chat-thread").shadowRoot;
+      const [message, output] = root.querySelectorAll(".content");
+      return {
+        message: message.firstElementChild.textContent.trim(),
+        output: root.querySelectorAll("details")[1].querySelector("pre")?.textContent ?? null,
+      };
+    })()`);
+    assert.deepEqual(text, { message: "These four", output: "a chart" });
+  });
+
+  test("an output's text parts and images keep their order: each run of text parts joins into one block, between the images", async () => {
+    const order: string[] = await page.evaluate(`(async () => {
+      const thread = Object.assign(document.createElement("sl-chat-thread"), {
+        verbose: true,
+        items: [${JSON.stringify(call)}, { type: "function_call_output", call_id: "call_1", output: [
+          { type: "input_text", text: "one" },
+          { type: "input_text", text: "two" },
+          { type: "input_image", image_url: window.imageURL("image/png") },
+          { type: "input_text", text: " " },
+          { type: "input_image", image_url: window.imageURL("image/png") },
+          { type: "input_text", text: "three" },
+        ] }],
+      });
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      const output = thread.shadowRoot.querySelectorAll("details")[1].querySelector(".content");
+      return [...output.children].map((child) =>
+        child.localName === "pre" ? child.textContent : child.localName);
+    })()`);
+    assert.deepEqual(order, ["one\ntwo", "figure", "figure", "three"]);
+  });
+
+  test("an image part that isn't a base64 data URL of the four types is skipped, with no error: an http URL, an SVG, a text data URL, and others", async () => {
+    const skipped = [
+      "https://example.com/a.png",
+      "http://example.com/a.png",
+      "data:image/svg+xml;base64,PHN2Zy8+",
+      "data:text/plain;base64,aGVsbG8=",
+      "data:image/bmp;base64,Qk0=",
+      "data:image/png,rawbytes",
+      "data:image/png;base64,",
+      "data:image/png;base64,a b",
+      " data:image/png;base64,iVBORw0KGgo=",
+      "javascript:alert(1)",
+    ];
+    const shown: { errors: string[]; images: number; empty: string | null; texts: string[] } =
+      await page.evaluate(`(async () => {
+      const errors = [];
+      const onError = (event) => errors.push(String(event.message));
+      window.addEventListener("error", onError);
+      const parts = [...${JSON.stringify(skipped)}.map((url) => ({ type: "input_image", image_url: url })),
+        { type: "input_image" }, { type: "input_image", image_url: 7 }, null];
+      const thread = Object.assign(document.createElement("sl-chat-thread"), {
+        verbose: true,
+        items: [
+          { type: "message", role: "user", content: [{ type: "input_text", text: "kept" }, ...parts] },
+          ${JSON.stringify(call)},
+          { type: "function_call_output", call_id: "call_1", output: parts },
+        ],
+      });
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      window.removeEventListener("error", onError);
+      const root = thread.shadowRoot;
+      return {
+        errors,
+        images: root.querySelectorAll("img, figure").length,
+        empty: root.querySelector(".empty")?.textContent ?? null,
+        texts: [...root.querySelectorAll(".markdown")].map((el) => el.textContent.trim()),
+      };
+    })()`);
+    assert.deepEqual(shown, { errors: [], images: 0, empty: "No output.", texts: ["kept"] });
+  });
+
+  test("a 4000×300 and a 300×4000 image stay within the thread's width and 24rem tall, their aspect kept, in a user's and an assistant's message and in an output, at 40rem and at 390px", async () => {
+    for (const inlineSize of ["40rem", "390px"]) {
+      const shown = await pictures(`{
+        inlineSize: "${inlineSize}",
+        verbose: true,
+        items: [
+          { type: "message", id: "u1", role: "user", content: [
+            { type: "input_image", image_url: window.imageURL("image/png", 4000, 300) },
+            { type: "input_image", image_url: window.imageURL("image/png", 300, 4000) },
+          ] },
+          { type: "message", id: "a1", role: "assistant", content: [
+            { type: "input_image", image_url: window.imageURL("image/jpeg", 4000, 300) },
+            { type: "input_image", image_url: window.imageURL("image/jpeg", 300, 4000) },
+          ] },
+          ${JSON.stringify(call)},
+          { type: "function_call_output", call_id: "call_1", output: [
+            { type: "input_image", image_url: window.imageURL("image/webp", 4000, 300) },
+            { type: "input_image", image_url: window.imageURL("image/webp", 300, 4000) },
+          ] },
+        ],
+      }`);
+      await page.evaluate(`(async () => {
+        const root = document.querySelector("sl-chat-thread").shadowRoot;
+        for (const details of root.querySelectorAll("details")) details.open = true;
+      })()`);
+      const opened: Pictures = await page.evaluate(`(async () => {
+        const thread = document.querySelector("sl-chat-thread");
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const root = thread.shadowRoot;
+        const box = thread.getBoundingClientRect();
+        const frame = root.querySelector(".frame");
+        return {
+          sideways: frame.scrollWidth - frame.clientWidth,
+          rem: 0,
+          images: [...root.querySelectorAll("img")].map((image) => {
+            const rect = image.getBoundingClientRect();
+            return {
+              natural: [image.naturalWidth, image.naturalHeight],
+              width: rect.width,
+              height: rect.height,
+              within: rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5,
+            };
+          }),
+        };
+      })()`);
+      assert.equal(shown.images.length, 6, `${inlineSize}: six images`);
+      assert.ok(
+        opened.sideways <= 0,
+        `${inlineSize}: the frame scrolls sideways by ${opened.sideways}`,
+      );
+      for (const [index, { natural, width, height, within }] of opened.images.entries()) {
+        const where = `${inlineSize}, image ${index} of ${natural.join("×")}`;
+        assert.ok(within, `${where}: outside the thread`);
+        assert.ok(width > 0 && height > 0, `${where}: drawn ${width}×${height}`);
+        assert.ok(height <= 24 * shown.rem + 0.5, `${where}: ${height}px tall, over 24rem`);
+        const ratio = width / height / (natural[0] / natural[1]);
+        assert.ok(
+          Math.abs(ratio - 1) < 0.02,
+          `${where}: drawn ${width}×${height}, its aspect lost`,
+        );
+      }
+      const [wide, tall] = opened.images.slice(2, 4);
+      assert.ok(tall.height > 24 * shown.rem - 0.5, `${inlineSize}: the tall image fills 24rem`);
+      assert.ok(wide.width > tall.width, `${inlineSize}: the wide image takes the width`);
+    }
+  });
+
+  test("captions maps an item's id to a caption under each of its images, in a message and in a function output; a blank one shows none", async () => {
+    const caption = "Not sent: text-only-model cannot receive images";
+    const shown = await pictures(`{
+      verbose: true,
+      captions: new Map([["u1", ${JSON.stringify(caption)}], ["o1", ${JSON.stringify(caption)}], ["a1", " "]]),
+      items: [
+        { type: "message", id: "u1", role: "user", content: [
+          { type: "input_text", text: "Look" },
+          { type: "input_image", image_url: window.imageURL("image/png", 40, 30) },
+          { type: "input_image", image_url: window.imageURL("image/png", 40, 30) },
+        ] },
+        { type: "message", id: "a1", role: "assistant", content: [
+          { type: "input_image", image_url: window.imageURL("image/png", 40, 30) },
+        ] },
+        ${JSON.stringify(call)},
+        { type: "function_call_output", id: "o1", call_id: "call_1", output: [
+          { type: "input_image", image_url: window.imageURL("image/png", 40, 30) },
+        ] },
+        { type: "message", role: "user", content: [
+          { type: "input_image", image_url: window.imageURL("image/png", 40, 30) },
+        ] },
+      ],
+    }`);
+    assert.deepEqual(
+      shown.images.map(({ item, caption }) => [item, caption]),
+      [
+        ["user", caption],
+        ["user", caption],
+        ["assistant", ""],
+        ["verbose", caption],
+        ["user", ""],
+      ],
+    );
+    const placed: { below: number; text: string } = await page.evaluate(`(async () => {
+      const root = document.querySelector("sl-chat-thread").shadowRoot;
+      const output = root.querySelectorAll("details")[1];
+      output.open = true;
+      const image = output.querySelector("img");
+      const caption = output.querySelector("figcaption");
+      return {
+        below: caption.getBoundingClientRect().top - image.getBoundingClientRect().bottom,
+        text: caption.textContent.trim(),
+      };
+    })()`);
+    assert.equal(placed.text, caption);
+    assert.ok(placed.below >= 0, `the output's caption sits under its image: ${placed.below}`);
+    for (const { item, captionTop } of shown.images.slice(0, 2)) {
+      assert.ok(captionTop >= 0, `${item}: the caption sits under its image: ${captionTop}`);
+    }
+  });
+
+  test("a caption arriving moves nothing: each image reserves its caption's line", async () => {
+    const moved: { before: number[]; after: number[]; heights: number[] } =
+      await page.evaluate(`(async () => {
+      const thread = Object.assign(document.createElement("sl-chat-thread"), {
+        items: [
+          { type: "message", id: "u1", role: "user", content: [
+            { type: "input_image", image_url: window.imageURL("image/png", 40, 30) },
+          ] },
+          { type: "message", id: "a1", role: "assistant", content: [{ type: "output_text", text: "Seen." }] },
+        ],
+      });
+      thread.style.inlineSize = "390px";
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      const root = thread.shadowRoot;
+      await root.querySelector("img").decode();
+      const measure = () => [
+        thread.getBoundingClientRect().height,
+        root.querySelector("img").getBoundingClientRect().top,
+        root.querySelector(".assistant").getBoundingClientRect().top,
+      ];
+      const before = measure();
+      const empty = root.querySelector("figcaption").getBoundingClientRect().height;
+      thread.captions = new Map([["u1", "Not sent: a model cannot receive images"]]);
+      await thread.updateComplete;
+      return { before, after: measure(), heights: [empty, root.querySelector("figcaption").getBoundingClientRect().height] };
+    })()`);
+    assert.deepEqual(moved.after, moved.before);
+    assert.ok(moved.heights[0] > 0, "the empty caption's line is reserved");
+    assert.equal(moved.heights[1], moved.heights[0]);
   });
 });

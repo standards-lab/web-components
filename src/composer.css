@@ -1,9 +1,11 @@
 /*
- * The composer's shadow-root sheet: the row of the growing field, held to the --min-rows lines its
- * element sets on it, and its send or stop control, the action stacking both its names on the
- * utilities' alternatives.
- * Unlayered, above the foundation's reset, elements, and utilities sheets; it reads only the
- * baseline tokens.
+ * The composer's shadow-root sheet: the strip of attachment chips, each a name cut to the strip's
+ * width and a remove glyph button, wrapping as a row, and the refusals under it, both contained
+ * inline so a long name never widens the composer; the row of the attach glyph button, a control's
+ * height, the growing field, held to the --min-rows lines its element sets on it, and its send or
+ * stop control, the action stacking both its names on the utilities' alternatives.
+ * Unlayered, above the foundation's reset, elements, utilities, and glyph-button sheets; it reads
+ * only the baseline tokens.
  * See docs/layout.md
  */
 
@@ -27,4 +29,52 @@ textarea {
 .action {
   flex: none;
   justify-items: center;
+}
+.attach {
+  flex: none;
+  justify-content: center;
+  min-block-size: var(--control-block-size);
+}
+.attachments,
+.refusals {
+  contain: inline-size;
+}
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  margin-block-end: var(--space-2xs);
+}
+.attachment {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-inline-start: var(--space-2xs);
+  border: var(--line-s) solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-1);
+  font-family: var(--font-ui);
+  font-size: var(--text-s);
+}
+.attachment > .name {
+  min-inline-size: 0;
+}
+.remove {
+  flex: none;
+}
+.refusals:empty {
+  display: none;
+}
+.refusals {
+  margin-block-end: var(--space-2xs);
+  color: var(--red);
+  font-size: var(--text-s);
+}
+.refusal > .name {
+  display: inline-block;
+  max-inline-size: 100%;
+  vertical-align: top;
+  font-weight: 600;
 }

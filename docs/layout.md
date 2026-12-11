@@ -145,6 +145,12 @@ layout each one promises.
   as between items; it is hidden while nothing is slotted, so an empty slot adds nothing to the
   frame.
 - A streaming status's dot pulses unless motion is reduced.
+- An image keeps the reset's block display and automatic height, held by a maximum inline size of
+  its content's width and a maximum block size of 24rem, so the browser scales it within both,
+  its aspect kept, and never crops or stretches it. In a user's message it is held to the bubble.
+  Its caption is the elements sheet's figcaption, its line reserved by a minimum block size of one
+  line, so a caption set later moves nothing below it. An image stands a paragraph's space from
+  the text beside it.
 
 ## Drawer
 
@@ -213,6 +219,13 @@ layout each one promises.
   one short line are one height.
 - A disabled field takes the elements sheet's disabled look: the first elevated surface, a
   divider's border, and text a tier quieter, still apart from the placeholder's `--fg-3`.
+- The attach control is a glyph button held to a control's height, so it lines up with the send
+  control beside the field's last line.
+- The strip of chips and the refusals under it are contained inline, so a long file name never
+  widens the composer in a parent that sizes it to its content; each chip is held to the strip's
+  width, its name cut with an ellipsis, and the chips wrap between them. A refusal's name is an
+  inline block held to the line and cut the same way, and its reason flows after it, each media
+  type and size whole.
 
 ## Call decisions
 

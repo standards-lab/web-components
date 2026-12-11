@@ -2,30 +2,65 @@
 // stop control replaces while the app is busy. It binds no key: Enter, Shift+Enter, and Escape
 // belong to the app, so the field does only what a native textarea does, and an app that sends on
 // a key calls send(), the one implementation of the send rules, which the send control calls too.
+// While `accept` names a media type, it takes files of those types as attachments, through an
+// attach control's file picker or pasted into the field, shown as a strip of named chips above the
+// field, each removable, and sent with the text; a file of another type, or past `maxFiles` or
+// `maxFileSize`, is refused with its reason shown beside the strip.
 // See docs/internals.md
 
 import { html, LitElement, nothing, type PropertyDeclarations } from "lit";
 import { live } from "lit/directives/live.js";
+import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
 import elements from "@standards-lab/web-foundation/baseline/elements.css" with { type: "css" };
 import reset from "@standards-lab/web-foundation/baseline/reset.css" with { type: "css" };
+import glyphButton from "@standards-lab/web-foundation/glyph-button.css" with { type: "css" };
 import utilities from "@standards-lab/web-foundation/utilities.css" with { type: "css" };
 import { define, emit } from "@standards-lab/web-foundation/dom.js";
+import { formatBytes } from "@standards-lab/web-foundation/format.js";
+import paperclip from "@standards-lab/web-icons/octicon/paperclip-16";
+import x from "@standards-lab/web-icons/octicon/x-16";
 import styles from "./composer.css" with { type: "css" };
 
 /** The tag the element defines. */
 export const tagName = "sl-composer";
 
-/** `send`'s detail: the field's text, as typed. */
+/** `send`'s detail: the field's text, as typed, and the attached files, in order. */
 export interface SendDetail {
   text: string;
+  files: File[];
 }
 
 /** `stop`'s detail: empty. */
 export type StopDetail = Record<string, never>;
 
 const MAX_ROWS = 8;
+
+type Refusal = { file: File; reason: "type" | "size" | "count" };
+
+function limit(value: unknown, whole: boolean): number {
+  return typeof value === "number" && value > 0 && (whole ? Number.isInteger(value) : true)
+    ? value
+    : Infinity;
+}
+
+function typesOf(accept: unknown): string[] {
+  return typeof accept === "string"
+    ? accept
+        .split(",")
+        .map((type) => type.trim().toLowerCase())
+        .filter((type) => type !== "")
+    : [];
+}
+
+function accepted(types: string[], file: File): boolean {
+  const type = file.type.toLowerCase();
+  return types.some((accepted) =>
+    accepted.endsWith("/*") ? type.startsWith(accepted.slice(0, -1)) : type === accepted,
+  );
+}
 
 function rowsOf(value: unknown): number {
   return Number.isInteger(value) && (value as number) >= 1
@@ -52,12 +87,28 @@ function rowsOf(value: unknown): number {
  * visually hidden, for what a placeholder shows only while the field is empty or shows in glyphs a
  * screen reader reads poorly, such as the keys that send; empty, the field has no description.
  *
+ * Attachments are offered while `accept`, a comma-separated list of media types such as
+ * `image/png, image/jpeg`, a `type/*` matching every subtype, names one; empty, the default, the
+ * composer takes no files and shows as without attachments. Then an attach control, a glyph button
+ * named "Attach files" showing a paperclip, before the field, opens the native file picker limited
+ * to those types, and files pasted into the field are attached too, the pasted text, if any, still
+ * pasted. Each attached file shows as a chip in a strip above the field, its name on one line and
+ * cut with an ellipsis, its whole name in its title, when longer than the strip; the chips wrap as
+ * a row, and each has a remove control named "Remove" and the file's name. A file of a type not
+ * accepted, larger than `maxFileSize` (`max-file-size`) bytes, or past `maxFiles` (`max-files`)
+ * files attached, is not attached; its name and the reason show under the strip until the next
+ * attachment or send. A limit that isn't a positive number, a whole one for `maxFiles`, is none.
+ * `send` carries the files with the text, and sending clears the strip; the files never make text
+ * sendable alone. `files` is the attached files, which the app reads or sets, such as to restore
+ * them with a draft.
+ *
  * Focus never rests on a disabled control: when the button turns disabled while it holds focus,
  * as stop activated with the field empty becomes send once the app clears busy, focus moves to the
- * field, where the reader writes next.
+ * field, where the reader writes next. Removing a chip moves focus to the next chip's remove
+ * control, or the previous one's when it was the last, or the field when it was the only one.
  */
 export class Composer extends LitElement {
-  static styles = [reset, elements, utilities, styles];
+  static styles = [reset, elements, utilities, glyphButton, styles];
 
   static properties = {
     value: { type: String },
@@ -67,6 +118,11 @@ export class Composer extends LitElement {
     minRows: { type: Number, attribute: "min-rows" },
     busy: { type: Boolean, reflect: true },
     disabled: { type: Boolean, reflect: true },
+    accept: { type: String },
+    maxFiles: { type: Number, attribute: "max-files" },
+    maxFileSize: { type: Number, attribute: "max-file-size" },
+    files: { attribute: false },
+    refusals: { state: true },
   } satisfies PropertyDeclarations;
 
   /** The field's text; typing updates it, and setting it sets the field's. */
@@ -83,6 +139,15 @@ export class Composer extends LitElement {
   declare busy: boolean;
   /** Disables the field and the control; reflected to `disabled`. */
   declare disabled: boolean;
+  /** The media types attachments may have, comma-separated; empty offers no attachments. */
+  declare accept: string;
+  /** The most files attached at once, `max-files`; none by default. */
+  declare maxFiles: number | undefined;
+  /** The largest file attached, in bytes, `max-file-size`; none by default. */
+  declare maxFileSize: number | undefined;
+  /** The attached files, in order; attaching and removing update it, and setting it sets them. */
+  declare files: readonly File[];
+  declare private refusals: readonly Refusal[];
 
   constructor() {
     super();
@@ -93,6 +158,11 @@ export class Composer extends LitElement {
     this.minRows = 1;
     this.busy = false;
     this.disabled = false;
+    this.accept = "";
+    this.maxFiles = undefined;
+    this.maxFileSize = undefined;
+    this.files = [];
+    this.refusals = [];
   }
 
   get #field(): HTMLTextAreaElement | null {
@@ -103,16 +173,69 @@ export class Composer extends LitElement {
     return !this.disabled && !this.busy && (this.value ?? "").trim() !== "";
   }
 
+  get #attaching(): boolean {
+    return !this.disabled && typesOf(this.accept).length > 0;
+  }
+
   #input(e: Event): void {
     this.value = (e.target as HTMLTextAreaElement).value;
   }
 
-  /** Does what activating send does: clears the field, sends `send` with the text, refocuses. */
+  #attach(files: File[]): void {
+    const types = typesOf(this.accept);
+    const most = limit(this.maxFiles, true);
+    const largest = limit(this.maxFileSize, false);
+    const attached = [...(this.files ?? [])];
+    const refusals: Refusal[] = [];
+    for (const file of files) {
+      if (!accepted(types, file)) refusals.push({ file, reason: "type" });
+      else if (file.size > largest) refusals.push({ file, reason: "size" });
+      else if (attached.length >= most) refusals.push({ file, reason: "count" });
+      else attached.push(file);
+    }
+    this.files = attached;
+    this.refusals = refusals;
+  }
+
+  #pick(): void {
+    if (this.#attaching) this.renderRoot.querySelector<HTMLInputElement>("#picker")?.click();
+  }
+
+  #picked(e: Event): void {
+    const input = e.target as HTMLInputElement;
+    const files = [...(input.files ?? [])];
+    input.value = "";
+    if (this.#attaching && files.length) this.#attach(files);
+  }
+
+  #paste(e: ClipboardEvent): void {
+    const files = [...(e.clipboardData?.files ?? [])];
+    if (!this.#attaching || !files.length) return;
+    if (!e.clipboardData?.types.includes("text/plain")) e.preventDefault();
+    this.#attach(files);
+  }
+
+  async #remove(index: number): Promise<void> {
+    const files = [...(this.files ?? [])];
+    files.splice(index, 1);
+    this.files = files;
+    await this.updateComplete;
+    const removes = this.renderRoot.querySelectorAll<HTMLButtonElement>(".remove");
+    (removes[Math.min(index, removes.length - 1)] ?? this.#field)?.focus();
+  }
+
+  /**
+   * Does what activating send does: clears the field and the attachments, sends `send` with the
+   * text and the files, refocuses.
+   */
   send(): void {
     if (!this.#sendable) return;
     const text = this.value;
+    const files = [...(this.files ?? [])];
     this.value = "";
-    emit<SendDetail>(this, "send", { text });
+    this.files = [];
+    this.refusals = [];
+    emit<SendDetail>(this, "send", { text, files });
     this.#field?.focus();
   }
 
@@ -121,8 +244,88 @@ export class Composer extends LitElement {
   }
 
   protected override updated() {
-    const button = this.renderRoot.querySelector("button");
+    const button = this.renderRoot.querySelector<HTMLButtonElement>(".action");
     if (button?.disabled && this.shadowRoot?.activeElement === button) this.#field?.focus();
+  }
+
+  #reason({ reason }: Refusal) {
+    switch (reason) {
+      case "type":
+        return html`isn't an accepted type:
+          ${typesOf(this.accept).map(
+            (type, index) => html`${index ? ", " : ""}<span class="text-nowrap">${type}</span>`,
+          )}`;
+      case "size":
+        return html`is larger than
+          <span class="text-nowrap">${formatBytes(limit(this.maxFileSize, false))}</span>`;
+      case "count":
+        return html`is past the limit of
+          <span class="text-nowrap">${limit(this.maxFiles, true)} files</span>`;
+    }
+  }
+
+  #attachments() {
+    if (typesOf(this.accept).length === 0) return nothing;
+    const files = this.files ?? [];
+    const refusals = this.refusals ?? [];
+    return html`${
+      files.length
+        ? html`<ul class="attachments list-bare" aria-label="Attachments">
+          ${repeat(
+            files,
+            (file) => file,
+            (file, index) => html`<li class="attachment">
+              <span class="name text-truncate" title=${file.name}>${file.name}</span>
+              <button
+                type="button"
+                class="glyph-button remove"
+                aria-label="Remove ${file.name}"
+                ?disabled=${this.disabled}
+                @click=${() => this.#remove(index)}
+              >
+                ${unsafeHTML(x)}
+              </button>
+            </li>`,
+          )}
+        </ul>`
+        : nothing
+    }<div class="refusals" role="status">${
+      refusals.length
+        ? html`<ul class="list-bare">
+          ${refusals.map(
+            (refusal) => html`<li class="refusal">
+              <span class="name text-truncate" title=${refusal.file.name}>${refusal.file.name}</span>
+              <span class="reason">${this.#reason(refusal)}</span>
+            </li>`,
+          )}
+        </ul>`
+        : nothing
+    }</div>`;
+  }
+
+  #attachControl() {
+    if (typesOf(this.accept).length === 0) return nothing;
+    return html`<button
+        type="button"
+        class="glyph-button attach"
+        aria-label="Attach files"
+        interestfor="attach-hint"
+        aria-description=""
+        ?disabled=${this.disabled}
+        @click=${this.#pick}
+      >
+        ${unsafeHTML(paperclip)}
+      </button>
+      <div id="attach-hint" class="glyph-hint" popover="hint" aria-hidden="true">Attach files</div>
+      <input
+        id="picker"
+        type="file"
+        multiple
+        hidden
+        accept=${typesOf(this.accept).join(",")}
+        ?disabled=${this.disabled}
+        @change=${this.#picked}
+      />`;
   }
 
   render() {
@@ -134,7 +337,9 @@ export class Composer extends LitElement {
           ? html`<span class="visually-hidden" id="description">${this.description}</span>`
           : nothing
       }
+      ${this.#attachments()}
       <div class="composer">
+        ${this.#attachControl()}
         <textarea
           id="field"
           rows="1"
@@ -144,6 +349,7 @@ export class Composer extends LitElement {
           aria-describedby=${described ? "description" : nothing}
           ?disabled=${this.disabled}
           @input=${this.#input}
+          @paste=${this.#paste}
         ></textarea>
         <button
           type="button"
