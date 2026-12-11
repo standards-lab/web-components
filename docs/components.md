@@ -216,9 +216,8 @@ the tests measure as they do.
   shows a caption under each of an item's clips, and `captions` captions its images alone, so an
   item with both kinds shows each its own; each clip reserves its caption's line as an image does.
   A clip plays from a `data:` URL, so a page whose Content-Security-Policy limits media must allow
-  `media-src data:`. It exports its item types, `ItemAction`,
-  and `ActionDetail`, holds no application state, and binds no key. It imports `./markdown.js`, so
-  its page maps marked too.
+  `media-src data:`. It exports its item types, `ItemAction`, and `ActionDetail`, holds no
+  application state, and binds no key. It imports `./markdown.js`, so its page maps marked too.
 - `./composer.js`: `sl-composer`, a multi-line text field that grows to eight lines, and its send
   control. `min-rows` (`minRows`), 1 by default, is the fewest lines the field shows, so a host
   that sets 2 keeps a two-line placeholder from shrinking to one line as typing begins. A value

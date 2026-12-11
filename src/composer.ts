@@ -112,9 +112,9 @@ function rowsOf(value: unknown): number {
  * a `type/*`, matched as `accept` matches, to bytes, where an exact type wins over a `type/*`, an
  * entry that isn't a positive number is no limit for the types it matches, and `maxFileSize` is the
  * limit for a type no entry matches. A file refused for its size names the limit it was held to.
- * `send` carries the files with the text, and sending clears the strip; the
- * files never make text sendable alone. `files` is the attached files, which the app reads or
- * sets, such as to restore them with a draft.
+ * `send` carries the files with the text, and sending clears the strip; the files never make text
+ * sendable alone. `files` is the attached files, which the app reads or sets, such as to restore
+ * them with a draft.
  *
  * Focus never rests on a disabled control: when the button turns disabled while it holds focus,
  * as stop activated with the field empty becomes send once the app clears busy, focus moves to the
