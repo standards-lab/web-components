@@ -97,10 +97,11 @@ function rowsOf(value: unknown): number {
  * a row, and each has a remove control named "Remove" and the file's name. A file of a type not
  * accepted, larger than `maxFileSize` (`max-file-size`) bytes, or past `maxFiles` (`max-files`)
  * files attached, is not attached; its name and the reason show under the strip until the next
- * attachment or send. A limit that isn't a positive number, a whole one for `maxFiles`, is none.
- * `send` carries the files with the text, and sending clears the strip; the files never make text
- * sendable alone. `files` is the attached files, which the app reads or sets, such as to restore
- * them with a draft.
+ * attachment or send, in a status region a screen reader announces, a repeated refusal included,
+ * and which takes no room while empty. A limit that isn't a positive number, a whole one for
+ * `maxFiles`, is none. `send` carries the files with the text, and sending clears the strip; the
+ * files never make text sendable alone. `files` is the attached files, which the app reads or
+ * sets, such as to restore them with a draft.
  *
  * Focus never rests on a disabled control: when the button turns disabled while it holds focus,
  * as stop activated with the field empty becomes send once the app clears busy, focus moves to the
@@ -123,6 +124,7 @@ export class Composer extends LitElement {
     maxFileSize: { type: Number, attribute: "max-file-size" },
     files: { attribute: false },
     refusals: { state: true },
+    held: { state: true },
   } satisfies PropertyDeclarations;
 
   /** The field's text; typing updates it, and setting it sets the field's. */
@@ -148,6 +150,9 @@ export class Composer extends LitElement {
   /** The attached files, in order; attaching and removing update it, and setting it sets them. */
   declare files: readonly File[];
   declare private refusals: readonly Refusal[];
+  declare private held: number | undefined;
+  #told = 0;
+  #telling: Promise<void> = Promise.resolve();
 
   constructor() {
     super();
@@ -163,6 +168,7 @@ export class Composer extends LitElement {
     this.maxFileSize = undefined;
     this.files = [];
     this.refusals = [];
+    this.held = undefined;
   }
 
   get #field(): HTMLTextAreaElement | null {
@@ -194,7 +200,32 @@ export class Composer extends LitElement {
       else attached.push(file);
     }
     this.files = attached;
-    this.refusals = refusals;
+    this.#tell(refusals);
+  }
+
+  #tell(refusals: Refusal[]): void {
+    const told = ++this.#told;
+    const region = this.renderRoot.querySelector<HTMLElement>(".refusals");
+    if (!region || !refusals.length || !this.refusals.length) {
+      this.held = undefined;
+      this.refusals = refusals;
+      return;
+    }
+    this.held = region.getBoundingClientRect().height;
+    this.refusals = [];
+    this.#telling = new Promise<void>((resolve) =>
+      requestAnimationFrame(() => setTimeout(resolve)),
+    ).then(() => {
+      if (told !== this.#told) return;
+      this.held = undefined;
+      this.refusals = refusals;
+    });
+  }
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    await super.getUpdateComplete();
+    await this.#telling;
+    return super.getUpdateComplete();
   }
 
   #pick(): void {
@@ -234,7 +265,7 @@ export class Composer extends LitElement {
     const files = [...(this.files ?? [])];
     this.value = "";
     this.files = [];
-    this.refusals = [];
+    this.#tell([]);
     emit<SendDetail>(this, "send", { text, files });
     this.#field?.focus();
   }
@@ -289,7 +320,11 @@ export class Composer extends LitElement {
           )}
         </ul>`
         : nothing
-    }<div class="refusals" role="status">${
+    }<div
+      class="refusals"
+      role="status"
+      style=${styleMap({ "min-block-size": this.held === undefined ? undefined : `${this.held}px` })}
+    >${
       refusals.length
         ? html`<ul class="list-bare">
           ${refusals.map(

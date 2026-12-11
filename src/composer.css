@@ -64,13 +64,12 @@ textarea {
 .remove {
   flex: none;
 }
-.refusals:empty {
-  display: none;
-}
 .refusals {
-  margin-block-end: var(--space-2xs);
   color: var(--red);
   font-size: var(--text-s);
+}
+.refusals:not(:empty) {
+  padding-block-end: var(--space-2xs);
 }
 .refusal > .name {
   display: inline-block;

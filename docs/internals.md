@@ -118,6 +118,11 @@ each sheet is laid out as it is.
 - A paste that carries files attaches them and prevents the default only when it carries no plain
   text, so a paste of a spreadsheet cell, which carries both, still pastes its text.
 - The picker is emptied after each pick, so picking the same file again sends `change`.
+- The refusals' status region is always rendered while attachments are offered, empty and zero
+  height until a refusal, so it is in the accessibility tree before its first announcement. A
+  refusal that follows a shown one empties the region for a frame, held at its height, before
+  filling it, so a screen reader announces it even when its text repeats, and nothing below moves.
+  `updateComplete` waits for the fill.
 - `send()` clears the files with the text before `send` goes out, so a listener that restores them
   keeps what it set.
 

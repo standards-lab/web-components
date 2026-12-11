@@ -867,6 +867,47 @@ describe("composer", { timeout: 60_000 }, () => {
     assert.deepEqual([next.files, next.refusals], [["chart.png", "more.png"], []]);
   });
 
+  test("the refusals' status is in the accessibility tree before any refusal, takes no room while empty, and a repeated refusal empties it before filling it again, moving nothing", async () => {
+    await mount({ accept: IMAGES });
+    const statuses = async (): Promise<number> => {
+      const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
+      return nodes.filter((node) => !node.ignored && node.role?.value === "status").length;
+    };
+    assert.equal(await statuses(), 1, "the empty region is a status in the tree");
+    const empty: { region: number; field: number; host: number } = await page.evaluate(`(() => {
+      const composer = document.querySelector("sl-composer");
+      const root = composer.shadowRoot;
+      window.told = [];
+      new MutationObserver(() => window.told.push({
+        text: root.querySelector(".refusals").textContent.replace(/\\s+/g, " ").trim(),
+        field: root.querySelector("textarea").getBoundingClientRect().top,
+      })).observe(root.querySelector(".refusals"), { childList: true, subtree: true, characterData: true });
+      return {
+        region: root.querySelector(".refusals").getBoundingClientRect().height,
+        field: root.querySelector("textarea").getBoundingClientRect().top,
+        host: composer.getBoundingClientRect().top,
+      };
+    })()`);
+    assert.deepEqual([empty.region, empty.field], [0, empty.host], "no room taken while empty");
+    const refusal =
+      "notes.txt isn't an accepted type: image/png, image/jpeg, image/gif, image/webp";
+    await pick([["notes.txt", "text/plain"]]);
+    await pick([["notes.txt", "text/plain"]]);
+    const told: { text: string; field: number }[] = await page.evaluate("window.told");
+    assert.deepEqual(
+      told.map(({ text }) => text),
+      [refusal, "", refusal],
+      "the repeat empties the region, then fills it",
+    );
+    assert.ok(told[0].field > empty.field, "the first refusal takes its room");
+    assert.deepEqual(
+      told.map(({ field }) => field),
+      [told[0].field, told[0].field, told[0].field],
+      "the field holds still through the repeat",
+    );
+    assert.equal(await statuses(), 1);
+  });
+
   test("a file larger than max-file-size, or past max-files, is refused with its reason, and the rest attach", async () => {
     await page.evaluate(`(async () => {
       const host = document.createElement("div");
