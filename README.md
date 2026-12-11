@@ -20,9 +20,9 @@ and the components share one copy of each, and a restyle of the foundation's she
 name reaches the components' shadow roots too. Install all three by their tags:
 
 ```
-pnpm add github:standards-lab/web-components#v0.9.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
-bun add github:standards-lab/web-components#v0.9.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
-npm install --allow-git=root github:standards-lab/web-components#v0.9.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+pnpm add github:standards-lab/web-components#v0.10.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+bun add github:standards-lab/web-components#v0.10.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+npm install --allow-git=root github:standards-lab/web-components#v0.10.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
 ```
 
 npm 12 refuses git dependencies unless `--allow-git` allows them; `root` allows the ones the
@@ -69,10 +69,11 @@ the foundation's `page.css`:
 - `./event-log.js`: `sl-event-log`, events as a log in the order given.
 - `./search-results.js`: `sl-search-results`, a search's matches under a status line.
 - `./document-list.js`: `sl-document-list`, a page of documents, an `sl-entry` per document.
-- `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, and its `after` slot's
-  children after them; its code blocks follow the reader's code-lines preference.
-- `./composer.js`: `sl-composer`, a multi-line text field at least `min-rows` lines tall, and its
-  send control.
+- `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, their images captioned
+  by item, and its `after` slot's children after them; its code blocks follow the reader's
+  code-lines preference.
+- `./composer.js`: `sl-composer`, a multi-line text field at least `min-rows` lines tall, its send
+  control, and, while `accept` names a type, its attached files as chips.
 - `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a decision for, each
   shown with its conditions as chips and allowed once, always allowed, or denied with a note, and
   the control that sends them.

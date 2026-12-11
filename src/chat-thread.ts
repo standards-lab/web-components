@@ -6,7 +6,10 @@
 // A function call's output takes one field of the thread's own, its outcome: a label its host
 // sets, such as "Ran", "Denied", or "Refused", shown on the output's line.
 // Its `actions` map an item's id to the actions a message offers, buttons at the end of its header
-// row, each press sent as `action` with the item's id and the action's name; it holds no app state.
+// row, each press sent as `action` with the item's id and the action's name; its `captions` map an
+// item's id to a caption under each of its images; it holds no app state.
+// An image part, in a message or a function output, shows only as a base64 data URL of a PNG, JPEG,
+// GIF, or WebP image, within the thread's width and 24rem tall, its aspect kept.
 // Content slotted as `after` follows the items inside the frame. The thread's code blocks' long
 // lines follow the reader's code-lines preference.
 // See docs/internals.md
@@ -60,8 +63,21 @@ export interface RefusalPart {
   refusal: string;
 }
 
-/** A message's content part the thread shows; a part of any other type is skipped. */
-export type MessagePart = InputTextPart | OutputTextPart | RefusalPart;
+/**
+ * An image a user, or a function's output, gave the model: an `input_image` part, by its
+ * `image_url`, shown only when that is a base64 data URL of a PNG, JPEG, GIF, or WebP image.
+ */
+export interface InputImagePart {
+  type: "input_image";
+  image_url: string;
+  detail?: "auto" | "low" | "high";
+}
+
+/**
+ * A message's content part the thread shows; a part of any other type, or an image it doesn't
+ * show, is skipped.
+ */
+export type MessagePart = InputTextPart | OutputTextPart | RefusalPart | InputImagePart;
 
 /** A `message` item: content parts from the user or the assistant. */
 export interface MessageItem {
@@ -99,15 +115,15 @@ export interface FunctionCallItem {
 }
 
 /**
- * A `function_call_output` item: a call's result, a string or an array of input_text parts, with
- * an optional outcome of the thread's own.
+ * A `function_call_output` item: a call's result, a string or an array of input_text and
+ * input_image parts, with an optional outcome of the thread's own.
  */
 export interface FunctionCallOutputItem {
   type: "function_call_output";
   id?: string;
   status?: ItemStatus;
   call_id: string;
-  output: string | readonly InputTextPart[];
+  output: string | readonly (InputTextPart | InputImagePart)[];
   /** A label for what came of the call, such as "Ran", "Denied", or "Refused", shown on the
    * output's line; one that isn't non-empty text shows nothing. */
   outcome?: string;
@@ -155,6 +171,12 @@ export interface ActionDetail {
 }
 
 type LineItem = ReasoningItem | FunctionCallItem | FunctionCallOutputItem;
+
+const IMAGE_URL = /^data:image\/(?:png|jpeg|gif|webp)(?:;[^;,]+)*;base64,[a-z0-9+/]+={0,2}$/i;
+
+function pictured(part: InputImagePart): boolean {
+  return typeof part.image_url === "string" && IMAGE_URL.test(part.image_url);
+}
 
 function filled(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
@@ -239,6 +261,15 @@ function end(frame: HTMLElement) {
  * label, or accessible name isn't non-empty text, or whose icon isn't text, is skipped. The thread
  * holds no state of the app's and binds no key.
  *
+ * An `input_image` part, in a message or among a function output's parts, shows as an image in
+ * its place among the text, named "Image", or in an output "Image from" its call's name; it shows
+ * only when its `image_url` is a base64 data URL of a PNG, JPEG, GIF, or WebP image, and any other,
+ * such as an http URL or an SVG, is skipped as an unknown part is. An image is at most the thread's
+ * width, or its bubble's, and 24rem tall, its aspect kept, never cropped or stretched. `captions`
+ * maps an item's id to a caption shown under each of its images; a caption that isn't non-empty
+ * text shows none. Each image reserves one line for its caption whether captioned or not, so a
+ * one-line caption set later moves nothing.
+ *
  * The items are an ordered list of articles, not a log: order is the thread's meaning, and a list
  * tells assistive technology how many items there are and where each sits. A log's live region
  * would announce every word of a streaming reply; a consumer that wants an announcement adds a
@@ -270,6 +301,7 @@ export class ChatThread extends LitElement {
   static properties = {
     items: { attribute: false },
     actions: { attribute: false },
+    captions: { attribute: false },
     verbose: { type: Boolean, reflect: true },
   } satisfies PropertyDeclarations;
 
@@ -277,6 +309,8 @@ export class ChatThread extends LitElement {
   declare items: readonly ThreadItem[];
   /** The actions each message offers, by the message's id. */
   declare actions: ReadonlyMap<string, readonly ItemAction[]>;
+  /** The caption under each image of an item, by the item's id. */
+  declare captions: ReadonlyMap<string, string>;
   /** Whether reasoning, function calls, and their outputs show; reflected to `verbose`. */
   declare verbose: boolean;
 
@@ -305,6 +339,7 @@ export class ChatThread extends LitElement {
     new CodeLines(this);
     this.items = [];
     this.actions = new Map();
+    this.captions = new Map();
     this.verbose = false;
   }
 
@@ -411,6 +446,14 @@ export class ChatThread extends LitElement {
     })}</span>`;
   }
 
+  #image(part: InputImagePart, id: string | undefined, alt: string) {
+    const caption = id && this.captions instanceof Map ? (this.captions.get(id) as unknown) : "";
+    return html`<figure class="image">
+      <img src=${part.image_url} alt=${alt} />
+      <figcaption class="caption">${filled(caption) ? caption : ""}</figcaption>
+    </figure>`;
+  }
+
   #message(item: MessageItem) {
     const role = item.role === "user" ? "User" : "Assistant";
     const parts = (item.content ?? []).map((part) => {
@@ -423,6 +466,8 @@ export class ChatThread extends LitElement {
           return html`<p class="refusal">
             <strong class="label">Refusal</strong> <span>${part.refusal}</span>
           </p>`;
+        case "input_image":
+          return pictured(part) ? this.#image(part, item.id, "Image") : nothing;
         default:
           return nothing;
       }
@@ -499,13 +544,26 @@ export class ChatThread extends LitElement {
   }
 
   #output(item: FunctionCallOutputItem, name: string | undefined) {
-    const output =
+    const parts =
       typeof item.output === "string"
-        ? item.output
-        : (item.output ?? [])
-            .filter((part) => part?.type === "input_text")
-            .map((part) => part.text)
-            .join("\n");
+        ? [{ type: "input_text" as const, text: item.output }]
+        : (item.output ?? []);
+    const blocks: (string[] | InputImagePart)[] = [];
+    for (const part of parts) {
+      const last = blocks.at(-1);
+      if (part?.type === "input_text") {
+        if (Array.isArray(last)) last.push(part.text);
+        else blocks.push([part.text]);
+      } else if (part?.type === "input_image" && pictured(part)) {
+        blocks.push(part);
+      }
+    }
+    const alt = name ? `Image from ${name}` : "Image";
+    const body = blocks.flatMap((block) => {
+      if (!Array.isArray(block)) return [this.#image(block, item.id, alt)];
+      const text = block.join("\n");
+      return text.trim() ? [html`<pre class="code-lines">${pretty(text)}</pre>`] : [];
+    });
     const outcome = filled(item.outcome)
       ? [html`<span class="outcome text-truncate" title=${item.outcome}>${item.outcome}</span>`]
       : [];
@@ -516,9 +574,7 @@ export class ChatThread extends LitElement {
         ...(name ? [html`<code class="name text-break">${name}</code>`] : []),
         html`<span class="id text-break">${item.call_id}</span>`,
       ],
-      output.trim()
-        ? html`<pre class="code-lines">${pretty(output)}</pre>`
-        : html`<p class="empty text-quiet-s">No output.</p>`,
+      body.length ? body : html`<p class="empty text-quiet-s">No output.</p>`,
       outcome,
     );
   }

@@ -190,6 +190,7 @@ describe("components", { timeout: 60_000 }, () => {
           "sl-stage-timeline": [...base, "utilities", "motion", "own"],
           "sl-upload-dropzone": [...base, "utilities", "motion", "own"],
           "sl-chat-thread": [...base, "utilities", "glyph-button", "motion", "own"],
+          "sl-composer": [...base, "utilities", "glyph-button", "own"],
           "sl-status-badge": [...base, "own"],
           "sl-settings": [...base, "meta", "structure", "utilities", "own"],
         };
@@ -1529,8 +1530,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        98,
-        `${profile}: 47 states twice, the three fits, and the focus state`,
+        104,
+        `${profile}: 50 states twice, the three fits, and the focus state`,
       );
       const wrapped = (narrow: boolean) =>
         shown.filter((thread) => thread.narrow === narrow).flatMap((thread) => thread.wrapped);
@@ -1644,8 +1645,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        26,
-        `${profile}: eleven states twice, the three fits, and the focus state`,
+        36,
+        `${profile}: sixteen states twice, the three fits, and the focus state`,
       );
       assert.equal(
         shown.filter(({ scrolls }) => scrolls).length,

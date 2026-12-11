@@ -1,6 +1,6 @@
 {
   "name": "@standards-lab/web-components",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "license": "Apache-2.0",
   "type": "module",
   "files": [
@@ -27,11 +27,11 @@
     "@standards-lab/web-foundation": "github:standards-lab/web-foundation#v0.6.0",
     "@standards-lab/web-icons": "github:standards-lab/web-icons#v0.1.0",
     "@standards-lab/web-tooling": "github:standards-lab/web-tooling#v0.2.1",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "eslint": "10.16.0",
     "eslint-import-resolver-typescript": "4.4.6",
     "eslint-plugin-boundaries": "7.4.5",
-    "eslint-plugin-import-x": "4.19.0",
+    "eslint-plugin-import-x": "4.20.0",
     "globals": "17.15.0",
     "prettier": "3.10.2",
     "typescript": "6.0.3",

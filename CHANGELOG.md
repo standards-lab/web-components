@@ -4,6 +4,45 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] - 2026-12-11
+
+This minor release adds image parts to the chat thread and attachments to the composer; a consumer
+that sends no image part and sets neither `captions` nor `accept` sees the elements as before, and
+one that reads only `send`'s `text` reads it as before.
+
+### Added
+
+- `sl-chat-thread` renders `input_image` parts, `{type, image_url, detail?}`, exported as
+  `InputImagePart`, in a message's content and among a function output's parts. In a function
+  output, each run of text parts between images joins into one block. The thread shows an image
+  only when its `image_url` is a base64 data URL of a PNG, JPEG, GIF, or WebP image, and skips any
+  other, such as an http URL, an SVG, or a text data URL, as it skips an unknown part. An image is
+  at most the thread's width, or its bubble's in a user's message, and 24rem tall, and keeps its
+  aspect, never cropped or stretched. It is named "Image", or in a function output "Image from" its
+  call's name. `captions`, a `Map` from an item's id to a caption, shows the caption under each of
+  that item's images. Each image reserves one line for its caption, so a one-line caption set later moves
+  nothing.
+  The specimen shows a 4000×300 and a 300×4000 image in a user's message and a reply, a captioned
+  image in a function output and in a user's message, and three skipped images.
+- `sl-composer` takes attachments while `accept`, a comma-separated list of media types, where
+  `type/*` matches every subtype, names one.
+  An attach control before the field, a paperclip glyph button named "Attach files", opens the
+  native file picker limited to those types, and files pasted into the field attach too. Each file
+  is a chip in a strip above the field, with its name cut by an ellipsis and a remove control named
+  for the file; the chips wrap. A file of another type, larger than `max-file-size` (`maxFileSize`)
+  bytes, or past `max-files` (`maxFiles`) files isn't attached. Its name and the reason show under
+  the strip in a status region, which a screen reader announces, a repeated refusal included.
+  `send`'s detail, `SendDetail`, gains `files`, the attached files in order, and sending clears the
+  strip; files alone don't make the composer sendable without text. The app reads or sets the
+  attached files through `files`. The composer binds no key. The specimen shows the attach control,
+  three attachments, ten attachments with 200-character names, refused files, and a disabled
+  composer with an attachment.
+
+### Changed
+
+- The repository's tooling takes pnpm 12.29.0, `@types/node` 26.6.12, and eslint-plugin-import-x
+  4.20.0.
+
 ## [0.9.0] - 2026-12-09
 
 This minor release adds one optional property and one event; a consumer that doesn't set the

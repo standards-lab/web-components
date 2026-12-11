@@ -396,6 +396,73 @@
           },
         );
       }
+      const picture = (width, height, type = "image/png") => {
+        const canvas = make("canvas", { width, height });
+        const context = canvas.getContext("2d");
+        const gradient = context.createLinearGradient(0, 0, width, height);
+        gradient.addColorStop(0, "#2f81f7");
+        gradient.addColorStop(1, "#a371f7");
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, width, height);
+        context.fillStyle = "#ffffff";
+        context.font = `${Math.min(width, height) / 3}px sans-serif`;
+        context.fillText(`${width}×${height}`, Math.min(width, height) / 6, Math.min(width, height) / 2);
+        return { type: "input_image", image_url: canvas.toDataURL(type) };
+      };
+      const shown = (id, role, text, images) => ({
+        type: "message",
+        id,
+        role,
+        status: role === "user" ? undefined : "completed",
+        content: [{ type: role === "user" ? "input_text" : "output_text", text }, ...images],
+      });
+      const notSent = "Not sent: text-only-model cannot receive images";
+      states.push(
+        {
+          label: "Images: a 4000×300 and a 300×4000 image in a user's message and in the reply, each within the thread's width and 24rem tall",
+          build: thread({
+            items: [
+              shown("msg_img_1", "user", "Compare these two.", [picture(4000, 300), picture(300, 4000, "image/jpeg")]),
+              shown("msg_img_2", "assistant", "The second is the first turned on its side.", [picture(4000, 300, "image/webp"), picture(300, 4000)]),
+            ],
+          }),
+        },
+        {
+          label: "A captioned image in a function output, opened, and a captioned image in the user's message",
+          build: opened({
+            verbose: true,
+            captions: new Map([["msg_img_3", notSent], ["out_img_1", notSent]]),
+            items: [
+              shown("msg_img_3", "user", "Render the run's timing chart.", [picture(640, 360)]),
+              { type: "function_call", id: "fc_img_1", status: "completed", call_id: "call_img_1", name: "render_chart", arguments: '{"run":"run-01J9X4R7Q2M8ZK3T5V6W"}' },
+              {
+                type: "function_call_output",
+                id: "out_img_1",
+                call_id: "call_img_1",
+                output: [{ type: "input_text", text: "chart.png, 640×360" }, picture(640, 360)],
+              },
+              assistant("msg_img_4", "The chart is above; the model couldn't see it."),
+            ],
+          }),
+        },
+        {
+          label: "Images that aren't data URLs of PNG, JPEG, GIF, or WebP, skipped: an http URL, an SVG, and a text data URL",
+          build: thread({
+            items: [
+              {
+                type: "message",
+                role: "user",
+                content: [
+                  { type: "input_text", text: "Three images the thread won't show." },
+                  { type: "input_image", image_url: "https://example.com/chart.png" },
+                  { type: "input_image", image_url: "data:image/svg+xml;base64,PHN2Zy8+" },
+                  { type: "input_image", image_url: "data:text/plain;base64,aGVsbG8=" },
+                ],
+              },
+            ],
+          }),
+        },
+      );
       specimens(states, {
         label: "Focused by Tab: the scrolling frame",
         build: thread({ items: long, className: "held" }),
@@ -417,7 +484,7 @@
   <body>
     <main class="unframed">
       <h1>Chat thread</h1>
-      <p><code>sl-chat-thread</code>, a conversation's items in order, in each of its states, with verbose off and on, and with item actions as words and as glyphs.</p>
+      <p><code>sl-chat-thread</code>, a conversation's items in order, in each of its states, with verbose off and on, with item actions as words and as glyphs, and with images and their captions.</p>
 
       <section id="states">
         <h2>States</h2>
