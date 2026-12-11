@@ -2558,7 +2558,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
       for (const player of players) {
         player.muted = true;
         await player.play();
-        for (const type of ["emptied", "loadstart", "pause"])
+        for (const type of ["emptied", "loadstart"])
           player.addEventListener(type, () => loads.push(type));
       }
       const steps = [];
@@ -2578,7 +2578,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
       await step("a clip caption is set", { clipCaptions: new Map([["u1", "Not sent"], ["o1", "Not sent"], ["a1", "Not sent"]]) });
       await step("an image caption is set", { captions: new Map([["u1", "Not sent"]]) });
       for (const player of players) player.pause();
-      return { steps, loads: loads.filter((type) => type !== "pause") };
+      return { steps, loads };
     })()`);
     for (const { step, kept } of steps) assert.deepEqual(kept, [true, true, true], step);
     assert.equal(steps.length, 5);
