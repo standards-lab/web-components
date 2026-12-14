@@ -3430,14 +3430,14 @@ describe("chat thread", { timeout: 60_000 }, () => {
     await opened.close();
   });
 
-  test("an artifact's link is named for its name and version, in the named list, and takes its own URL", async () => {
+  test("an artifact's link is named by the text it shows, in the named list, and takes its own URL", async () => {
     await savedIn({ items: [savedBy([artifact("run.json", 4)])] });
     const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
     const named = (wanted: string) =>
       nodes
         .filter(({ ignored, role }) => !ignored && role?.value === wanted)
-        .map(({ name }) => name?.value);
-    assert.ok(named("link").includes("run.json, version 4"));
+        .map(({ name }) => name?.value.replace(/\s+/g, " "));
+    assert.ok(named("link").includes("run.json v4"));
     assert.ok(named("list").includes("Saved artifacts"));
     const href: string = await page.evaluate(
       `document.querySelector("sl-chat-thread").shadowRoot.querySelector(".artifacts a").href`,

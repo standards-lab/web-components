@@ -348,16 +348,16 @@ function natural(image: HTMLImageElement): string {
  * holds no state of the app's and binds no key.
  *
  * The `artifacts` of a function call's output show as a list of links under its line, each the
- * artifact's name and its version, such as "chart.png v2", named "chart.png, version 2". They
- * follow one another on one line and wrap when it is full. They show while the output is folded and
- * while it is open, and with `verbose` unset, when the output's line is hidden, in the output's
- * place in the conversation. A plain press, by pointer or Enter, sends `artifact`, bubbling,
- * composed, and cancelable, with the item's id, undefined when it has none, and the artifact's name
- * and version. A host that shows the artifact itself calls `preventDefault()`; otherwise the
- * browser follows the link. A press with a modifier key or the middle button is the browser's own
- * and sends nothing. A name longer than the line wraps, and a version never breaks. An artifact
- * whose name isn't non-empty text, whose version isn't a whole number of 1 or more, or whose `href`
- * isn't a URL of the page's own origin, is skipped.
+ * artifact's name and its version, such as "chart.png v2". They follow one another on one line and
+ * wrap when it is full. They show while the output is folded and while it is open, and with
+ * `verbose` unset, when the output's line is hidden, in the output's place in the conversation. A
+ * plain press, by pointer or Enter, sends `artifact`, bubbling, composed, and cancelable, with the
+ * item's id, undefined when it has none, and the artifact's name and version. A host that shows the
+ * artifact itself calls `preventDefault()`; otherwise the browser follows the link. A press with a
+ * modifier key or the middle button is the browser's own and sends nothing. A name longer than the
+ * line wraps, and a version never breaks. An artifact whose name isn't non-empty text, whose
+ * version isn't a whole number of 1 or more, or whose `href` isn't a URL of the page's own origin,
+ * is skipped.
  *
  * An `input_image` part, in a message or among a function output's parts, shows as an image in its
  * place among the text, named "Image", or in an output "Image from" its call's name; it shows only
@@ -785,7 +785,6 @@ export class ChatThread extends LitElement {
       ({ name, version, href }) =>
         html`<li><a
           href=${sameOrigin(href)}
-          aria-label=${`${name}, version ${version}`}
           @click=${(event: MouseEvent) => this.#press(event, { id: item.id, name, version })}
           >${name}&nbsp;<span class="version text-nowrap">v${version}</span></a
         ></li>`,

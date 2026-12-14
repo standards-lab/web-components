@@ -241,18 +241,17 @@ the tests measure as they do.
   files the call saved, each `{name, version, href}`, where `version` is a whole number from 1 and
   `href` is the artifact's own URL, relative or absolute, held to the same rule as an image's: an
   http or https URL of the page's own origin with no credentials. Each shows as a link with its name
-  and its version, such as "report.md v2", which a screen reader reads as "report.md, version 2". An
-  output's links follow one another under its line, in a list named "Saved artifacts", and wrap when
-  the line is full. They show while the output is folded and while it is open. With `verbose` unset
-  the output's line is hidden and its artifacts still show, alone, in its place in the conversation,
-  so a person who hides the calls still gets the files. A plain press, by pointer or Enter, sends
-  `artifact`, bubbling, composed, and cancelable, whose detail is the item's `id`, undefined when it
-  has none, and the artifact's `name` and `version`. A host that opens its own viewer calls
-  `preventDefault()` on it; otherwise the browser follows the link. A press with a modifier key or
-  the middle button is the browser's own, such as a new tab or a download, and sends nothing. A long
-  name wraps inside the thread, and its version never breaks. An artifact whose name isn't non-empty
-  text, whose version isn't a whole number of 1 or more, or whose `href` isn't such a URL, is
-  skipped.
+  and its version, such as "report.md v2", which is its accessible name too. An output's links
+  follow one another under its line, in a list named "Saved artifacts", and wrap when the line is
+  full. They show while the output is folded and while it is open. With `verbose` unset the output's
+  line is hidden and its artifacts still show, alone, in its place in the conversation, so a person
+  who hides the calls still gets the files. A plain press, by pointer or Enter, sends `artifact`,
+  bubbling, composed, and cancelable, whose detail is the item's `id`, undefined when it has none,
+  and the artifact's `name` and `version`. A host that opens its own viewer calls `preventDefault()`
+  on it; otherwise the browser follows the link. A press with a modifier key or the middle button is
+  the browser's own, such as a new tab or a download, and sends nothing. A long name wraps inside
+  the thread, and its version never breaks. An artifact whose name isn't non-empty text, whose
+  version isn't a whole number of 1 or more, or whose `href` isn't such a URL, is skipped.
 
   The module exports its item types, `OutputArtifact`, `ItemAction`, `ActionDetail`, and
   `ArtifactDetail`. The thread holds no application state and binds no key. The module imports
