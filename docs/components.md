@@ -249,9 +249,12 @@ the tests measure as they do.
   bubbling, composed, and cancelable, whose detail is the item's `id`, undefined when it has none,
   and the artifact's `name` and `version`. A host that opens its own viewer calls `preventDefault()`
   on it; otherwise the browser follows the link. A press with a modifier key or the middle button is
-  the browser's own, such as a new tab or a download, and sends nothing. A long name wraps inside
-  the thread, and its version never breaks. An artifact whose name isn't non-empty text, whose
-  version isn't a whole number of 1 or more, or whose `href` isn't such a URL, is skipped.
+  the browser's own, such as a new tab or a download, and sends nothing. A followed link opens the
+  file on the page's own origin, where HTML or SVG can run script, so a host serves a file it
+  doesn't trust, such as one a model wrote, as a download, or under a Content-Security-Policy with
+  `sandbox`. A long name wraps inside the thread, and its version never breaks. An artifact whose
+  name isn't non-empty text, whose version isn't a whole number of 1 or more, or whose `href` isn't
+  such a URL, is skipped.
 
   The module exports its item types, `OutputArtifact`, `ItemAction`, `ActionDetail`, and
   `ArtifactDetail`. The thread holds no application state and binds no key. The module imports
