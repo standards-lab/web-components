@@ -133,8 +133,9 @@ const LIBRARY = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*(:[0-9]+)?(\/[-a-z0-9._~!$&
 const SCRIPT_TYPE =
   /^(module|(text|application)\/(x-)?(java|ecma)script|text\/(jscript|livescript|javascript1\.[0-5]))?$/i;
 const URL_ATTRIBUTES = new Set(["href", "xlink:href", "src"]);
-const OUTWARD_ATTRIBUTES = ["src", "srcset", "poster", "background", "formtarget"];
+const OUTWARD_ATTRIBUTES = ["src", "srcset", "poster", "background", "data", "formtarget"];
 const FOREIGN_ATTRIBUTES = [...OUTWARD_ATTRIBUTES, "href", "xlink:href"];
+const SRCSET_DESCRIPTOR = /^([\d.]+[wxh],?)?$/;
 const HELD_PROTOCOLS = new Set(["about:", "blob:", "data:", "javascript:"]);
 const DNS_CONTROL = "x-dns-prefetch-control";
 const DNS_OFF = `<meta http-equiv="${DNS_CONTROL}" content="off">`;
@@ -203,13 +204,12 @@ function usesLibraryStyle(element: Element, libraries: readonly string[]): boole
   return libraries.some((library) => element.textContent.includes(library));
 }
 
-function isHeld(name: string, value: string): boolean {
-  const addresses = name === "srcset" ? value.split(/\s+/) : [value];
-  return addresses.every((address) => {
-    if (name === "srcset" && /^([\d.]+[wxh],?)?$/.test(address)) return true;
-    const url = URL.parse(address, PAGE_URL);
-    return url !== null && HELD_PROTOCOLS.has(url.protocol);
-  });
+function isHeld(address: string): boolean {
+  return HELD_PROTOCOLS.has(URL.parse(address, PAGE_URL)?.protocol ?? "");
+}
+
+function isHeldSet(srcset: string): boolean {
+  return srcset.split(/\s+/).every((part) => SRCSET_DESCRIPTOR.test(part) || isHeld(part));
 }
 
 function dropOutward(element: Element): boolean {
@@ -217,7 +217,7 @@ function dropOutward(element: Element): boolean {
   const names = element instanceof HTMLElement ? OUTWARD_ATTRIBUTES : FOREIGN_ATTRIBUTES;
   const outside = names.filter((name) => {
     const value = getAttribute.call(element, name);
-    return value !== null && !isHeld(name, value);
+    return value !== null && !(name === "srcset" ? isHeldSet(value) : isHeld(value));
   });
   for (const name of outside) removeAttribute.call(element, name);
   return outside.length > 0;
@@ -256,6 +256,15 @@ function isDnsControl(element: Element): boolean {
   return element.getAttribute("http-equiv")?.toLowerCase() === DNS_CONTROL;
 }
 
+function isRefused(element: Element, libraries: readonly string[]): boolean {
+  return (
+    isRefusedScript(element, libraries) ||
+    (element.localName === "link" && !isLibrarySheet(element, libraries)) ||
+    animatesLink(element) ||
+    isDnsControl(element)
+  );
+}
+
 function elementsOf(root: Element | DocumentFragment): Element[] {
   return [...root.querySelectorAll("*")].flatMap((element) =>
     element instanceof HTMLTemplateElement ? [element, ...elementsOf(element.content)] : element,
@@ -286,12 +295,7 @@ function holdPage(text: string, libraries: readonly string[], lead: readonly str
   const nested: Element[] = [];
   let changed = false;
   for (const element of elements) {
-    if (
-      isRefusedScript(element, libraries) ||
-      (element.localName === "link" && !isLibrarySheet(element, libraries)) ||
-      animatesLink(element) ||
-      isDnsControl(element)
-    ) {
+    if (isRefused(element, libraries)) {
       element.remove();
       changed = true;
     } else if (isLink(element)) {
@@ -413,12 +417,11 @@ async function textOf(blob: Blob): Promise<string | null> {
  * any, loads it anew with them on, and with the scripts, styles, and fonts it takes from
  * `libraries`; the button is then Stop scripts, which loads it anew with them off. A page that
  * takes only styles from `libraries` offers Load styles and Remove styles instead, its scripts off
- * throughout. Source, new content or `libraries`, and a reconnection start it again unopened. The
- * host's own page must send a Content-Security-Policy whose `frame-src` is `'none'`, or `blob:` if
- * it also shows a PDF: without it, a page whose scripts run can load an outside address in its
- * frame, with what it holds in the URL. A page that can't be held so has a note saying it can't be
- * shown. SVG shows in an `img` from a Blob's URL, revoked once it has loaded, at its natural size
- * or narrower; one that can't be shown has a note saying so.
+ * throughout. Source, new content or `libraries`, and a reconnection start it again unopened.
+ * `preview` says what the host's own page must send first, and what a running page can still do. A
+ * page that can't be sealed has a note saying it can't be shown. SVG shows in an `img` from a
+ * Blob's URL, revoked once it has loaded, at its natural size or narrower; one that can't be shown
+ * has a note saying so.
  *
  * In every state, header or not, one region named `<name> content` holds what the viewer shows: the
  * scrolling region, which the invalid JSON's note describes, or the frame around a note, a page, or

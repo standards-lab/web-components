@@ -129,15 +129,13 @@ the behavior and layout each one holds to.
 - The listed library's site is a name no server answers: CDP's `Fetch` holds each request the
   browser sends to it and answers with a fixture, so the https URLs need no certificate. A request
   the policy refuses never gets that far, and the same requests from an unsealed frame all do.
-- Chrome keeps a parsed document's own properties where Firefox gives way to its named elements, so a
-  test wraps the host's `DOMParser` to name them as Firefox does.
-- The check runs no Firefox and no full Chrome, and chrome-headless-shell neither preloads nor
-  connects early as they do. So the cases for what those do on opening a page read the document the
-  frame is given, and find no outside address in it.
-- No test covers three limits. WebRTC and Chrome's `prerender` are known gaps. A `preconnect` isn't heard even from an
-  unsealed page, since chrome-headless-shell doesn't open one, so the cases read that no `link` is
-  left, in the page or one nested in it. A page that loops for ever hangs chrome-headless-shell,
-  which, unlike Chrome, gives a sandboxed frame no process of its own.
+- The check runs no Firefox and no full Chrome. chrome-headless-shell neither preloads nor connects
+  early as they do, so the cases for that read the document the frame is given, and find no `link`
+  and no attribute with an outside address in it or a page nested in it. Firefox lets a parsed
+  document's named elements hide its own properties, so a test wraps the host's `DOMParser` to do
+  the same.
+- No test covers three limits: WebRTC, Chrome's `prerender`, and a page that loops for ever, which
+  hangs chrome-headless-shell, since it gives a sandboxed frame no process of its own.
 
 ## Chat thread
 

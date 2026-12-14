@@ -202,9 +202,9 @@ sends:
 
 Without them the page shows without its scripts, styles, or libraries, and nothing says why but the
 browser's console. Without `'unsafe-eval'` only a library that makes code from text fails, such as
-Vue with a template in the page. A nonce or a hash beside `'unsafe-inline'` cancels it. These directives loosen
-the host's own page as well, so a host that keeps a strict `script-src` gives up Run scripts
-instead.
+Vue with a template in the page. A nonce or a hash beside `'unsafe-inline'` cancels it. These
+directives loosen the host's own page as well, so a host that keeps a strict `script-src` gives up
+Run scripts instead.
 
 **The types.** Only text/html and image/svg+xml render, their case and parameters aside; a `charset`
 changes nothing, since the content is already a string. application/xhtml+xml shows its source: a

@@ -1520,6 +1520,7 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
     "table background": (url) => `<table background="${url}"></table>`,
     "iframe src": (url) => `<iframe src="${url}"></iframe>`,
     "iframe src beside srcdoc": (url) => `<iframe src="${url}" srcdoc="x"></iframe>`,
+    "object data": (url) => `<object data="${url}"></object>`,
     "embed src": (url) => `<embed src="${url}">`,
     "script src": (url) => `<script src="${url}">parent.postMessage("instead", "*")</script>`,
     "svg script": (url) => `<svg><script href="${url}"></script></svg>`,

@@ -61,10 +61,11 @@ each sheet is laid out as it is.
   elements than it was written from. After five readings that each change it, it isn't shown.
 - The policy alone doesn't keep a page from outside: Firefox asks for a `srcset` before it applies a
   `meta` policy, even one that leads the page, and Chrome connects to a frame's address before it
-  refuses it. So `src`, `srcset`, `poster`, `background`, and an SVG or MathML element's `href` are
-  dropped unless their address is `data:`, `blob:`, `about:`, `javascript:`, or a place in the page. A
-  relative address goes too, since Firefox asks for `//host/x`. A script from outside is removed
-  whole, since one left without its address would run the text inside it.
+  refuses it. So `src`, `srcset`, `poster`, `background`, an `object`'s `data`, and an SVG or MathML
+  element's `href` are dropped unless their address is `data:`, `blob:`, `about:`, `javascript:`, or
+  a place in the page. A relative address goes too, since Firefox asks for `//host/x`. A script from
+  outside is removed whole, since one left without its address would run the text inside it. An
+  address in CSS stays, and the policy refuses it.
 - A listed library's script and sheet are outside addresses until the press, so the page is read
   twice when there are `libraries`: for none, and for those listed.
 - MathML's `href` is a link in Firefox, which ignores its `target`, so it is dropped and not aimed.
@@ -75,11 +76,11 @@ each sheet is laid out as it is.
   link to `#stages` would load the host's page in the frame. With it, such a link stays in the page
   and a relative one has no address.
 - Each form, and each link to anywhere but the page, gets the target `_blank`, which the sandbox
-  refuses in silence, a button's `formtarget` is dropped, and an SVG animation of a link's address or target, which runs with the scripts off, is removed.
-  One left to its own target would load in the frame, where the host's `frame-src` puts the
-  browser's error page over the artifact; Chrome does so for a form before `form-action` refuses it.
-  A link in the page gets `_self`, against a target the
-  page's own `base` sets.
+  refuses in silence. One left to its own target would load in the frame, where the host's
+  `frame-src` puts the browser's error page over the artifact; Chrome does so for a form before
+  `form-action` refuses it. A button's `formtarget` is dropped for the same reason, and so is an SVG
+  animation of a link's address or target, which runs with the scripts off. A link in the page gets
+  `_self`, against a target the page's own `base` sets.
 - A `link` element is removed unless it is a listed library's stylesheet: the policy refuses all the
   others could load, but doesn't govern a connection opened early, as `preconnect` asks.
 - An entry of `libraries` is held to a pattern before the URL parser reads it, since the parser
