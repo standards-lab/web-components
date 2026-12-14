@@ -131,7 +131,10 @@ the behavior and layout each one holds to.
   the policy refuses never gets that far, and the same requests from an unsealed frame all do.
 - Chrome keeps a parsed document's own properties where Firefox gives way to its named elements, so a
   test wraps the host's `DOMParser` to name them as Firefox does.
-- No test covers three limits. WebRTC is a known gap. A `preconnect` isn't heard even from an
+- The check runs no Firefox and no full Chrome, and chrome-headless-shell neither preloads nor
+  connects early as they do. So the cases for what those do on opening a page read the document the
+  frame is given, and find no outside address in it.
+- No test covers three limits. WebRTC and Chrome's `prerender` are known gaps. A `preconnect` isn't heard even from an
   unsealed page, since chrome-headless-shell doesn't open one, so the cases read that no `link` is
   left, in the page or one nested in it. A page that loops for ever hangs chrome-headless-shell,
   which, unlike Chrome, gives a sandboxed frame no process of its own.

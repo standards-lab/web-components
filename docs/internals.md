@@ -59,14 +59,26 @@ each sheet is laid out as it is.
 - A page with nothing to hold back goes to the frame as it is written. One changed is written out and
   read again until a reading changes nothing, since HTML written out and read again can give other
   elements than it was written from. After five readings that each change it, it isn't shown.
-- A nested `srcdoc` page inherits the policy, and its links and `link` elements are held the same way.
+- The policy alone doesn't keep a page from outside: Firefox asks for a `srcset` before it applies a
+  `meta` policy, even one that leads the page, and Chrome connects to a frame's address before it
+  refuses it. So `src`, `srcset`, `poster`, `background`, and an SVG or MathML element's `href` are
+  dropped unless their address is `data:`, `blob:`, `about:`, `javascript:`, or a place in the page. A
+  relative address goes too, since Firefox asks for `//host/x`. A script from outside is removed
+  whole, since one left without its address would run the text inside it.
+- A listed library's script and sheet are outside addresses until the press, so the page is read
+  twice when there are `libraries`: for none, and for those listed.
+- MathML's `href` is a link in Firefox, which ignores its `target`, so it is dropped and not aimed.
+- `x-dns-prefetch-control` set to `off` follows the policy, since Firefox otherwise looks up the host
+  of each link as a page opens. Each nested page leads with it too, as it isn't inherited.
+- A nested `srcdoc` page inherits the policy, and all that a page is held to holds for it.
 - The page's `base` is `about:srcdoc`. Without it, a `srcdoc` document takes its host's base, so a
   link to `#stages` would load the host's page in the frame. With it, such a link stays in the page
   and a relative one has no address.
-- Each link to anywhere but the page gets the target `_blank`, which the sandbox refuses in silence,
-  and an SVG animation of a link's address or target, which runs with the scripts off, is removed.
-  A link left to its own target would load in the frame, where the host's `frame-src` puts the
-  browser's error page over the artifact. A link in the page gets `_self`, against a target the
+- Each form, and each link to anywhere but the page, gets the target `_blank`, which the sandbox
+  refuses in silence, a button's `formtarget` is dropped, and an SVG animation of a link's address or target, which runs with the scripts off, is removed.
+  One left to its own target would load in the frame, where the host's `frame-src` puts the
+  browser's error page over the artifact; Chrome does so for a form before `form-action` refuses it.
+  A link in the page gets `_self`, against a target the
   page's own `base` sets.
 - A `link` element is removed unless it is a listed library's stylesheet: the policy refuses all the
   others could load, but doesn't govern a connection opened early, as `preconnect` asks.
@@ -77,10 +89,16 @@ each sheet is laid out as it is.
   its template doesn't restart a running page each time it renders.
 - The policies are `default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src
   data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'`, and, once Run scripts is
-  pressed, the same with `; script-src 'unsafe-inline'`. Each listed library then follows
-  `'unsafe-inline'` in `style-src` and `script-src`, and `blob:` in `font-src`. The sandbox is
-  empty, then `allow-scripts` alone: with `allow-same-origin` beside it a page could reach its host
-  and drop its own sandbox.
+  pressed, the same with `; script-src 'unsafe-inline' 'unsafe-eval'`. Each listed library then
+  follows `'unsafe-inline'` in `style-src`, `'unsafe-eval'` in `script-src`, and `blob:` in
+  `font-src`. `'unsafe-eval'` opens nothing that an inline script doesn't have, and Vue needs it for a
+  template in the page. The sandbox is empty, then `allow-scripts allow-forms`: without
+  `allow-forms` a form's `submit` handler never runs, and `form-action 'none'` still refuses the
+  submission. With `allow-same-origin` a page could reach its host and drop its own sandbox.
+- A prerender that a script asks for in Chrome isn't stopped by the frame's policy, by the host's, or
+  by the sandbox, so it is a documented limit, as WebRTC is.
+- Firefox runs the frame in its host's process however it is made: from `srcdoc`, a `data:` URL, or a
+  `blob:` URL.
 - The viewer builds the iframe itself, its sandbox set before its `srcdoc`, and a new one for each
   change, since a frame keeps the sandbox it loaded under until it navigates. It takes the frame out
   as it disconnects, so a viewer moved in one task doesn't load a running page again.

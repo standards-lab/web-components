@@ -183,6 +183,10 @@ stops a page whose scripts run from loading another address in its frame, with w
 such as what a person typed into it, in the URL. Only the host's `frame-src` does. Each address it
 names is one a running page can reach: `'self'` lets it send a GET request to the host's own server.
 
+An `img-src` that names no outside address, such as `img-src 'self' data: blob:`, is a second layer.
+The viewer takes each outside address off a page's images before the frame has it, since Firefox may
+ask for a `srcset` before it applies the page's own policy. The host's header applies from the start.
+
 A `srcdoc` document inherits the policy of the page that holds it beside its own, so it loads only
 what both allow. A host that sends `frame-src` alone needs nothing more. One that also limits
 scripts, styles, fonts, images, or media, by these directives or by `default-src`, adds to each it
@@ -190,14 +194,15 @@ sends:
 
 | Directive    | What a rendered page needs there                                  |
 | :----------- | :---------------------------------------------------------------- |
-| `script-src` | `'unsafe-inline'`, and each of `libraries`                        |
+| `script-src` | `'unsafe-inline' 'unsafe-eval'`, and each of `libraries`          |
 | `style-src`  | `'unsafe-inline'`, and each of `libraries`                        |
 | `font-src`   | `data: blob:`, and each of `libraries`                            |
 | `img-src`    | `data: blob:`; an SVG's image is a `blob:` URL of the host's page |
 | `media-src`  | `data: blob:`                                                     |
 
 Without them the page shows without its scripts, styles, or libraries, and nothing says why but the
-browser's console. A nonce or a hash beside `'unsafe-inline'` cancels it. These directives loosen
+browser's console. Without `'unsafe-eval'` only a library that makes code from text fails, such as
+Vue with a template in the page. A nonce or a hash beside `'unsafe-inline'` cancels it. These directives loosen
 the host's own page as well, so a host that keeps a strict `script-src` gives up Run scripts
 instead.
 
@@ -216,15 +221,21 @@ the content's arrival doesn't move the frame, and not at all for an error or emp
 fills a taller host. It has an origin of its own, so it reaches none of the host's page, storage, or
 cookies, opens no window or dialog, and submits no form.
 
-- Nothing outside the file loads: no image, style, font, script, frame, or request, until a press
-  opens its listed libraries. Inline styles apply, and `data:` and `blob:` images, fonts, and media
-  show. The page's own policy can only tighten this, its `base` changes no address, and its `link`
-  elements do nothing but load a listed library's stylesheet.
-- A link to a place in the page goes there. A plain click on any other link does nothing, whatever
-  its `target`. A person can still open its address in a tab or window of its own, by a middle click,
-  a click with Ctrl, Cmd, or Shift, or the browser's menu; the sandbox doesn't cover that tab.
+- With its scripts off, nothing outside the file loads and opening it contacts no one: no image,
+  style, font, script, or frame, and no host name looked up for a link. Inline styles apply, and
+  `data:` and `blob:` images, fonts, and media show. The page's own policy can only tighten this,
+  its `base` changes no address, and its `link` elements do nothing but load a listed library's
+  stylesheet.
+- An image, clip, script, or frame with an address outside the page loses that address before the
+  frame has it, a relative address too, so an image shows its `alt` text alone.
+- A link to a place in the page goes there. A plain click on any other link loads nothing, whatever
+  its `target`, but the browser may open a connection to the link's host. A person can open its
+  address in a tab or window of its own, by a middle click, a click with Ctrl, Cmd, or Shift, or the
+  browser's menu; the sandbox doesn't cover that tab. MathML with an outside address isn't a link.
 - It is drawn on white, with dark text by default, in a dark host too, since a page that sets no
-  colors was designed for white. One that sets its own shows them.
+  colors was designed for white. One that sets its own shows them. In Chrome, a dark host doesn't
+  give the page a dark `prefers-color-scheme`, so a page with a dark scheme of its own shows its
+  light one.
 - It is always in standards mode, whatever its doctype.
 - A page written so that it changes each time it is read can't be checked, so it has a note saying it
   can't be shown, and its source is under Source.
@@ -232,10 +243,14 @@ cookies, opens no window or dialog, and submits no form.
 **Scripts are off** until a person presses Run scripts, which shows only when the page holds
 something that would run: an inline script, an inline event handler, a `javascript:` URL, or a
 script from one of `libraries`. Any other script from outside, or a data block such as JSON, isn't
-one. Pressing it loads the page anew with inline scripts allowed and nothing more, and the button,
-its size unchanged, becomes Stop scripts, which loads the page anew with them off. New content, a
-new type or list, Source, a state other than `ready`, and a disconnection each end the page, and it
-starts again with its scripts off.
+one. Pressing it loads the page anew with its inline scripts allowed, code they make from text with
+`eval` included, and the button, its size unchanged, becomes Stop scripts, which loads the page anew
+with them off. New content, a new type or list, Source, a state other than `ready`, and a
+disconnection each end the page, and it starts again with its scripts off.
+
+- A form's `submit` handler runs. The form itself submits nothing, with a handler or without one.
+- `localStorage`, `sessionStorage`, and `document.cookie` throw, since the page has no storage, so a
+  script that reads one unguarded stops there.
 
 **Libraries.** `libraries`, a property alone, lists the addresses a page may load scripts, styles,
 and fonts from once Run scripts is pressed. It is empty by default:
@@ -267,12 +282,16 @@ A new array with the same entries changes nothing; one with others starts the pa
 
 **What a running page can still do:**
 
-- Send data out by WebRTC. Chrome gives a page no way to turn it off: it ignores the policy's
-  `webrtc 'block'`. A person should run the scripts of a page they don't trust only if nothing they
-  type into it is secret.
-- Open a connection early, with a `link` its script adds, such as `preconnect`. No policy governs it.
-  It asks for no file, but the host name it looks up and connects to can carry data.
-- Put what it holds into a link's address, which goes out if a person opens that link in a new tab.
+- Send out whatever it holds, what a person typed into it included. The policy keeps an ordinary page
+  from loading outside files, and every page from the host's page and data, but it doesn't keep a
+  page written to leak from sending its own contents: by WebRTC, by a connection opened early, such
+  as a `preconnect`, whose host name can carry data, or, in Chrome, by a `link` its script adds with
+  `rel="prerender"`, which requests a whole address and which no policy stops. It can also put it in
+  a link's address, which goes out if a person opens that link in a new tab. A person should run the
+  scripts of a page they don't trust only if nothing they type into it is secret.
+- Freeze the host's page, in Firefox, with a loop that never ends: the two share a process there, so
+  Stop scripts can't be pressed, and only the browser or closing the tab ends it. Chrome gives the
+  frame a process of its own, so Stop scripts works.
 - Go to another address. The host's `frame-src` refuses it and the frame shows the browser's own
   error page, until Stop scripts, or another choice of Preview, loads the page again.
 - Read the address of the page that holds it, though nothing on that page.

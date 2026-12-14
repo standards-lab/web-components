@@ -1375,7 +1375,7 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
           document.body.firstChild?.data?.startsWith("\\uFEFF") ?? false,
         ]`);
         assert.deepEqual([mode, base, title], ["CSS1Compat", "about:srcdoc", false]);
-        assert.equal(policy, run ? `${POLICY}; script-src 'unsafe-inline'` : POLICY);
+        assert.equal(policy, run ? `${POLICY}; script-src 'unsafe-inline' 'unsafe-eval'` : POLICY);
         assert.deepEqual(await page.evaluate("told"), run ? ["ran"] : []);
         assert.deepEqual(heard, []);
       }
@@ -1407,7 +1407,7 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
           assert.deepEqual(heard, [], `${taken}, scripts ${run ? "on" : "off"}`);
           assert.equal(
             await inside("document.head.children[1].content", unguarded),
-            run ? `${POLICY}; script-src 'unsafe-inline'` : POLICY,
+            run ? `${POLICY}; script-src 'unsafe-inline' 'unsafe-eval'` : POLICY,
             taken,
           );
         }
@@ -1467,7 +1467,7 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
   test("nothing outside a page loads, its scripts off or on, though every way is heard from an unsealed page", async () => {
     for (const run of [false, true]) {
       const view = await show(`${loading()}${ran}`, {}, { on: unguarded, run });
-      assert.equal(view.frame?.sandbox, run ? "allow-scripts" : "");
+      assert.equal(view.frame?.sandbox, run ? "allow-scripts allow-forms" : "");
       await unguarded.evaluate("new Promise((resolve) => setTimeout(resolve, 300))");
       assert.deepEqual(await unguarded.evaluate("told"), run ? ["ran"] : []);
       assert.deepEqual(heard, [], `scripts ${run ? "on" : "off"}`);
@@ -1508,6 +1508,77 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
       assert.ok(!left.includes("link"), left.join());
     });
   }
+
+  const addressed: Record<string, (url: string) => string> = {
+    "img src": (url) => `<img alt="a" src="${url}">`,
+    "img srcset": (url) => `<img srcset="${url} 1x, ${url} 2x">`,
+    "img srcset after data": (url) => `<img srcset="data:image/png,x 1x,${url} 2x">`,
+    "source srcset": (url) => `<picture><source srcset="${url}"><img></picture>`,
+    "source src": (url) => `<audio><source src="${url}"></audio>`,
+    "video src and poster": (url) => `<video src="${url}" poster="${url}"></video>`,
+    "input src": (url) => `<input type="image" src="${url}">`,
+    "table background": (url) => `<table background="${url}"></table>`,
+    "iframe src": (url) => `<iframe src="${url}"></iframe>`,
+    "iframe src beside srcdoc": (url) => `<iframe src="${url}" srcdoc="x"></iframe>`,
+    "embed src": (url) => `<embed src="${url}">`,
+    "script src": (url) => `<script src="${url}">parent.postMessage("instead", "*")</script>`,
+    "svg script": (url) => `<svg><script href="${url}"></script></svg>`,
+    "svg image": (url) => `<svg><image href="${url}" xlink:href="${url}"/></svg>`,
+    "mathml text": (url) => `<math><mtext href="${url}">x</mtext></math>`,
+    "mathml link": (url) => `<math><a href="${url}"><mi>x</mi></a></math>`,
+    preload: (url) => `<link rel="preload" as="image" href="${url}" imagesrcset="${url} 1x">`,
+    sheet: (url) => `<link rel="stylesheet" href="${url}">`,
+  };
+
+  test("the frame is given no address from outside that a browser might load or follow before the policy applies", async () => {
+    const escaped = (markup: string) =>
+      markup.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+    const ways = Object.values(addressed);
+    const all = (url: string) => ways.map((way, i) => way(`${url}/held-${i}-`)).join("");
+    for (const url of [away, away.replace("http:", ""), ""]) {
+      for (const [where, content] of Object.entries({
+        "in the page": ran + all(url),
+        "in a template": `${ran}<template>${all(url)}</template>`,
+        "in a noscript": `${ran}<noscript>${all(url)}</noscript>`,
+        "in a nested page": `${ran}<iframe srcdoc="${escaped(all(url))}"></iframe>`,
+        "in a frameset": `<frameset onload="1"><frame src="${url}/held-0-"></frameset>`,
+      })) {
+        for (const run of [false, true]) {
+          await show(content, {}, { run });
+          const given: string = await page.evaluate(
+            `viewer.shadowRoot.querySelector("iframe").srcdoc`,
+          );
+          const left = Object.keys(addressed).filter((_, i) => given.includes(`/held-${i}-`));
+          assert.deepEqual(left, [], `${where}, from "${url}", scripts ${run ? "on" : "off"}`);
+          assert.ok(!(await page.evaluate("told")).includes("instead"), where);
+        }
+      }
+    }
+  });
+
+  test("the addresses a page holds in itself stay in it", async () => {
+    const image = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
+    const content =
+      `<img src="${image}"><img srcset="${image} 1x, ${image} 2x"><video poster="${image}"></video>` +
+      `<svg><image href="${image}"></image><use href="#a"></use></svg>` +
+      `<iframe src="about:blank"></iframe><math><mtext href="#a">x</mtext></math>`;
+    await show(content);
+    assert.equal(await inside("document.body.innerHTML"), content);
+  });
+
+  test("a page and each page nested in it lead with the host lookups off, whatever the page asks", async () => {
+    const own = `<meta http-equiv="X-DNS-Prefetch-Control" content="on">`;
+    await show(`${own}<a href="${away}">x</a><iframe srcdoc='${own}<p>x</p>'></iframe>`);
+    const [controls, third, nested] = await inside(`(() => {
+      const of = (root) => [...root.querySelectorAll("meta[http-equiv=x-dns-prefetch-control i]")]
+        .map(({ content }) => content);
+      const within = new DOMParser().parseFromString(
+        document.querySelector("iframe").srcdoc, "text/html");
+      return [of(document), document.head.children[2].content,
+        [of(within), within.head.firstElementChild.content]];
+    })()`);
+    assert.deepEqual([controls, third, nested], [["off"], "off", [["off"], "off"]]);
+  });
 
   test("a page that never reads the same twice says it can't be shown, its source still there", async () => {
     const link = `<a href="/">x</a>`;
@@ -1605,6 +1676,11 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
     ],
     ["a ping from a link in the page", (url) => `<a ${cover} ping="${url}" href="#x">x</a>`],
     ["a form's button", (url) => `<form action="${url}"><button ${cover}>x</button></form>`],
+    [
+      "a form's button with a target of its own",
+      (url) => `<form action="${url}"><button formtarget="_self" ${cover}>x</button></form>`,
+    ],
+    ["MathML with an address", (url) => `<math ${cover} href="${url}"><mi>x</mi></math>`],
   ] as [string, (url: string) => string][]) {
     test(`a click on ${what} sends nothing and leaves the page showing, its scripts off or on`, async () => {
       for (const on of [page, unguarded]) {
@@ -1674,7 +1750,10 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
     await page.evaluate(`(() => { window.first = viewer.shadowRoot.querySelector("iframe"); })()`);
     await page.evaluate("toggle()");
     const running = await seen();
-    assert.deepEqual([running.button, running.frame?.sandbox], ["Stop scripts", "allow-scripts"]);
+    assert.deepEqual(
+      [running.button, running.frame?.sandbox],
+      ["Stop scripts", "allow-scripts allow-forms"],
+    );
     assert.equal(
       await page.evaluate(
         `first !== viewer.shadowRoot.querySelector("iframe") && !first.isConnected`,
@@ -1690,7 +1769,20 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
     assert.deepEqual(await page.evaluate("told"), [], "nothing ticks once stopped");
   });
 
-  test("a running page can't reach the host's page, storage, or dialogs, nor eval", async () => {
+  test("a form's submit handler runs once the page's scripts do, and not before", async () => {
+    const content =
+      `<form action="${away}/form"><button ${cover}>x</button></form><script>` +
+      `document.forms[0].onsubmit = (event) => {` +
+      ` event.preventDefault(); parent.postMessage("submitted", "*"); }</script>`;
+    for (const run of [false, true]) {
+      await show(content, {}, { run });
+      await click("iframe");
+      assert.deepEqual(await page.evaluate("told"), run ? ["submitted"] : []);
+      assert.deepEqual(heard, []);
+    }
+  });
+
+  test("a running page can't reach the host's page, storage, or dialogs, though it can run text as code", async () => {
     await show(
       `<script>
         const tries = {
@@ -1710,7 +1802,7 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
     );
     const [origin, got, confirmed] = (await page.evaluate("told"))[0];
     assert.equal(origin, "null");
-    assert.deepEqual(got, []);
+    assert.deepEqual(got, ["eval"]);
     assert.equal(confirmed, false);
   });
 
@@ -2136,11 +2228,11 @@ describe("artifact viewer, loading a page's libraries", { timeout: 60_000 }, () 
       });
       assert.deepEqual(await press(), {
         button: "Stop scripts",
-        sandbox: "allow-scripts",
+        sandbox: "allow-scripts allow-forms",
         policy:
           `default-src 'none'; style-src 'unsafe-inline'${listed}; img-src data: blob:; ` +
           `font-src data: blob:${listed}; media-src data: blob:; base-uri 'none'; ` +
-          `form-action 'none'; script-src 'unsafe-inline'${listed}`,
+          `form-action 'none'; script-src 'unsafe-inline' 'unsafe-eval'${listed}`,
       });
     }
   });
@@ -2163,6 +2255,17 @@ describe("artifact viewer, loading a page's libraries", { timeout: 60_000 }, () 
     asked = [];
     await press();
     assert.deepEqual([askedFor(), await page.evaluate("told.length")], [[], 2], "stopped");
+  });
+
+  test("a listed script and sheet aren't in the page until pressed, and unlisted ones never are", async () => {
+    const unlisted = `<script src="https://other.test/a.js"></script><link rel="stylesheet" href="https://other.test/a.css">`;
+    const held = `[...document.querySelectorAll("script[src], link")].map((from) => from.src || from.href)`;
+    await show(script + sheet + unlisted + own);
+    assert.deepEqual(await inside(held), []);
+    await press();
+    assert.deepEqual(await inside(held), [`${LISTED}lib.js`, `${LISTED}lib.css`]);
+    await press();
+    assert.deepEqual(await inside(held), []);
   });
 
   const refused: Record<string, string> = {
@@ -2225,10 +2328,12 @@ describe("artifact viewer, loading a page's libraries", { timeout: 60_000 }, () 
   ]) {
     test(`the entry ${JSON.stringify(entry)} is skipped, and a valid one beside it kept`, async () => {
       await show(script + own, [entry]);
-      assert.equal((await press()).policy, `${EMPTY}; script-src 'unsafe-inline'`);
+      assert.equal((await press()).policy, `${EMPTY}; script-src 'unsafe-inline' 'unsafe-eval'`);
       assert.deepEqual([askedFor(), await page.evaluate("told")], [[], ["own"]]);
       await show(script + own, [entry, LISTED]);
-      assert.ok((await press()).policy.endsWith(`; script-src 'unsafe-inline' ${LISTED}`));
+      assert.ok(
+        (await press()).policy.endsWith(`; script-src 'unsafe-inline' 'unsafe-eval' ${LISTED}`),
+      );
     });
   }
 
@@ -2309,7 +2414,7 @@ describe("artifact viewer, loading a page's libraries", { timeout: 60_000 }, () 
           addEventListener("message", ({ data }) => told.push(data));
           const viewer = Object.assign(document.createElement("sl-artifact-viewer"), {
             contentType: "text/html", preview: true, libraries: ["${LISTED}"],
-            content: ${JSON.stringify(own + script + sheet)} });
+            content: ${JSON.stringify(`<script>eval('parent.postMessage("own", "*")')</script>${script}${sheet}`)} });
           document.querySelector("main").replaceChildren(viewer);
           await viewer.updateComplete;
           viewer.shadowRoot.querySelector(".scripts").click();
@@ -2324,7 +2429,7 @@ describe("artifact viewer, loading a page's libraries", { timeout: 60_000 }, () 
     const all = [`${LISTED}lib.css`, `${LISTED}lib.js`, `${LISTED}lib.woff2`];
     const strict = "script-src 'self'; style-src 'self'; font-src 'self'; frame-src 'none'";
     const documented =
-      `script-src 'self' 'unsafe-inline' ${LISTED}; style-src 'self' 'unsafe-inline' ${LISTED}; ` +
+      `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${LISTED}; style-src 'self' 'unsafe-inline' ${LISTED}; ` +
       `font-src 'self' data: blob: ${LISTED}; img-src 'self' data: blob:; frame-src 'none'`;
     assert.deepEqual([await under(strict), askedFor()], [[], []]);
     assert.deepEqual(

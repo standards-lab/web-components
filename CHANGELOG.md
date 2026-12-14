@@ -19,21 +19,26 @@ wraps long lines in its text, source, and JSON, which every consumer sees.
   `frame-src blob:` if it also shows PDFs. Only the host's policy can stop a page whose scripts run
   from loading another address in its frame, with what it holds in the URL.
 - An HTML page shows in a sandboxed frame under a policy of its own. It can't reach the host's page
-  or storage, load anything from outside the file, open a window, or submit a form. Inline styles
-  apply, and `data:` and `blob:` images, fonts, and media show. A link to a place in the page works,
-  and a plain click on any other does nothing; a person can still open one in a new tab. It is drawn
-  on white in a dark host too. A page that can't be sealed says it can't be shown.
-  application/xhtml+xml still shows its source.
+  or storage, open a window, or submit a form, and with its scripts off it loads nothing from outside
+  the file: the addresses of outside images, clips, scripts, and frames are taken off before the
+  frame has the page. Inline styles apply, and `data:` and `blob:` images, fonts, and media show. A
+  link to a place in the page works. A plain click on any other loads nothing but may open a
+  connection to its host, and a person can open one in a new tab. It is drawn on white in a dark host
+  too, and Chrome gives it no dark `prefers-color-scheme` there. A page that can't be sealed says it
+  can't be shown. application/xhtml+xml still shows its source.
+- A host's `img-src 'self' data: blob:` is a second layer over a rendered page's images.
 - Run scripts shows for a page that holds scripts of its own, which are off until it is pressed. It
-  loads the page anew with its inline scripts allowed, and becomes Stop scripts. New content,
-  Source, and a reconnection start with scripts off. A running page can still send data out by
-  WebRTC, or in the name of a host it connects to early, which Chrome gives no way to turn off.
+  loads the page anew with its inline scripts allowed, `eval` and its forms' `submit` handlers among
+  them, and becomes Stop scripts. New content, Source, and a reconnection start with scripts off.
+  `localStorage` throws in it. A running page written to leak can still send out what it holds, by
+  WebRTC, a connection opened early, or, in Chrome, `<link rel="prerender">`, which no policy stops.
+  In Firefox, one that loops for ever freezes the host's page too.
 - `libraries` lists https addresses, such as `https://cdnjs.cloudflare.com/ajax/libs/`, that a page
   may load scripts, styles, and fonts from once Run scripts is pressed; none by default. Nothing
   else opens to a listed site, neither images nor requests, and a malformed entry is skipped. A page
   that takes only styles from one offers Load styles, its scripts still off. A host whose own policy
-  limits scripts, styles, or fonts adds the list there too, since the frame is held to that policy
-  as well.
+  limits scripts, styles, or fonts adds the list there too, and `'unsafe-eval'` to its `script-src`
+  for a library that needs it, since the frame is held to that policy as well.
 - An SVG shows at its natural size, never wider than the viewer. One that can't be shown says so,
   with its source still under Source.
 - The specimen shows a page, one with scripts, one with a library, one wider than the viewer, an

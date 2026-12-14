@@ -133,6 +133,11 @@ const LIBRARY = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*(:[0-9]+)?(\/[-a-z0-9._~!$&
 const SCRIPT_TYPE =
   /^(module|(text|application)\/(x-)?(java|ecma)script|text\/(jscript|livescript|javascript1\.[0-5]))?$/i;
 const URL_ATTRIBUTES = new Set(["href", "xlink:href", "src"]);
+const OUTWARD_ATTRIBUTES = ["src", "srcset", "poster", "background", "formtarget"];
+const FOREIGN_ATTRIBUTES = [...OUTWARD_ATTRIBUTES, "href", "xlink:href"];
+const HELD_PROTOCOLS = new Set(["about:", "blob:", "data:", "javascript:"]);
+const DNS_CONTROL = "x-dns-prefetch-control";
+const DNS_OFF = `<meta http-equiv="${DNS_CONTROL}" content="off">`;
 const HOLD_PASSES = 5;
 
 type Opens = "scripts" | "styles" | null;
@@ -162,15 +167,23 @@ function policyOf(opens: Opens, libraries: readonly string[]): string {
   const sealed =
     `default-src 'none'; style-src 'unsafe-inline'${listed}; img-src data: blob:; ` +
     `font-src data: blob:${listed}; media-src data: blob:; base-uri 'none'; form-action 'none'`;
-  return opens === "scripts" ? `${sealed}; script-src 'unsafe-inline'${listed}` : sealed;
+  return opens === "scripts"
+    ? `${sealed}; script-src 'unsafe-inline' 'unsafe-eval'${listed}`
+    : sealed;
 }
 
-function runsScript(element: Element, libraries: readonly string[]): boolean {
-  if (element.localName === "script") {
-    const outside = [...URL_ATTRIBUTES].find((name) => element.hasAttribute(name));
-    const loads = !outside || isListed(element.getAttribute(outside), libraries);
-    return loads && SCRIPT_TYPE.test((element.getAttribute("type") ?? "").trim());
-  }
+function isRefusedScript(element: Element, libraries: readonly string[]): boolean {
+  if (element.localName !== "script") return false;
+  const address =
+    element instanceof HTMLElement
+      ? element.getAttribute("src")
+      : (element.getAttribute("href") ?? element.getAttribute("xlink:href"));
+  return address !== null && !isListed(address, libraries);
+}
+
+function runsScript(element: Element): boolean {
+  if (element.localName === "script")
+    return SCRIPT_TYPE.test((element.getAttribute("type") ?? "").trim());
   const { getAttribute, getAttributeNames } = Element.prototype;
   return getAttributeNames.call(element).some((name) => {
     if (name.startsWith("on")) return true;
@@ -190,20 +203,57 @@ function usesLibraryStyle(element: Element, libraries: readonly string[]): boole
   return libraries.some((library) => element.textContent.includes(library));
 }
 
+function isHeld(name: string, value: string): boolean {
+  const addresses = name === "srcset" ? value.split(/\s+/) : [value];
+  return addresses.every((address) => {
+    if (name === "srcset" && /^([\d.]+[wxh],?)?$/.test(address)) return true;
+    const url = URL.parse(address, PAGE_URL);
+    return url !== null && HELD_PROTOCOLS.has(url.protocol);
+  });
+}
+
+function dropOutward(element: Element): boolean {
+  const { getAttribute, removeAttribute } = Element.prototype;
+  const names = element instanceof HTMLElement ? OUTWARD_ATTRIBUTES : FOREIGN_ATTRIBUTES;
+  const outside = names.filter((name) => {
+    const value = getAttribute.call(element, name);
+    return value !== null && !isHeld(name, value);
+  });
+  for (const name of outside) removeAttribute.call(element, name);
+  return outside.length > 0;
+}
+
+function isLink(element: Element): boolean {
+  return (
+    element instanceof HTMLAnchorElement ||
+    element instanceof HTMLAreaElement ||
+    element instanceof SVGAElement
+  );
+}
+
+function setTarget(element: Element, target: "_self" | "_blank"): boolean {
+  const { getAttribute, setAttribute } = Element.prototype;
+  if (getAttribute.call(element, "target") === target) return false;
+  setAttribute.call(element, "target", target);
+  return true;
+}
+
 function holdLink(link: Element): boolean {
   const href = link.getAttribute("href") ?? link.getAttribute("xlink:href");
   if (href === null) return false;
   const url = URL.parse(href, PAGE_URL);
   const inPage = url?.protocol === "javascript:" || url?.href.startsWith(`${PAGE_URL}#`);
-  const target = inPage ? "_self" : "_blank";
-  if (link.getAttribute("target") === target) return false;
-  link.setAttribute("target", target);
-  return true;
+  return setTarget(link, inPage ? "_self" : "_blank");
 }
 
 function animatesLink(element: Element): boolean {
   const animated = element instanceof SVGElement && element.getAttribute("attributeName");
   return /^(xlink:)?href$|^target$/i.test((animated || "").trim());
+}
+
+function isDnsControl(element: Element): boolean {
+  if (element.localName !== "meta") return false;
+  return element.getAttribute("http-equiv")?.toLowerCase() === DNS_CONTROL;
 }
 
 function elementsOf(root: Element | DocumentFragment): Element[] {
@@ -222,66 +272,91 @@ interface HeldPage {
   elements: Element[];
 }
 
-function holdPage(text: string, libraries: readonly string[], lead = ""): HeldPage {
-  const root = parsePage(lead + text);
+function holdNested(frame: HTMLIFrameElement, libraries: readonly string[]): HeldPage {
+  const written = frame.srcdoc;
+  const page = written.startsWith(DNS_OFF) ? written.slice(DNS_OFF.length) : written;
+  const held = holdPage(page, libraries, [DNS_OFF]);
+  return { text: DNS_OFF + held.text, elements: held.elements };
+}
+
+function holdPage(text: string, libraries: readonly string[], lead: readonly string[]): HeldPage {
+  const root = parsePage(lead.join("") + text);
   const elements = [root, ...elementsOf(root)];
+  const leading = elements.splice(2, lead.length);
   const nested: Element[] = [];
   let changed = false;
   for (const element of elements) {
+    if (
+      isRefusedScript(element, libraries) ||
+      (element.localName === "link" && !isLibrarySheet(element, libraries)) ||
+      animatesLink(element) ||
+      isDnsControl(element)
+    ) {
+      element.remove();
+      changed = true;
+    } else if (isLink(element)) {
+      changed = holdLink(element) || changed;
+    } else if (element instanceof HTMLFormElement) {
+      changed = setTarget(element, "_blank") || changed;
+    } else if (element.localName !== "script") {
+      changed = dropOutward(element) || changed;
+    }
     if (element instanceof HTMLIFrameElement && element.srcdoc) {
-      const held = holdPage(element.srcdoc, libraries);
+      const held = holdNested(element, libraries);
       nested.push(...held.elements);
       if (held.text === element.srcdoc) continue;
       element.srcdoc = held.text;
       changed = true;
-    } else if (element.localName === "a" || element.localName === "area") {
-      changed = holdLink(element) || changed;
-    } else if (
-      (element.localName === "link" && !isLibrarySheet(element, libraries)) ||
-      animatesLink(element)
-    ) {
-      element.remove();
-      changed = true;
     }
   }
-  if (changed && lead) for (const element of elements.slice(2, 4)) element.remove();
+  if (changed) for (const element of leading) element.remove();
   return { text: changed ? root.outerHTML : text, elements: [...elements, ...nested] };
 }
 
-function leadOf(policy: string): string {
+function leadOf(policy: string): string[] {
   const base = document.createElement("base");
   base.setAttribute("href", PAGE_URL);
   const meta = document.createElement("meta");
   meta.setAttribute("http-equiv", "Content-Security-Policy");
   meta.setAttribute("content", policy);
-  return base.outerHTML + meta.outerHTML;
+  return [base.outerHTML, meta.outerHTML, DNS_OFF];
 }
 
-function sealPage(text: string, libraries: readonly string[]): SealedPage | null {
+function settlePage(text: string, libraries: readonly string[]): HeldPage | null {
   const lead = leadOf(policyOf(null, libraries));
-  let page = text.replace(/^\uFEFF/, "");
+  let page = text;
   for (let pass = 0; pass < HOLD_PASSES; pass++) {
     const held = holdPage(page, libraries, lead);
-    if (held.text !== page) {
-      page = held.text;
-      continue;
-    }
-    const runs = held.elements.some((element) => runsScript(element, libraries));
-    const styled = held.elements.some((element) => usesLibraryStyle(element, libraries));
-    const opens = runs ? "scripts" : styled ? "styles" : null;
-    return {
-      opens,
-      markup: (opened) =>
-        `<!doctype html>${leadOf(policyOf(opened ? opens : null, libraries))}${page}`,
-    };
+    if (held.text === page) return held;
+    page = held.text;
   }
   return null;
+}
+
+function sealPage(content: string, libraries: readonly string[]): SealedPage | null {
+  const text = content.replace(/^\uFEFF/, "");
+  const open = settlePage(text, libraries);
+  const closed = libraries.length > 0 ? settlePage(text, []) : open;
+  if (!open || !closed) return null;
+  const runs = open.elements.some(runsScript);
+  const styled = open.elements.some((element) => usesLibraryStyle(element, libraries));
+  const opens = runs ? "scripts" : styled ? "styles" : null;
+  return {
+    opens,
+    markup(opened) {
+      const lead = leadOf(policyOf(opened ? opens : null, libraries));
+      return `<!doctype html>${lead.join("")}${(opened ? open : closed).text}`;
+    },
+  };
 }
 
 function frameOf(page: SealedPage, opened: boolean): HTMLIFrameElement {
   const frame = document.createElement("iframe");
   frame.className = "media page";
-  frame.setAttribute("sandbox", opened && page.opens === "scripts" ? "allow-scripts" : "");
+  frame.setAttribute(
+    "sandbox",
+    opened && page.opens === "scripts" ? "allow-scripts allow-forms" : "",
+  );
   frame.referrerPolicy = "no-referrer";
   frame.srcdoc = page.markup(opened);
   return frame;
@@ -332,18 +407,18 @@ async function textOf(blob: Blob): Promise<string | null> {
  * between Preview and Source, the exact text, and new content opens on Preview again. HTML shows in
  * a sandboxed iframe of an origin of its own, as tall as the PDF's, on white whatever the host's
  * scheme. Nothing outside the file loads, its inline styles and `data:` and `blob:` images, fonts,
- * and media do, a link to a place in the page works, and a plain click on any other does nothing,
- * though a click that asks the browser for a new tab or window opens one. Its scripts are off until
- * Run scripts, shown only for a page that holds any, loads it anew with them on, and with the
- * scripts, styles, and fonts it takes from `libraries`; the button is then Stop scripts, which
- * loads it anew with them off. A page that takes only styles from `libraries` offers Load styles
- * and Remove styles instead, its scripts off throughout. Source, new content or `libraries`, and a
- * reconnection start it again unopened. The host's own page must send a Content-Security-Policy
- * whose `frame-src` is `'none'`, or `blob:` if it also shows a PDF: without it, a page whose
- * scripts run can load an outside address in its frame, with what it holds in the URL. A page that
- * can't be held so has a note saying it can't be shown. SVG shows in an `img` from a Blob's URL,
- * revoked once it has loaded, at its natural size or narrower; one that can't be shown has a note
- * saying so.
+ * and media do, a link to a place in the page works, and a plain click on any other loads nothing,
+ * though it may open a connection to the link's host, and a click that asks the browser for a new
+ * tab or window opens one. Its scripts are off until Run scripts, shown only for a page that holds
+ * any, loads it anew with them on, and with the scripts, styles, and fonts it takes from
+ * `libraries`; the button is then Stop scripts, which loads it anew with them off. A page that
+ * takes only styles from `libraries` offers Load styles and Remove styles instead, its scripts off
+ * throughout. Source, new content or `libraries`, and a reconnection start it again unopened. The
+ * host's own page must send a Content-Security-Policy whose `frame-src` is `'none'`, or `blob:` if
+ * it also shows a PDF: without it, a page whose scripts run can load an outside address in its
+ * frame, with what it holds in the URL. A page that can't be held so has a note saying it can't be
+ * shown. SVG shows in an `img` from a Blob's URL, revoked once it has loaded, at its natural size
+ * or narrower; one that can't be shown has a note saying so.
  *
  * In every state, header or not, one region named `<name> content` holds what the viewer shows: the
  * scrolling region, which the invalid JSON's note describes, or the frame around a note, a page, or
@@ -386,7 +461,9 @@ export class ArtifactViewer extends LitElement {
    * default, so each shows its source alone. Set it only on a page that sends a
    * Content-Security-Policy with `frame-src 'none'`, or `frame-src blob:` if it also shows a PDF:
    * without it, a page whose scripts run can load an outside address in its frame, with what it
-   * holds in the URL. */
+   * holds in the URL. Even with it, a page written to leak can send out its own contents, and what
+   * a person types into it, once its scripts run, though it reaches nothing of the host's page. In
+   * Firefox, one that loops for ever freezes the host's page with it. */
   declare preview: boolean;
   /** The addresses a rendered page may load scripts, styles, and fonts from, once a person
    * presses Run scripts or Load styles; none by default. Each is an https URL with a host and an
