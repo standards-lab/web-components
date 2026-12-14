@@ -72,8 +72,9 @@ layout each one promises.
   each carries an empty box the padding's width past its inline end, which the region's scroll
   reaches, so the padding shows after its border at the scroll's end.
 - The switch and the scripts' button share one row, as tall as a one-line select whether or not the
-  button is there, so neither the button's coming nor its going moves the frame. The button's two
-  labels share one cell, so it keeps its width.
+  button is there, so neither the button's coming nor its going moves the frame. In a viewer too
+  narrow for both, about 300px, the button takes a line of its own. Its two labels share one cell,
+  so it keeps its width.
 - The text and JSON views' pre is the foundation's `.code-lines`, so the region itself is what
   scrolls sideways at `scroll`, its scrollbar at the viewer's foot rather than the text's end.
 - A page and an SVG are drawn on `Canvas` in the light scheme, the browser's white, whatever the
