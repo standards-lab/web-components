@@ -109,8 +109,9 @@ the behavior and layout each one holds to.
 ## Artifact viewer
 
 - The module `test/fixtures/media.js` holds the media fixtures, which the chat thread's clips also
-  use, since the static server serves only `.html`, `.js`, and `.css`. It stores their bytes as
-  base64, each small enough to keep in source, and builds the WAV clips in code.
+  use, since the static server serves only `.html`, `.js`, and `.css`. `served.ts` answers
+  `/media/chart.png` and `/media/clip.wav` from it, for the thread's media by URL. It stores their
+  bytes as base64, each small enough to keep in source, and builds the WAV clips in code.
 - The binary content is a PNG, since its signature holds U+001A, a control character text never
   holds.
 - chrome-headless-shell has no PDF viewer plugin, so a PDF's pages never render under test; the PDF
@@ -125,6 +126,12 @@ the behavior and layout each one holds to.
   frames after the click; a smooth scroll still under way would read short of the end, so these
   reads show the scroll is instant. Reduced motion only makes a scroll less smooth, so the
   instant-scroll cases run with motion allowed.
+- The cases of media by URL hold a response at the server until the test releases it, by the name in
+  the URL's `gate`, so the thread is measured while the image is on its way and after it arrives.
+  They count the server's requests to show that a refused or a failed URL isn't asked for.
+- The case of a reader scrolled up by 40px loads two images of 90px above the view: the growth must
+  pass the reader's distance from the end, since scroll anchoring then puts the scroll position past
+  the old end.
 - The browser refuses `play()` until a page has had a user's gesture, so the test of playing clips
   grants one over CDP first. Its clips are a minute long, so none ends during the test.
 

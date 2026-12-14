@@ -3,18 +3,23 @@
 // structural subset of Open Responses (spec 2026-04-24): messages, reasoning, function calls, and
 // their outputs, by the spec's JSON field names, so a response's output or a conversation's
 // history fits as it is; a sub-agent's result is an item of the thread's own, shaped as they are.
-// A function call's output takes one field of the thread's own, its outcome: a label its host
-// sets, such as "Ran", "Denied", or "Refused", shown on the output's line.
+// A function call's output takes two fields of the thread's own: its outcome, a label its host
+// sets, such as "Ran", "Denied", or "Refused", shown on the output's line; and its artifacts, the
+// files the call saved, each a button under the line that sends `artifact` with the item's id and
+// the artifact's name and version, shown whether or not the output is.
 // Its `actions` map an item's id to the actions a message offers, buttons at the end of its header
 // row, each press sent as `action` with the item's id and the action's name; its `captions` map an
 // item's id to a caption under each of its images, and its `clipCaptions` to one under each of its
 // audio clips; it holds no app state.
-// An image part, in a message or a function output, shows only as a base64 data URL of a PNG, JPEG,
-// GIF, or WebP image, within the thread's width and 24rem tall, its aspect kept.
+// An image part, in a message or a function output, shows only from a base64 data URL of a PNG,
+// JPEG, GIF, or WebP image or from a URL of the page's own origin, within the thread's width and
+// 24rem tall, its aspect kept.
 // An audio part, in either, is go-ai's Open Responses client extension, `go-ai:input_audio`, and
-// shows, as the browser's native player within the thread's width, only a WAV or MP3 clip's bytes
-// in base64, which play from a data URL: a page whose Content-Security-Policy limits media allows
-// `media-src data:`.
+// shows, as the browser's native player within the thread's width, only a WAV or MP3 clip, from its
+// bytes in base64, which play from a data URL, or from a URL of the page's own origin, in a field
+// of the thread's own. An image or a clip whose URL fails to load says so in its place.
+// A page whose Content-Security-Policy limits images or media allows `'self'` in `img-src` and
+// `media-src` for the URLs, and `data:` only while it gives the thread data.
 // Content slotted as `after` follows the items inside the frame. The thread's code blocks' long
 // lines follow the reader's code-lines preference.
 // See docs/internals.md
@@ -39,6 +44,7 @@ import { define, emit } from "@standards-lab/web-foundation/dom.js";
 import { tryFormatJson } from "@standards-lab/web-foundation/format.js";
 import { CodeLines } from "./code-lines.ts";
 import { linkable, markdown } from "./markdown.ts";
+import { mediaType } from "./media-type.ts";
 import styles from "./chat-thread.css" with { type: "css" };
 
 /** The tag the element defines. */
@@ -70,7 +76,8 @@ export interface RefusalPart {
 
 /**
  * An image a user, or a function's output, gave the model: an `input_image` part, by its
- * `image_url`, shown only when that is a base64 data URL of a PNG, JPEG, GIF, or WebP image.
+ * `image_url`, shown only when that is a base64 data URL of a PNG, JPEG, GIF, or WebP image, or a
+ * URL, relative or absolute, of the page's own origin.
  */
 export interface InputImagePart {
   type: "input_image";
@@ -80,12 +87,15 @@ export interface InputImagePart {
 
 /**
  * An audio clip a user, or a function's output, gave the model: a `go-ai:input_audio` part, go-ai's
- * Open Responses client extension, shown only when its `data` is the clip's bytes in base64 and its
- * `format` is `wav` or `mp3`.
+ * Open Responses client extension, shown only when its `format` is `wav` or `mp3` and it gives the
+ * clip: its `audio_url`, a field of the thread's own, or without one its `data`.
  */
 export interface InputAudioPart {
   type: "go-ai:input_audio";
-  data: string;
+  /** The clip's bytes in base64; needed only without an `audio_url`. */
+  data?: string;
+  /** The clip's URL, relative or absolute, of the page's own origin, played in place of `data`. */
+  audio_url?: string;
   format: "wav" | "mp3";
 }
 
@@ -132,8 +142,19 @@ export interface FunctionCallItem {
 }
 
 /**
+ * An artifact a function output saved: its name and its version, which identify it; its media type;
+ * and its size as text to show, such as "12 KB".
+ */
+export interface OutputArtifact {
+  name: string;
+  version: number;
+  media_type: string;
+  size: string;
+}
+
+/**
  * A `function_call_output` item: a call's result, a string or an array of input_text, input_image,
- * and go-ai:input_audio parts, with an optional outcome of the thread's own.
+ * and go-ai:input_audio parts, with an optional outcome and artifacts of the thread's own.
  */
 export interface FunctionCallOutputItem {
   type: "function_call_output";
@@ -144,6 +165,10 @@ export interface FunctionCallOutputItem {
   /** A label for what came of the call, such as "Ran", "Denied", or "Refused", shown on the
    * output's line; one that isn't non-empty text shows nothing. */
   outcome?: string;
+  /** The artifacts the call saved, each a button under the output's line; one whose name, media
+   * type, or size isn't non-empty text, or whose version isn't a whole number, zero or more, is
+   * skipped. */
+  artifacts?: readonly OutputArtifact[];
 }
 
 /**
@@ -187,6 +212,13 @@ export interface ActionDetail {
   name: string;
 }
 
+/** `artifact`'s detail: the output's id, if it has one, and the artifact's name and version. */
+export interface ArtifactDetail {
+  id: string | undefined;
+  name: string;
+  version: number;
+}
+
 type LineItem = ReasoningItem | FunctionCallItem | FunctionCallOutputItem;
 
 const IMAGE_URL = /^data:image\/(?:png|jpeg|gif|webp)(?:;[^;,]+)*;base64,[a-z0-9+/]+={0,2}$/i;
@@ -198,26 +230,41 @@ const CLIP_TYPES: ReadonlyMap<unknown, string> = new Map([
 
 const BASE64 = /^[a-z0-9+/]+={0,2}$/i;
 
-function pictured(part: InputImagePart): boolean {
-  return typeof part.image_url === "string" && IMAGE_URL.test(part.image_url);
-}
-
-function playable(part: InputAudioPart): boolean {
-  return (
-    CLIP_TYPES.has(part.format) &&
-    typeof part.data === "string" &&
-    part.data.length % 4 === 0 &&
-    BASE64.test(part.data)
-  );
-}
-
 type MediaPart = InputImagePart | InputAudioPart;
 
-type Checked = { type: string; source: unknown; format: unknown; url: string | undefined };
+type Given = { field: "image_url" | "audio_url" | "data"; source: unknown; format?: unknown };
 
-function urlOf(part: MediaPart): string | undefined {
-  if (part.type === "input_image") return pictured(part) ? part.image_url : undefined;
-  return playable(part) ? `data:${CLIP_TYPES.get(part.format)};base64,${part.data}` : undefined;
+type Checked = Given & { url: string | undefined; failed: boolean };
+
+function given(part: MediaPart): Given {
+  if (part.type === "input_image") return { field: "image_url", source: part.image_url };
+  const { audio_url, data, format } = part;
+  if (audio_url !== undefined) return { field: "audio_url", source: audio_url, format };
+  return { field: "data", source: data, format };
+}
+
+function sameOrigin(source: unknown): string | undefined {
+  if (!filled(source) || !URL.canParse(source, document.baseURI)) return undefined;
+  const url = new URL(source, document.baseURI);
+  const web = url.protocol === "http:" || url.protocol === "https:";
+  const own = url.origin === window.origin && url.username === "" && url.password === "";
+  return web && own ? url.href : undefined;
+}
+
+function urlOf({ field, source, format }: Given): string | undefined {
+  if (field === "image_url") {
+    return typeof source === "string" && IMAGE_URL.test(source) ? source : sameOrigin(source);
+  }
+  const type = CLIP_TYPES.get(format);
+  if (type === undefined) return undefined;
+  if (field === "audio_url") return sameOrigin(source);
+  return typeof source === "string" && source.length % 4 === 0 && BASE64.test(source)
+    ? `data:${type};base64,${source}`
+    : undefined;
+}
+
+function fetched(url: string): boolean {
+  return !url.startsWith("data:");
 }
 
 function filled(value: unknown): value is string {
@@ -234,6 +281,16 @@ function offered(action: ItemAction | undefined): action is ItemAction {
     filled(action.label) &&
     filled(action.accessibleName) &&
     optional(action.icon)
+  );
+}
+
+function saved(artifact: OutputArtifact | undefined): artifact is OutputArtifact {
+  return (
+    filled(artifact?.name) &&
+    Number.isSafeInteger(artifact.version) &&
+    artifact.version >= 0 &&
+    filled(artifact.media_type) &&
+    filled(artifact.size)
   );
 }
 
@@ -269,29 +326,33 @@ function end(frame: HTMLElement) {
   frame.scrollTop = frame.scrollHeight;
 }
 
+function natural(image: HTMLImageElement): string {
+  return `${image.naturalWidth}x${image.naturalHeight}`;
+}
+
 /**
  * Shows a conversation's items in order: a user's text as rendered Markdown with its line breaks
  * kept, the assistant's as rendered Markdown, and a refusal as a labelled refusal. A message still
  * in progress reads as streaming, and as its text grows it re-renders in place, the items above it
  * untouched; an incomplete or a failed message is labelled so. With `verbose` set, reasoning,
  * function calls, and their outputs show too, each collapsed in a native details; otherwise they
- * are hidden. A function call's output whose `outcome` is non-empty text carries it on its line,
- * after its kind, its call's name and id, and its status, kept on one line and cut with an
- * ellipsis, its whole text in its title, when longer than the line. A reasoning item's line carries
- * its summary after its kind and status, and its details holds its content alone; with a summary
- * and no content, the line stands alone, with nothing to expand. A sub-agent's result shows in
- * either mode, collapsed in a native details whose line reads "Sub-agent", its name, and its
- * status, and which holds its link, then its error or its content rendered as Markdown; one whose
- * name or status isn't non-empty text, or whose other fields aren't text where given, is skipped; a
- * blank link is none, and a link to a URL the Markdown wouldn't link is its label alone. Item and
- * part types the thread doesn't know are skipped. A word longer than the thread's line breaks to
- * fit, except in a Markdown table, whose cells keep their words whole and which scrolls sideways in
- * its own box when wider than the thread, and in a code block while the root's `data-code-lines`
- * is `scroll`. A code block, a function call's arguments, a function output, or a fenced or
- * indented block in Markdown, wraps its long lines by default, so nothing scrolls sideways at any
- * width; while the root's `data-code-lines` is `scroll`, each line stays whole and the block
- * scrolls sideways in its own box. The thread mirrors the root's attribute onto itself and follows
- * its changes.
+ * are hidden, but for the artifacts an output saved. A function call's output whose `outcome` is
+ * non-empty text carries it on its line, after its kind, its call's name and id, and its status,
+ * kept on one line and cut with an ellipsis, its whole text in its title, when longer than the
+ * line. A reasoning item's line carries its summary after its kind and status, and its details
+ * holds its content alone; with a summary and no content, the line stands alone, with nothing to
+ * expand. A sub-agent's result shows in either mode, collapsed in a native details whose line reads
+ * "Sub-agent", its name, and its status, and which holds its link, then its error or its content
+ * rendered as Markdown; one whose name or status isn't non-empty text, or whose other fields aren't
+ * text where given, is skipped; a blank link is none, and a link to a URL the Markdown wouldn't
+ * link is its label alone. Item and part types the thread doesn't know are skipped. A word longer
+ * than the thread's line breaks to fit, except in a Markdown table, whose cells keep their words
+ * whole and which scrolls sideways in its own box when wider than the thread, and in a code block
+ * while the root's `data-code-lines` is `scroll`. A code block, a function call's arguments, a
+ * function output, or a fenced or indented block in Markdown, wraps its long lines by default, so
+ * nothing scrolls sideways at any width; while the root's `data-code-lines` is `scroll`, each line
+ * stays whole and the block scrolls sideways in its own box. The thread mirrors the root's
+ * attribute onto itself and follows its changes.
  *
  * `actions` maps a message's id to the actions it offers, each a button at the end of its header
  * row, after its role and status, always shown. An action with an `icon` is a glyph button showing
@@ -303,26 +364,45 @@ function end(frame: HTMLElement) {
  * label, or accessible name isn't non-empty text, or whose icon isn't text, is skipped. The thread
  * holds no state of the app's and binds no key.
  *
- * An `input_image` part, in a message or among a function output's parts, shows as an image in
- * its place among the text, named "Image", or in an output "Image from" its call's name; it shows
- * only when its `image_url` is a base64 data URL of a PNG, JPEG, GIF, or WebP image, and any other,
- * such as an http URL or an SVG, is skipped as an unknown part is. An image is at most the thread's
- * width, or its bubble's, and 24rem tall, its aspect kept, never cropped or stretched. `captions`
- * maps an item's id to a caption shown under each of its images; a caption that isn't non-empty
- * text shows none. Each image reserves one line for its caption whether captioned or not, so a
- * one-line caption set later moves nothing.
+ * The `artifacts` of a function call's output show as a list under its line, a button for each,
+ * with the artifact's name, its version, such as "version 2", its media type, and its size. They
+ * show while the output is folded and while it is open, and with `verbose` unset, when the output's
+ * line is hidden, in the output's place in the conversation, so a reader who hides the calls still
+ * gets the files. A press sends `artifact`, bubbling and composed, with the item's id, undefined
+ * when it has none, and the artifact's name and version. A long name wraps, the rest then on lines
+ * of its own, the media type broken only after a separator. An artifact whose name, media type, or
+ * size isn't non-empty text, or whose version isn't a whole number, zero or more, is skipped.
+ *
+ * An `input_image` part, in a message or among a function output's parts, shows as an image in its
+ * place among the text, named "Image", or in an output "Image from" its call's name; it shows only
+ * when its `image_url` is a base64 data URL of a PNG, JPEG, GIF, or WebP image, or a URL of the
+ * page's own origin, and any other, such as another origin's URL or an SVG's data URL, is skipped
+ * as an unknown part is. An image is at most the thread's width, or its bubble's, and 24rem tall,
+ * its aspect kept, never cropped or stretched. `captions` maps an item's id to a caption shown
+ * under each of its images; a caption that isn't non-empty text shows none. Each image reserves one
+ * line for its caption whether captioned or not, so a one-line caption set later moves nothing.
  *
  * A `go-ai:input_audio` part, in a message or among a function output's parts, shows as a clip in
  * its place among the text, the browser's native audio player with its controls, named "Clip", or
  * in an output "Clip from" its call's name; it shows only when its `format` is `wav` or `mp3` and
- * its `data` is non-empty base64, padded as the standard form is, and any other is skipped as an
- * unknown part is. A clip plays only when the reader plays it, and one that is playing plays on,
- * never reloaded, as items are added, text streams in, or a caption is set. A player is the
- * browser's own size, narrower where the thread or its bubble is, its room the same before the clip
- * loads as after. `clipCaptions` maps an item's id to a caption shown under each of its clips, by
- * `captions`' rules, each clip reserving its line, so an item with both an image and a clip shows
- * each its own. A clip plays from a data URL, so a page whose Content-Security-Policy limits media
- * allows `media-src data:`.
+ * its `audio_url` is a URL of the page's own origin, or without an `audio_url` its `data` is
+ * non-empty base64, padded as the standard form is, and any other is skipped as an unknown part is.
+ * A clip plays only when the reader plays it, and one that is playing plays on, never reloaded, as
+ * items are added, text streams in, or a caption is set. A player is the browser's own size,
+ * narrower where the thread or its bubble is, its room the same before the clip loads as after.
+ * `clipCaptions` maps an item's id to a caption shown under each of its clips, by `captions`'
+ * rules, each clip reserving its line, so an item with both an image and a clip shows each its own.
+ *
+ * A URL of the page's own origin is one that, resolved against the document's base, is an http or
+ * https URL of that origin with no credentials. One that fails to load, such as a file the server
+ * no longer has, shows "Image can't be shown" or "Clip can't be played" in its place, its caption
+ * kept, until its URL changes or its item shows anew, which tries again. An image by URL has its
+ * height only once its size arrives: until then it reserves one line, the room that text takes, and
+ * its caption's, and a clip's text takes its player's room. When an item's data becomes a URL in
+ * the same part, the image shown stays until the new one loads, and a clip loads its URL anew, so
+ * one that is playing stops, back at its start. A page whose Content-Security-Policy limits images
+ * or media allows `'self'` in `img-src` and `media-src` for the URLs, and `data:` only while it
+ * gives the thread data.
  *
  * The items are an ordered list of articles, not a log: order is the thread's meaning, and a list
  * tells assistive technology how many items there are and where each sits. A log's live region
@@ -338,16 +418,17 @@ function end(frame: HTMLElement) {
  * up keeps their place as the reply streams on, and one who scrolls back to the end is followed
  * again. A conversation reads from its newest item, so the first items shown open at the end, and a
  * user's message added to the end, the one the reader just sent, alone or with the reply's first
- * text, brings the frame to its end wherever the reader was. The last item grown with no update,
- * a details the reader opens in it or an image that loads, and the slotted children added or
- * grown, are followed the same way: while the reader is at the frame's end, its end stays in view,
- * and a reader who scrolled up keeps their place. Only the last item's growth follows: an item
- * above it grown, a details the reader opens there, behaves natively, the summary clicked staying
- * where it was and its content opening below it, and leaves the reader short of the end. The
- * scroll is instant, never smooth, under any motion preference.
- * The thread follows only in its own frame: unconstrained, it is as tall as its content and its
- * consumer's scroll moves it, which the thread never scrolls, so a consumer that wants it followed
- * holds it to a height.
+ * text, brings the frame to its end wherever the reader was. The last item grown with no update, a
+ * details the reader opens in it or an image that loads, and the slotted children added or grown,
+ * are followed the same way: while the reader is at the frame's end, its end stays in view, and a
+ * reader who scrolled up keeps their place. An image that loads in an item above the last is
+ * followed so too, and for a reader who scrolled up the browser's scroll anchoring holds what they
+ * read. Nothing else that grows above the last item is followed: a details the reader opens there
+ * behaves natively, the summary clicked staying where it was and its content opening below it, and
+ * leaves the reader short of the end. The scroll is instant, never smooth, under any motion
+ * preference. The thread follows only in its own frame: unconstrained, it is as tall as its content
+ * and its consumer's scroll moves it, which the thread never scrolls, so a consumer that wants it
+ * followed holds it to a height.
  */
 export class ChatThread extends LitElement {
   static styles = [reset, elements, utilities, glyphButton, motion, styles];
@@ -387,11 +468,14 @@ export class ChatThread extends LitElement {
 
   #size = 0;
 
+  #images = new Map<HTMLImageElement, string>();
+
+  #ended = false;
+
   #resized = new ResizeObserver(() => {
     const frame = this.renderRoot.querySelector<HTMLElement>(".frame");
     if (!frame) return;
-    const grew = this.#measured() !== this.#size;
-    if (grew && atEnd(frame, this.#height)) end(frame);
+    if (this.#grew() && this.#atEnd(frame)) end(frame);
     this.#seen(frame);
   });
 
@@ -429,8 +513,8 @@ export class ChatThread extends LitElement {
       .slice(before.length)
       .some((item) => item?.type === "message" && item.role === "user");
     this.#follow =
-      (changed.has("items") || changed.has("verbose")) &&
-      (frame === null || before.length === 0 || sent || atEnd(frame) || atEnd(frame, this.#height));
+      (changed.has("items") || changed.has("verbose") || this.#grew()) &&
+      (frame === null || before.length === 0 || sent || this.#atEnd(frame));
   }
 
   protected override updated() {
@@ -447,7 +531,27 @@ export class ChatThread extends LitElement {
   #seen(frame: HTMLElement) {
     this.#height = frame.scrollHeight;
     this.#size = this.#measured();
+    this.#ended = atEnd(frame);
+    const images = [...this.renderRoot.querySelectorAll("img")];
+    this.#images = new Map(
+      images.filter((image) => image.checkVisibility()).map((image) => [image, natural(image)]),
+    );
   }
+
+  #grew() {
+    return (
+      this.#measured() !== this.#size ||
+      [...this.#images].some(([image, size]) => natural(image) !== size)
+    );
+  }
+
+  #atEnd(frame: HTMLElement) {
+    return atEnd(frame) || (this.#ended && atEnd(frame, this.#height));
+  }
+
+  #scrolled = (event: Event) => {
+    this.#ended = this.#atEnd(event.currentTarget as HTMLElement);
+  };
 
   #measured() {
     const height = (element: Element | null) => element?.getBoundingClientRect().height ?? 0;
@@ -513,26 +617,45 @@ export class ChatThread extends LitElement {
     return html`<figcaption class="caption">${filled(caption) ? caption : ""}</figcaption>`;
   }
 
-  #url(key: string, part: MediaPart): string | undefined {
-    const { type } = part;
-    const [source, format] =
-      part.type === "input_image" ? [part.image_url, undefined] : [part.data, part.format];
+  #check(key: string, part: MediaPart): Checked {
+    const now = given(part);
     const before = this.#before.get(key);
-    const same = before?.type === type && before.format === format && before.source === source;
-    const url = same ? before.url : urlOf(part);
-    this.#checked.set(key, { type, source, format, url });
-    return url;
+    const same =
+      before?.field === now.field && before.format === now.format && before.source === now.source;
+    const { url, failed } = same ? before : { url: urlOf(now), failed: false };
+    const checked = { ...now, url, failed };
+    this.#checked.set(key, checked);
+    return checked;
   }
 
-  #media(type: MediaPart["type"], url: string, id: string | undefined, from = "") {
-    if (type === "input_image") {
+  #media(part: MediaPart, key: string, id: string | undefined, from = "") {
+    const { url, failed } = this.#check(key, part);
+    if (url === undefined) return nothing;
+    const fail = () => {
+      const checked = this.#checked.get(key);
+      if (checked?.url !== url || !fetched(url)) return;
+      checked.failed = true;
+      this.requestUpdate();
+    };
+    if (part.type === "input_image") {
       return html`<figure class="media image">
-        <img src=${url} alt=${`Image${from}`} />
+        <div class="picture ${fetched(url) ? "fetched" : ""}">${
+          failed
+            ? html`<p class="unshown text-quiet-s">Image can't be shown</p>`
+            : html`<img src=${url} alt=${`Image${from}`} @error=${fail} />`
+        }</div>
         ${this.#caption(this.captions, id)}
       </figure>`;
     }
     return html`<figure class="media clip">
-      <audio controls src=${url} aria-label=${`Clip${from}`}></audio>
+      ${
+        failed
+          ? html`<div class="alternatives">
+              <audio controls aria-hidden="true"></audio>
+              <p class="unshown text-quiet-s">Clip can't be played</p>
+            </div>`
+          : html`<audio controls src=${url} aria-label=${`Clip${from}`} @error=${fail}></audio>`
+      }
       ${this.#caption(this.clipCaptions, id)}
     </figure>`;
   }
@@ -550,10 +673,8 @@ export class ChatThread extends LitElement {
             <strong class="label">Refusal</strong> <span>${part.refusal}</span>
           </p>`;
         case "input_image":
-        case "go-ai:input_audio": {
-          const url = this.#url(`${key}/${index}`, part);
-          return url ? this.#media(part.type, url, item.id) : nothing;
-        }
+        case "go-ai:input_audio":
+          return this.#media(part, `${key}/${index}`, item.id);
         default:
           return nothing;
       }
@@ -634,20 +755,20 @@ export class ChatThread extends LitElement {
       typeof item.output === "string"
         ? [{ type: "input_text" as const, text: item.output }]
         : (item.output ?? []);
-    const blocks: (string[] | { type: MediaPart["type"]; url: string })[] = [];
+    const from = name ? ` from ${name}` : "";
+    const blocks: (string[] | TemplateResult)[] = [];
     for (const [index, part] of parts.entries()) {
       const last = blocks.at(-1);
       if (part?.type === "input_text") {
         if (Array.isArray(last)) last.push(part.text);
         else blocks.push([part.text]);
       } else if (part?.type === "input_image" || part?.type === "go-ai:input_audio") {
-        const url = this.#url(`${key}/${index}`, part);
-        if (url) blocks.push({ type: part.type, url });
+        const media = this.#media(part, `${key}/${index}`, item.id, from);
+        if (media !== nothing) blocks.push(media);
       }
     }
-    const from = name ? ` from ${name}` : "";
     const body = blocks.map((block) => {
-      if (!Array.isArray(block)) return this.#media(block.type, block.url, item.id, from);
+      if (!Array.isArray(block)) return block;
       const text = block.join("\n");
       return text.trim() ? html`<pre class="code-lines">${pretty(text)}</pre>` : nothing;
     });
@@ -666,6 +787,30 @@ export class ChatThread extends LitElement {
         : html`<p class="empty text-quiet-s">No output.</p>`,
       outcome,
     );
+  }
+
+  #artifacts(item: FunctionCallOutputItem) {
+    const artifacts: unknown = item.artifacts;
+    const shown = Array.isArray(artifacts)
+      ? (artifacts as (OutputArtifact | undefined)[]).filter(saved)
+      : [];
+    if (!shown.length) return nothing;
+    return html`<ul class="artifacts list-bare" aria-label="Saved artifacts">${shown.map(
+      ({ name, version, media_type, size }) => html`<li>
+        <button
+          type="button"
+          class="artifact"
+          @click=${() => emit<ArtifactDetail>(this, "artifact", { id: item.id, name, version })}
+        >
+          <span class="filename">${name}</span>
+          <span class="facts text-quiet-s">
+            <span class="text-nowrap">version ${version}</span>
+            <span>${mediaType(media_type)}</span>
+            <span>${size}</span>
+          </span>
+        </button>
+      </li>`,
+    )}</ul>`;
   }
 
   #result(item: SubagentResultItem) {
@@ -713,22 +858,24 @@ export class ChatThread extends LitElement {
           names.set(item.call_id, item.name);
           if (this.verbose) shown.push({ key, kind: "verbose", view: this.#call(item) });
           return;
-        case "function_call_output":
-          if (this.verbose) {
-            shown.push({
-              key,
-              kind: "verbose",
-              view: this.#output(item, names.get(item.call_id), key),
-            });
-          }
+        case "function_call_output": {
+          const artifacts = this.#artifacts(item);
+          if (!this.verbose && artifacts === nothing) return;
+          const output = this.verbose ? this.#output(item, names.get(item.call_id), key) : nothing;
+          shown.push({
+            key,
+            kind: this.verbose ? "verbose" : "saved",
+            view: html`${output}${artifacts}`,
+          });
           return;
+        }
         case "subagent_result":
           if (wellFormed(item)) shown.push({ key, kind: "result", view: this.#result(item) });
           return;
       }
     });
     this.#before = new Map();
-    return html`<div class="frame scroll-frame" tabindex="0" role="region" aria-label="Conversation">
+    return html`<div class="frame scroll-frame" tabindex="0" role="region" aria-label="Conversation" @scroll=${this.#scrolled}>
       ${
         shown.length
           ? html`<ol class="thread list-bare">

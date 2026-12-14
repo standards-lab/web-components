@@ -2,6 +2,7 @@
 // narrows what a consumer may write fails the check's browser type-check.
 
 /** @import { LogEvent } from "../../../dist/event-log.js" */
+/** @import { FunctionCallOutputItem } from "../../../dist/chat-thread.js" */
 
 /** An event without a time, as CloudEvents allows: a required `time` fails here.
  * @type {LogEvent} */
@@ -10,3 +11,16 @@ export const untimed = { id: "1", type: "run.started", source: "/runs/1" };
 /** An event whose time is null, as a JSON field written empty is: a non-null `time` fails here.
  * @type {LogEvent} */
 export const nullTime = { id: "2", type: "run.started", source: "/runs/2", time: null };
+
+/** An output with a clip by its data, a clip by its URL alone, and an artifact: a required `data`
+ * or `audio_url` fails here.
+ * @type {FunctionCallOutputItem} */
+export const saved = {
+  type: "function_call_output",
+  call_id: "call_1",
+  output: [
+    { type: "go-ai:input_audio", format: "wav", data: "UklGRg==" },
+    { type: "go-ai:input_audio", format: "wav", audio_url: "/media/clip.wav" },
+  ],
+  artifacts: [{ name: "report.md", version: 2, media_type: "text/markdown", size: "12 KB" }],
+};

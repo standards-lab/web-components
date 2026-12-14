@@ -85,6 +85,9 @@ the tests measure as they do.
   tells; with `breaks`, a paragraph's single line break is kept as a `br`, and with `codeLines`,
   each code block's `pre` takes the foundation's `.code-lines` class. It is the one module that
   imports marked, which an import map then maps too.
+- `./media-type.js`: `mediaType(type)`, a media type's text for a Lit template, with a `wbr` after
+  each slash, dot, plus, and hyphen, so a narrow line breaks the type between its segments. The
+  entry and the chat thread show their types with it.
 - `./code-lines.js`: `CodeLines`, a Lit controller a component constructs with itself as its host:
   from the host's connection to its disconnection it mirrors `document.documentElement`'s
   `data-code-lines`, `CODE_LINES_ATTRIBUTE`, onto the host and follows each change to it, made on
@@ -201,25 +204,52 @@ the tests measure as they do.
   `input_image` part, `{type, image_url, detail?}`, in a message or among a function output's
   parts, shows as an image in its place among the text, named "Image", or in a function output
   "Image from" its call's name. The thread shows it only when its `image_url` is a base64 data URL
-  of a PNG, JPEG, GIF, or WebP image, and skips any other, such as an http URL or an SVG, as it
-  skips an unknown part. An image is at most the thread's width and 24rem tall, and keeps its
+  of a PNG, JPEG, GIF, or WebP image, or a URL of the page's own origin, and skips any other, such
+  as another origin's URL or an SVG's data URL, as it skips an unknown part. An image is at most the thread's width and 24rem tall, and keeps its
   aspect. `captions`, a `Map` from an item's id to a caption, shows the caption under each of that
   item's images, such as "Not sent: a model cannot receive images". Each image reserves its
   caption's line, so a one-line caption set later moves nothing.
 
-  A `go-ai:input_audio` part, `{type, data, format}`, shows as an audio clip in the same places.
+  A `go-ai:input_audio` part, `{type, format, data?, audio_url?}`, shows as an audio clip in the same places.
   Open Responses has no audio input part; this one is an extension from go-ai, the Go model client.
-  The thread shows a clip only when its `format` is `wav` or `mp3` and its `data` is the clip's
-  bytes in non-empty, padded base64, and skips any other as it skips an unknown part. Each clip
+  `audio_url` is the thread's own field: a clip that has one plays it and needs no `data`. The
+  thread shows a clip only when its `format` is `wav` or `mp3` and its `audio_url` is a URL of the
+  page's own origin or, with no `audio_url`, its `data` is the clip's bytes in non-empty, padded
+  base64, and skips any other as it skips an unknown part. Each clip
   shows as the browser's native audio player, named "Clip", or in a function output "Clip from" its
   call's name. The player is the browser's own size, or narrower to fit the thread, and takes the
   same room before the clip loads as after. A clip plays only when the reader plays it, and keeps
   playing as items are added, text streams in, or a caption is set. `clipCaptions`, a `Map` like
   `captions`, shows a caption under each of an item's clips, while `captions` captions only its
-  images. Each clip reserves its caption's line as an image does. A clip plays from a `data:` URL,
-  so a page whose Content-Security-Policy limits media must allow `media-src data:`.
+  images. Each clip reserves its caption's line as an image does.
 
-  The module exports its item types, `ItemAction`, and `ActionDetail`. The thread holds no
+  An image's or a clip's URL may be relative or absolute. The thread resolves it against the
+  document's base, and takes only an http or https URL of the page's own origin with no credentials;
+  another origin's URL, or a `blob:`, `javascript:`, or `file:` URL, is skipped. A URL that fails to
+  load, such as a file the server no longer has, shows "Image can't be shown" or "Clip can't be
+  played" in its place, as text, with its caption kept. The thread tries again when the URL changes
+  or the item shows anew. Nothing moves when a URL fails, or when a clip by URL loads. An image by
+  URL reserves one line and its caption's until its size arrives, then takes its height. Once an
+  item that held data comes to hold a URL in the same part, its image stays until the new one loads,
+  and its clip loads the URL, so a clip that is playing stops, back at its start. A host that wants
+  it to play on keeps the data until it ends. A page whose Content-Security-Policy limits images or
+  media must allow `'self'` in `img-src` and `media-src` for URLs, and needs `data:` only while it
+  gives the thread data.
+
+  A `function_call_output` item takes an optional `artifacts`, another field the thread adds: the
+  files the call saved, each `{name, version, media_type, size}`, where `version` is a whole number
+  and `size` is text the host formats, such as "12 KB". Each shows as a button with its name,
+  "version 2", its type, and its size, in a list named "Saved artifacts" under the output's line,
+  while the output is folded and while it is open. With `verbose` unset the output's line is hidden
+  and its artifacts still show, alone, in its place in the conversation, so a person who hides the
+  calls still gets the files. A press sends `artifact`, bubbling and composed, whose detail is the
+  item's `id`, undefined when it has none, and the artifact's `name` and `version`. The thread opens
+  nothing itself. A long name wraps, and the version, type, and size take the lines under it. An
+  artifact whose name, type, or size isn't non-empty text, or whose version isn't a whole number,
+  zero or more, is skipped.
+
+  The module exports its item types, `OutputArtifact`, `ItemAction`, `ActionDetail`, and
+  `ArtifactDetail`. The thread holds no
   application state and binds no key. The module imports `./markdown.js`, so its page maps marked
   too.
 - `./composer.js`: `sl-composer`, a multi-line text field that grows to eight lines, and its send

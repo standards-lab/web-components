@@ -8,6 +8,7 @@ import reset from "@standards-lab/web-foundation/baseline/reset.css" with { type
 import utilities from "@standards-lab/web-foundation/utilities.css" with { type: "css" };
 import { define, emit } from "@standards-lab/web-foundation/dom.js";
 import { formatBytes, formatDate, formatDateTime } from "@standards-lab/web-foundation/format.js";
+import { mediaType } from "./media-type.ts";
 import styles from "./entry.css" with { type: "css" };
 
 /** The tag the element defines. */
@@ -49,11 +50,6 @@ export interface OpenDetail {
 
 function kindOf(item: EntryItem): OpenDetail["kind"] {
   return "content_type" in item ? "file" : "directory";
-}
-
-function renderType(contentType: string) {
-  const parts = contentType.split(/(?<=[/.+-])/);
-  return parts.map((part, i) => (i === 0 ? part : html`<wbr aria-hidden="true" />${part}`));
 }
 
 function renderTime(updatedAt: string) {
@@ -132,7 +128,7 @@ export class Entry extends LitElement {
               ? html`<span class="size text-nowrap">${formatBytes(file.size)}</span>`
               : nothing
           }
-          ${file ? html`<span class="type">${renderType(file.content_type)}</span>` : nothing}
+          ${file ? html`<span class="type">${mediaType(file.content_type)}</span>` : nothing}
           ${renderTime(item.updated_at)}
         </span>
       </button>

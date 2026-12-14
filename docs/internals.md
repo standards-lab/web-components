@@ -70,6 +70,18 @@ each sheet is laid out as it is.
   the last update and that the observer hasn't followed yet, such as the slotted children or an
   image, would make a delta arriving before the observer's callback read the reader as scrolled
   up, and the thread would stop following.
+- An image that loads grows its item after the update that added it, and a reply may have begun
+  below it by then, so the follow takes an image's growth in any item. Each time the thread records
+  its heights it records the natural size of each image the reader can see, and a natural size that
+  changed since is an image that loaded. An image in a closed details isn't recorded, so opening the
+  details later isn't read as one.
+- The browser's scroll anchoring moves the scroll position down by the height of an image that
+  loads above the view. Against the old scroll height that reads as at the end for a reader who was
+  short of it by less than the image. The thread therefore keeps whether the reader was at the end,
+  from each `scroll` event and each record of the heights, and trusts the old height only when they
+  were. It sets no scroll position for a reader short of the end, whom anchoring serves.
+- An update that isn't of the items, such as a caption or a failed URL, records the heights anew, so
+  it first follows any growth the observer hasn't seen.
 - The last item growing with no update, a details opened in it or an image that loads, is watched by
   a `ResizeObserver` on the frame's content rather than the details' `toggle` event: it sees every
   cause and leaves the details toggling natively. Its callback runs after layout, so the reader's
@@ -91,11 +103,22 @@ each sheet is laid out as it is.
 - A reasoning item's summary parts join into one run; a part with no text yet, as one just begun
   streaming, is no summary. The standalone line puts no whitespace before its kind, which would
   widen it past the summaries' marker.
-- A clip plays from a data URL rather than an object URL, so the thread has no URL to revoke.
+- A clip given as data plays from a data URL rather than an object URL, so the thread has no URL to
+  revoke.
+- The thread shows a checked URL as it resolved it, so what it checked is what loads, even if the
+  document's base changes. It can't see a redirect: a same-origin URL the server redirects to
+  another origin loads from there, unless the page's Content-Security-Policy allows only `'self'`.
+- The `error` event of a URL marks its record failed, and the record lasts while the part's URL is
+  the same, so a failed URL is asked for once, not on every render. Data that doesn't decode isn't
+  marked: the browser shows it as before.
+- An image's element is the same whether its source is data or a URL, so a stored item that replaces
+  a provisional one with the same id sets `src` on the image shown, and the browser keeps drawing
+  the old image until the new one is complete. Setting `src` on a player resets it, so a playing
+  clip can't carry over.
 - An image's or a clip's base64 can run to many megabytes, so the thread checks it once, and builds
   a clip's URL once, rather than on each render of a reply streaming beside it. For each part, by
-  the item's key and the part's index, the thread keeps the part's type and strings and the URL they
-  gave, or none for a part it skips. The next render uses that URL while the type and the strings
+  the item's key and the part's index, the thread keeps which field it read, its string, the format,
+  and the URL they gave, or none for a part it skips. The next render uses that URL while all three
   are the same. The thread compares the strings rather than the part objects, so a part changed in
   place is checked again, and one copied into a new object isn't.
 - Comparing two references to one string is immediate, but comparing equal copies reads every
@@ -179,7 +202,7 @@ each sheet is laid out as it is.
 
 ## Entry
 
-- Each `wbr` in the content type is `aria-hidden`: Chrome's accessibility tree reads a `wbr` as a
+- Each `wbr` in a media type is `aria-hidden`: Chrome's accessibility tree reads a `wbr` as a
   space, so the button's name would say "text/ plain".
 - The time is split into its date and its clock, each in a span, only when the locale writes the
   date first and the clock last; otherwise it is the whole text, unsplit.

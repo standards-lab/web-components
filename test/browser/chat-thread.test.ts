@@ -4,7 +4,7 @@ import { after, before, describe, test } from "node:test";
 import { launch } from "@standards-lab/web-tooling/browser.js";
 import type { Browser, Page } from "@standards-lab/web-tooling/browser.js";
 import { serve } from "@standards-lab/web-tooling/server.js";
-import type { Server } from "@standards-lab/web-tooling/server.js";
+import type { Handler, Server } from "@standards-lab/web-tooling/server.js";
 
 import pencil from "@standards-lab/web-icons/octicon/pencil-16";
 import forked from "@standards-lab/web-icons/octicon/repo-forked-16";
@@ -59,8 +59,21 @@ describe("chat thread", { timeout: 60_000 }, () => {
   let server: Server;
   let browser: Browser;
   let page: Page;
+  const requests: string[] = [];
+  const gates = new Map<string, PromiseWithResolvers<void>>();
+  const gate = (name: string) => {
+    if (!gates.has(name)) gates.set(name, Promise.withResolvers());
+    return gates.get(name)!;
+  };
+  const handler: Handler = async (request, response) => {
+    const { pathname, searchParams } = new URL(request.url!, "http://localhost");
+    if (pathname.startsWith("/media/")) requests.push(request.url!);
+    const name = searchParams.get("gate");
+    if (name) await gate(name).promise;
+    return served.handler!(request, response);
+  };
   before(async () => {
-    server = await serve(served);
+    server = await serve({ ...served, handler });
     browser = await launch();
     page = await browser.open(`${server.origin}/test/fixtures/components.html`);
     await page.evaluate(`window.verdict.then(async () => {
@@ -2631,5 +2644,794 @@ describe("chat thread", { timeout: 60_000 }, () => {
     })()`);
     assert.equal(steps.length, 9);
     for (const { step, shown, wanted } of steps) assert.deepEqual(shown, [wanted, wanted], step);
+  });
+
+  const render = `async (fields) => {
+    const { inlineSize, blockSize, ...properties } = fields;
+    const thread = Object.assign(document.createElement("sl-chat-thread"), properties);
+    Object.assign(thread.style, { inlineSize, blockSize });
+    document.querySelector("main").replaceChildren(thread);
+    await thread.updateComplete;
+    return thread;
+  }`;
+  const frames = `() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))`;
+  const settled = `async (root) => {
+    const pending = () => [...root.querySelectorAll("img")].some((image) => !image.complete) ||
+      [...root.querySelectorAll(".clip > audio")].some((player) => player.readyState === 0);
+    while (pending()) await new Promise((resolve) => setTimeout(resolve, 5));
+    await (${frames})();
+  }`;
+  const sources = `(thread) => [...thread.shadowRoot.querySelectorAll("li")].map((li) =>
+    [...li.querySelectorAll("img, .clip > audio")].map((media) => media.getAttribute("src")))`;
+
+  const mediaItems = (parts: object[]) => [
+    { type: "message", id: "u1", role: "user", content: parts },
+    { type: "function_call_output", id: "o1", call_id: "call_1", output: parts },
+  ];
+  const image = (image_url: unknown) => ({ type: "input_image", image_url });
+  const clipAt = (audio_url: unknown, more = {}) => ({
+    type: "go-ai:input_audio",
+    format: "wav",
+    audio_url,
+    ...more,
+  });
+
+  test("an image and a clip show from a URL of the page's own origin, relative or absolute, resolved against the document's base", async () => {
+    const { origin } = server;
+    const read = (images: string[], players: string[], base?: string): Promise<string[][]> =>
+      page.evaluate(`(async () => {
+        const base = document.createElement("base");
+        base.href = ${JSON.stringify(base ?? "/test/fixtures/components.html")};
+        document.head.prepend(base);
+        const thread = await (${render})(${JSON.stringify({
+          verbose: true,
+          items: mediaItems([...images.map(image), ...players.map((url) => clipAt(url))]),
+        })});
+        await (${settled})(thread.shadowRoot);
+        base.remove();
+        return (${sources})(thread);
+      })()`);
+    const at = (path: string) => [
+      `/media/${path}`,
+      `../../media/${path}`,
+      `${origin}/media/${path}`,
+      `//${new URL(origin).host}/media/${path}`,
+    ];
+    const charts = at("chart.png?rule");
+    const clipped = at("clip.wav?rule");
+    const loaded = [
+      ...charts.map(() => `${origin}/media/chart.png?rule`),
+      ...clipped.map(() => `${origin}/media/clip.wav?rule`),
+    ];
+    assert.deepEqual(await read(charts, clipped), [loaded, loaded]);
+    const based = [`${origin}/media/chart.png`, `${origin}/media/clip.wav`];
+    assert.deepEqual(await read(["chart.png"], ["clip.wav"], "/media/"), [based, based]);
+    assert.deepEqual(
+      await read(["/media/chart.png"], ["/media/clip.wav"], "https://example.com/"),
+      [[], []],
+      "relative to another origin's base",
+    );
+  });
+
+  test("a URL of another origin, scheme, or port, one with credentials, and one that is no URL are skipped, as an image and as a clip, with no error and no request", async () => {
+    const { origin } = server;
+    const { hostname, port, host } = new URL(origin);
+    const refused = [
+      `https://${host}/media/chart.png`,
+      `http://${hostname}:${Number(port) + 1}/media/chart.png`,
+      `http://localhost:${port}/media/chart.png`,
+      "//example.com/chart.png",
+      "\\\\example.com\\chart.png",
+      `blob:${origin}/0f8fad5b-d9cb-469f-a165-70867728950e`,
+      "javascript:alert(1)",
+      "java\nscript:alert(1)",
+      "data:image/svg+xml;base64,PHN2Zy8+",
+      "data:audio/ogg;base64,T2dnUw==",
+      "file:///media/chart.png",
+      `ftp://${host}/media/chart.png`,
+      `http://reader:secret@${host}/media/chart.png`,
+      `http://reader@${host}/media/chart.png`,
+      "http://",
+      "",
+      " ",
+      7,
+      null,
+      ["/media/chart.png"],
+      { href: "/media/chart.png" },
+    ];
+    const asked = requests.length;
+    const shown: { errors: string[]; figures: number; empty: string | null } =
+      await page.evaluate(`(async () => {
+      const errors = [];
+      const onError = (event) => errors.push(String(event.message));
+      window.addEventListener("error", onError);
+      const thread = await (${render})(${JSON.stringify({
+        verbose: true,
+        items: mediaItems([
+          ...refused.map(image),
+          ...refused.map((url) => clipAt(url, { data: "UklGRg==" })),
+          clipAt("/media/clip.wav", { format: "ogg" }),
+          { type: "go-ai:input_audio", audio_url: "/media/clip.wav" },
+        ]),
+      })});
+      await (${frames})();
+      window.removeEventListener("error", onError);
+      const root = thread.shadowRoot;
+      return { errors, figures: root.querySelectorAll("figure, img, audio").length,
+        empty: root.querySelector(".empty")?.textContent ?? null };
+    })()`);
+    assert.deepEqual(shown, { errors: [], figures: 0, empty: "No output." });
+    assert.equal(requests.length, asked, "nothing is requested");
+  });
+
+  test("a clip plays its audio_url where it has data too", async () => {
+    const shown: string[][] = await page.evaluate(`(async () => {
+      const thread = await (${render})(${JSON.stringify({
+        verbose: true,
+        items: mediaItems([clipAt("/media/clip.wav", { data: "UklGRg==" })]),
+      })});
+      return (${sources})(thread);
+    })()`);
+    const url = `${server.origin}/media/clip.wav`;
+    assert.deepEqual(shown, [[url], [url]]);
+  });
+
+  test("an image and a clip whose URL fails say so in their place, read as text, their captions kept and nothing below moved, and aren't asked for again until the URL changes", async () => {
+    const items = (name: string) => [
+      ...mediaItems([
+        image(`/media/${name}.png?gate=fail`),
+        clipAt(`/media/${name}.wav?gate=fail`),
+      ]),
+      assistant("a1", "Below."),
+    ];
+    const read = `(async () => {
+      const root = window.failing.shadowRoot;
+      return {
+        tops: [...root.querySelectorAll("figure, figcaption, .assistant")].map((element) =>
+          element.getBoundingClientRect().top),
+        images: root.querySelectorAll("img").length,
+        players: root.querySelectorAll(".clip > audio").length,
+        texts: [...root.querySelectorAll("figure")].map((figure) =>
+          [figure.querySelector("p")?.textContent ?? null, figure.querySelector("figcaption").textContent.trim()]),
+      };
+    })()`;
+    type Read = { tops: number[]; images: number; players: number; texts: (string | null)[][] };
+    const before: Read = await page.evaluate(`(async () => {
+      window.failing = await (${render})({
+        inlineSize: "390px",
+        verbose: true,
+        captions: new Map([["u1", "A chart"], ["o1", "A chart"]]),
+        clipCaptions: new Map([["u1", "A tone"], ["o1", "A tone"]]),
+        items: ${JSON.stringify(items("missing"))},
+      });
+      window.failing.shadowRoot.querySelector("details").open = true;
+      await (${frames})();
+      return ${read};
+    })()`);
+    assert.deepEqual([before.images, before.players], [2, 2], "each shows while it loads");
+    gate("fail").resolve();
+    const until = `async (count) => {
+      while (window.failing.shadowRoot.querySelectorAll(".unshown").length !== count)
+        await new Promise((resolve) => setTimeout(resolve, 5));
+    }`;
+    const after: Read = await page.evaluate(`(${until})(4).then(() => ${read})`);
+    const said = [
+      ["Image can't be shown", "A chart"],
+      ["Clip can't be played", "A tone"],
+    ];
+    assert.deepEqual(after.texts, [...said, ...said]);
+    assert.deepEqual([after.images, after.players], [0, 0], "no broken image and no dead player");
+    assert.deepEqual(after.tops, before.tops, "a failure moves nothing");
+    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
+    const spoken = nodes.filter(({ ignored }) => !ignored);
+    const texts = spoken
+      .filter(({ role }) => role?.value === "StaticText")
+      .map(({ name }) => name?.value ?? "");
+    for (const [text] of said) {
+      assert.equal(texts.filter((value) => value === text).length, 2, `${text} is read as text`);
+    }
+    assert.ok(!spoken.some(({ role }) => role?.value === "Audio"), "no player is read");
+
+    const asked = requests.length;
+    const again: Read = await page.evaluate(`(async () => {
+      window.failing.items = [...window.failing.items, ${JSON.stringify(user("And?"))}];
+      await window.failing.updateComplete;
+      await (${frames})();
+      return ${read};
+    })()`);
+    assert.deepEqual(again.texts, after.texts, "still said as items are added");
+    assert.equal(requests.length, asked, "a failed URL isn't asked for again");
+
+    const fixed: Read = await page.evaluate(`(async () => {
+      window.failing.items = ${JSON.stringify([
+        ...mediaItems([image("/media/chart.png?fixed"), clipAt("/media/clip.wav?fixed")]),
+        assistant("a1", "Below."),
+      ])};
+      await window.failing.updateComplete;
+      await (${settled})(window.failing.shadowRoot);
+      return ${read};
+    })()`);
+    assert.deepEqual([fixed.images, fixed.players], [2, 2], "another URL is tried");
+    assert.deepEqual(
+      fixed.texts.map(([text]) => text),
+      [null, null, null, null],
+    );
+  });
+
+  test("a URL answered with a page instead of an image or a clip fails as a missing one does; data that doesn't decode keeps its element as before", async () => {
+    const { texts, data }: { texts: string[]; data: string[] } = await page.evaluate(`(async () => {
+      const read = async (parts) => {
+        const thread = await (${render})({ items: [{ type: "message", id: "u1", role: "user", content: parts }] });
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        return thread.shadowRoot;
+      };
+      const url = "/test/fixtures/components.html";
+      const failed = await read([{ type: "input_image", image_url: url },
+        { type: "go-ai:input_audio", format: "wav", audio_url: url }]);
+      const texts = [...failed.querySelectorAll(".unshown")].map((text) => text.textContent);
+      const kept = await read([{ type: "input_image", image_url: "data:image/png;base64,aGVsbG8=" },
+        { type: "go-ai:input_audio", format: "wav", data: "aGVsbG8=" }]);
+      return { texts, data: [...kept.querySelectorAll("figure > *:first-child")].map((first) =>
+        (first.querySelector("img") ?? first).localName) };
+    })()`);
+    assert.deepEqual(texts, ["Image can't be shown", "Clip can't be played"]);
+    assert.deepEqual(data, ["img", "audio"]);
+  });
+
+  test("a URL is checked when it first shows and when it changes, not as a reply streams beside it", async () => {
+    const counts: number[] = await page.evaluate(`(async () => {
+      let checks = 0;
+      const canParse = URL.canParse;
+      URL.canParse = (...given) => (checks++, canParse.call(URL, ...given));
+      const items = (text, query) => [
+        ...${JSON.stringify(mediaItems([]))}.map((item) => ({ ...item,
+          [item.content ? "content" : "output"]: [
+            { type: "input_image", image_url: "/media/chart.png?" + query },
+            { type: "go-ai:input_audio", format: "wav", audio_url: "/media/clip.wav?" + query },
+          ] })),
+        { type: "message", id: "a1", role: "assistant", status: "in_progress", content: [{ type: "output_text", text }] },
+      ];
+      const thread = await (${render})({ verbose: true, items: items("", "one") });
+      const counts = [checks];
+      for (const text of ["It", "It is", "It is so"]) {
+        thread.items = items(text, "one");
+        await thread.updateComplete;
+      }
+      counts.push(checks);
+      thread.items = items("It is so", "two");
+      await thread.updateComplete;
+      counts.push(checks);
+      URL.canParse = canParse;
+      return counts;
+    })()`);
+    assert.deepEqual(counts, [4, 4, 8]);
+  });
+
+  test("a page that allows images and media from 'self' alone shows the URLs and no data", async () => {
+    const strict = await browser.open(`${server.origin}/test/fixtures/components.html`);
+    const shown: { images: number[]; players: string[] } =
+      await strict.evaluate(`window.verdict.then(async () => {
+      await import("/dist/chat-thread.js");
+      const media = await import("/test/fixtures/media.js");
+      const png = new Uint8Array(await media.png().arrayBuffer()).toBase64();
+      document.head.append(Object.assign(document.createElement("meta"), {
+        httpEquiv: "Content-Security-Policy", content: "img-src 'self'; media-src 'self'" }));
+      const thread = await (${render})({ items: [{ type: "message", id: "u1", role: "user", content: [
+        { type: "input_image", image_url: "/media/chart.png" },
+        { type: "input_image", image_url: "data:image/png;base64," + png },
+        { type: "go-ai:input_audio", format: "wav", audio_url: "/media/clip.wav" },
+        { type: "go-ai:input_audio", format: "wav", data: media.wavBase64(1) },
+      ] }] });
+      const root = thread.shadowRoot;
+      const [own, data] = root.querySelectorAll("audio");
+      while (own.readyState === 0 || !data.error) await new Promise((resolve) => setTimeout(resolve, 5));
+      return {
+        images: [...root.querySelectorAll("img")].map((image) => image.naturalWidth),
+        players: [own, data].map((player) => (player.error ? "refused" : "loaded")),
+      };
+    })`);
+    await strict.close();
+    assert.deepEqual(shown, { images: [160, 0], players: ["loaded", "refused"] });
+  });
+
+  const wheel = async (deltaY: number) => {
+    const { x, y } = await page.evaluate(`(() => {
+      const { x, y, width, height } = window.reading.shadowRoot.querySelector(".frame").getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    })()`);
+    await page.cdp("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY });
+    await page.evaluate(`(async () => {
+      const frame = window.reading.shadowRoot.querySelector(".frame");
+      const start = frame.scrollTop;
+      while (frame.scrollTop === start) await new Promise(requestAnimationFrame);
+      for (let top = null; top !== frame.scrollTop; ) {
+        top = frame.scrollTop;
+        await (${frames})();
+      }
+    })()`);
+  };
+  interface Reading {
+    short: number;
+    grown: number;
+    mark: number;
+  }
+  const reading = (name: string, at: number, history: object[]): Promise<Reading> =>
+    page.evaluate(`(async () => {
+      window.reading = await (${render})(${JSON.stringify({
+        inlineSize: "40rem",
+        blockSize: "16rem",
+        items: history,
+      })});
+      await (${frames})();
+      window.place = () => {
+        const frame = window.reading.shadowRoot.querySelector(".frame");
+        return {
+          short: Math.round(frame.scrollHeight - frame.clientHeight - frame.scrollTop),
+          grown: frame.scrollHeight,
+          mark: frame.querySelectorAll("li")[${at}].getBoundingClientRect().top,
+        };
+      };
+      return window.place();
+    })()`);
+  const loadedPlace = (name: string): Promise<Reading> => {
+    gate(name).resolve();
+    return page.evaluate(`(async () => {
+      await (${settled})(window.reading.shadowRoot);
+      return window.place();
+    })()`);
+  };
+  const pictured = (id: string, gated: string, count = 1) => ({
+    type: "message",
+    id,
+    role: "user",
+    content: Array.from({ length: count }, (_, at) =>
+      image(`/media/chart.png?gate=${gated}&id=${id}&at=${at}`),
+    ),
+  });
+
+  test("held at its end, the thread stays there as images by URL load: in the last item, above it in view, above the view, and in all three at once", async () => {
+    const tail = (count: number) =>
+      Array.from({ length: count }, (_, index) => assistant(`tail_${index}`, `Tail ${index}.`));
+    for (const [name, history] of Object.entries({
+      "end-last": [...turns(3), pictured("p1", "end-last")],
+      "end-view": [...turns(3), pictured("p1", "end-view"), ...tail(1)],
+      "end-above": [...turns(1), pictured("p1", "end-above"), ...tail(12)],
+      "end-all": [
+        pictured("p1", "end-all", 2),
+        ...tail(8),
+        pictured("p2", "end-all"),
+        ...tail(1).map((item) => ({ ...item, id: "x" })),
+        pictured("p3", "end-all"),
+      ],
+    })) {
+      const before = await reading(name, 0, history);
+      assert.ok(before.short <= 2, `${name}: opened at its end: ${before.short}`);
+      const after = await loadedPlace(name);
+      assert.ok(after.grown > before.grown + 50, `${name}: the images grew the thread`);
+      assert.ok(after.short <= 2, `${name}: ${after.short}px short of its end`);
+    }
+  });
+
+  test("scrolled up by less than an image's height, the reader keeps what they read as images above the view load, and isn't taken to the end", async () => {
+    const history = [
+      pictured("p1", "partway", 2),
+      ...Array.from({ length: 12 }, (_, index) => assistant(`tail_${index}`, `Tail ${index}.`)),
+    ];
+    await reading("partway", 11, history);
+    await wheel(-40);
+    const before: Reading = await page.evaluate("window.place()");
+    assert.equal(before.short, 40);
+    const after = await loadedPlace("partway");
+    assert.ok(after.grown > before.grown + 100, "the images grew the thread");
+    assert.ok(Math.abs(after.mark - before.mark) <= 1, `moved by ${after.mark - before.mark}px`);
+    assert.equal(after.short, 40);
+  });
+
+  test("scrolled up, the reader isn't taken to the end as an image below the view loads", async () => {
+    const history = [...turns(6), pictured("p1", "below")];
+    await reading("below", 4, history);
+    await wheel(-200);
+    const before: Reading = await page.evaluate("window.place()");
+    const after = await loadedPlace("below");
+    assert.ok(after.grown > before.grown + 50, "the image grew the thread");
+    assert.ok(Math.abs(after.mark - before.mark) <= 1, `moved by ${after.mark - before.mark}px`);
+    assert.ok(after.short > 200);
+  });
+
+  test("a details opened above the last item isn't followed though an image by URL loaded inside it while it was closed", async () => {
+    const history = [
+      ...turns(3),
+      {
+        type: "function_call_output",
+        id: "o1",
+        call_id: "c",
+        output: [image("/media/chart.png?gate=closed")],
+      },
+      assistant("last", "Done."),
+    ];
+    await page.evaluate(`(async () => {
+      window.folded = await (${render})(${JSON.stringify({
+        blockSize: "16rem",
+        verbose: true,
+        items: history,
+      })});
+      await (${frames})();
+    })()`);
+    gate("closed").resolve();
+    const places: { top: number; end: number }[] = await page.evaluate(`(async () => {
+      const root = window.folded.shadowRoot;
+      await (${settled})(root);
+      const frame = root.querySelector(".frame");
+      const place = () => ({ top: frame.scrollTop, end: frame.scrollHeight - frame.clientHeight });
+      const before = place();
+      root.querySelector("details").open = true;
+      await (${frames})();
+      return [before, place()];
+    })()`);
+    assert.ok(Math.abs(places[0].top - places[0].end) <= 2, "opened at its end");
+    assert.ok(places[1].end > places[0].end + 50, "the details grew the thread");
+    assert.ok(Math.abs(places[1].top - places[0].top) <= 1, "the frame keeps its place");
+  });
+
+  test("an update as an image above the last item loads, before the growth is followed, keeps the end", async () => {
+    const place: { short: number; grown: number } = await page.evaluate(`(async () => {
+      const thread = await (${render})(${JSON.stringify({
+        blockSize: "16rem",
+        items: [...turns(3), pictured("p1", "update"), assistant("last", "Done.")],
+      })});
+      await (${frames})();
+      const root = thread.shadowRoot;
+      const frame = root.querySelector(".frame");
+      const before = frame.scrollHeight;
+      const picture = root.querySelector("img");
+      picture.addEventListener("load", () => (thread.actions = new Map()));
+      picture.src = "/media/chart.png?now";
+      await picture.decode();
+      await thread.updateComplete;
+      await (${frames})();
+      return { short: frame.scrollHeight - frame.clientHeight - frame.scrollTop, grown: frame.scrollHeight - before };
+    })()`);
+    gate("update").resolve();
+    assert.ok(place.grown > 50, "the image grew the thread");
+    assert.ok(place.short <= 2, `${place.short}px short of its end`);
+  });
+
+  test("a clip by URL that is playing plays on, never reloaded, as items are added and text streams in", async () => {
+    await page.cdp("Runtime.evaluate", { expression: "0", userGesture: true });
+    const { kept, loads }: { kept: boolean[]; loads: string[] } =
+      await page.evaluate(`(async () => {
+      const items = (text, ...more) => [
+        { type: "message", id: "u1", role: "user", content: [{ type: "go-ai:input_audio", format: "wav", audio_url: "/media/clip.wav?plays" }] },
+        { type: "message", id: "a1", role: "assistant", status: "in_progress", content: [{ type: "output_text", text }] },
+        ...more,
+      ];
+      const thread = await (${render})({ items: items("") });
+      const player = thread.shadowRoot.querySelector("audio");
+      player.muted = true;
+      await player.play();
+      const loads = [];
+      for (const type of ["emptied", "loadstart"]) player.addEventListener(type, () => loads.push(type));
+      const kept = [];
+      for (const next of [items("It"), items("It is"), items("It is", { type: "message", id: "u2", role: "user", content: [{ type: "input_text", text: "And?" }] })]) {
+        const time = player.currentTime;
+        thread.items = next;
+        await thread.updateComplete;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        kept.push(thread.shadowRoot.querySelector("audio") === player && !player.paused && player.currentTime >= time);
+      }
+      player.pause();
+      return { kept, loads };
+    })()`);
+    assert.deepEqual(kept, [true, true, true]);
+    assert.deepEqual(loads, []);
+  });
+
+  test("an item's data replaced by a URL keeps its elements: the image shown holds its place until the new one loads, and a playing clip stops at the URL's start", async () => {
+    await page.cdp("Runtime.evaluate", { expression: "0", userGesture: true });
+    const swap: {
+      same: boolean[];
+      heights: number[];
+      drawn: string;
+      playing: boolean;
+      paused: boolean;
+      time: number;
+    } = await page.evaluate(`(async () => {
+      const item = (image_url, clip) => ({ type: "message", id: "u1", role: "user", content: [
+        { type: "input_image", image_url }, { type: "go-ai:input_audio", format: "wav", ...clip }] });
+      const thread = await (${render})({ items: [item(window.imageURL("image/png", 120, 60), { data: window.clip(60).data })] });
+      const root = thread.shadowRoot;
+      const picture = root.querySelector("img");
+      const player = root.querySelector("audio");
+      await picture.decode();
+      player.muted = true;
+      await player.play();
+      const playing = !player.paused;
+      const heights = [picture.getBoundingClientRect().height];
+      thread.items = [item("/media/chart.png?gate=swap", { audio_url: "/media/clip.wav?swap" })];
+      await thread.updateComplete;
+      for (let frame = 0; frame < 5; frame++) {
+        await (${frames})();
+        heights.push(picture.getBoundingClientRect().height);
+      }
+      while (player.readyState === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+      window.swapped = thread;
+      return {
+        same: [root.querySelector("img") === picture, root.querySelector("audio") === player],
+        heights, drawn: player.currentSrc, playing, paused: player.paused, time: player.currentTime,
+      };
+    })()`);
+    assert.deepEqual(swap.same, [true, true]);
+    assert.deepEqual(swap.heights, [60, 60, 60, 60, 60, 60], "the image holds its place");
+    assert.ok(swap.playing);
+    assert.deepEqual([swap.paused, swap.time], [true, 0]);
+    assert.equal(swap.drawn, `${server.origin}/media/clip.wav?swap`);
+    gate("swap").resolve();
+    const height: number = await page.evaluate(`(async () => {
+      const picture = window.swapped.shadowRoot.querySelector("img");
+      while (picture.naturalWidth !== 160) await new Promise((resolve) => setTimeout(resolve, 5));
+      return picture.getBoundingClientRect().height;
+    })()`);
+    assert.equal(height, 90);
+  });
+
+  const artifact = (name: string, version = 1, media_type = "text/markdown", size = "12 KB") => ({
+    name,
+    version,
+    media_type,
+    size,
+  });
+  const saving = {
+    type: "function_call",
+    id: "fc_2",
+    status: "completed",
+    call_id: "call_2",
+    name: "save_artifact",
+    arguments: "{}",
+  };
+  const savedBy = (artifacts: unknown, more = {}) => ({
+    type: "function_call_output",
+    id: "o2",
+    call_id: "call_2",
+    output: "saved",
+    outcome: "Ran",
+    artifacts,
+    ...more,
+  });
+  interface Saved {
+    lists: (string | null)[];
+    rows: string[];
+    folded: boolean[];
+    visible: boolean;
+    items: string[];
+    empty: string | null;
+  }
+  const readSaved = `(thread) => {
+    const root = thread.shadowRoot;
+    const rows = [...root.querySelectorAll(".artifacts > li > button")];
+    return {
+      lists: [...root.querySelectorAll(".artifacts")].map((list) => list.getAttribute("aria-label")),
+      rows: rows.map((row) => row.textContent.replace(/\\s+/g, " ").trim()),
+      folded: [...root.querySelectorAll("details")].map((details) => !details.open),
+      visible: rows.every((row) => row.checkVisibility() && row.getBoundingClientRect().height > 0),
+      items: [...root.querySelectorAll("ol > li")].map((li) => li.className.replace("item ", "")),
+      empty: root.querySelector(".empty-thread")?.textContent ?? null,
+    };
+  }`;
+  const savedIn = (fields: object): Promise<Saved> =>
+    page.evaluate(`(${render})(${JSON.stringify(fields)}).then(${readSaved})`);
+
+  test("an output's artifacts show as buttons under its line, folded and open, and alone where verbose is unset and the output is hidden", async () => {
+    const two = savedBy([
+      artifact("report.md", 2),
+      artifact("chart.png", 0, "image/png", "1.5 MB"),
+    ]);
+    const rows = [
+      "report.md version 2 text/markdown 12 KB",
+      "chart.png version 0 image/png 1.5 MB",
+    ];
+    const items = [user("Save it."), saving, two, assistant("a1", "Saved.")];
+    const all = { lists: ["Saved artifacts"], rows, visible: true, empty: null };
+    assert.deepEqual(await savedIn({ verbose: true, items }), {
+      ...all,
+      folded: [true, true],
+      items: ["user", "verbose", "verbose", "assistant"],
+    });
+    const open: Saved & { below: boolean } = await page.evaluate(`(async () => {
+      const root = document.querySelector("sl-chat-thread").shadowRoot;
+      for (const details of root.querySelectorAll("details")) details.open = true;
+      await (${frames})();
+      return { ...(${readSaved})(document.querySelector("sl-chat-thread")),
+        below: root.querySelector(".artifacts").getBoundingClientRect().top >=
+          root.querySelector(".function_call_output").getBoundingClientRect().bottom };
+    })()`);
+    assert.deepEqual(open, {
+      ...all,
+      below: true,
+      folded: [false, false],
+      items: ["user", "verbose", "verbose", "assistant"],
+    });
+    assert.deepEqual(await savedIn({ items }), {
+      ...all,
+      folded: [],
+      items: ["user", "saved", "assistant"],
+    });
+    assert.deepEqual(await savedIn({ items: [saving, savedBy([])] }), {
+      lists: [],
+      rows: [],
+      folded: [],
+      visible: true,
+      items: [],
+      empty: "No messages yet.",
+    });
+  });
+
+  test("verbose turning keeps an artifact's button, and its focus", async () => {
+    const kept: boolean[] = await page.evaluate(`(async () => {
+      const thread = await (${render})(${JSON.stringify({ items: [saving, savedBy([artifact("report.md")])] })});
+      const button = thread.shadowRoot.querySelector(".artifact");
+      button.focus();
+      const kept = [];
+      for (const verbose of [true, false]) {
+        thread.verbose = verbose;
+        await thread.updateComplete;
+        kept.push(thread.shadowRoot.activeElement === button);
+      }
+      return kept;
+    })()`);
+    assert.deepEqual(kept, [true, true]);
+  });
+
+  test("a malformed artifact is skipped, with no error, and the others show", async () => {
+    const good = artifact("report.md", 2);
+    const malformed = [
+      null,
+      "report.md",
+      {},
+      ...["", " ", 7, undefined].map((name) => ({ ...good, name })),
+      ...["2", -1, 1.5, null, undefined].map((version) => ({ ...good, version })),
+      ...["", 7, undefined].map((media_type) => ({ ...good, media_type })),
+      ...["", 12, undefined].map((size) => ({ ...good, size })),
+    ];
+    for (const verbose of [true, false]) {
+      const { rows } = await savedIn({ verbose, items: [savedBy([...malformed, good])] });
+      assert.deepEqual(rows, ["report.md version 2 text/markdown 12 KB"]);
+      for (const artifacts of [malformed, null, "report.md", { 0: good, length: 1 }]) {
+        const none = await savedIn({ verbose, items: [savedBy(artifacts)] });
+        assert.deepEqual([none.rows, none.lists], [[], []]);
+        assert.equal(none.items.length, verbose ? 1 : 0);
+      }
+    }
+  });
+
+  test("a press sends a bubbling, composed artifact with the item's id and the artifact's name and version, by pointer, Enter, and Space, and folds nothing", async () => {
+    await page.cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await page.evaluate(`(async () => {
+      window.sent = [];
+      window.onArtifact = (event) => window.sent.push([event.detail, event.bubbles, event.composed, event.target.localName]);
+      document.addEventListener("artifact", window.onArtifact);
+      const thread = await (${render})(${JSON.stringify({
+        verbose: true,
+        items: [
+          savedBy([artifact("report.md", 2), artifact("report.md", 3)]),
+          savedBy([artifact("notes.txt")], { id: undefined, call_id: "call_3" }),
+        ],
+      })});
+      thread.shadowRoot.querySelector("summary").focus();
+    })()`);
+    const press = async (
+      key: string,
+      code: string,
+      windowsVirtualKeyCode: number,
+      text?: string,
+    ) => {
+      const event = { key, code, windowsVirtualKeyCode };
+      await page.cdp("Input.dispatchKeyEvent", {
+        type: "keyDown",
+        ...event,
+        ...(text && { text }),
+      });
+      await page.cdp("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+    };
+    await press("Tab", "Tab", 9);
+    const focus: { row: string; outline: string } = await page.evaluate(`(() => {
+      const active = document.querySelector("sl-chat-thread").shadowRoot.activeElement;
+      return { row: active.className, outline: getComputedStyle(active).outlineStyle };
+    })()`);
+    assert.deepEqual(focus, { row: "artifact", outline: "solid" }, "Tab reaches it, focus shown");
+    await press("Enter", "Enter", 13, "\r");
+    await press("Tab", "Tab", 9);
+    await press(" ", "Space", 32, " ");
+    const { sent, folded }: { sent: unknown[]; folded: boolean } = await page.evaluate(`(() => {
+      const root = document.querySelector("sl-chat-thread").shadowRoot;
+      [...root.querySelectorAll(".artifact")].at(-1).click();
+      document.removeEventListener("artifact", window.onArtifact);
+      return {
+        sent: window.sent.map(([detail, ...rest]) => [{ ...detail, id: detail.id ?? "none" }, ...rest]),
+        folded: [...root.querySelectorAll("details")].every((details) => !details.open),
+      };
+    })()`);
+    const from = [true, true, "sl-chat-thread"];
+    assert.deepEqual(sent, [
+      [{ id: "o2", name: "report.md", version: 2 }, ...from],
+      [{ id: "o2", name: "report.md", version: 3 }, ...from],
+      [{ id: "none", name: "notes.txt", version: 1 }, ...from],
+    ]);
+    assert.ok(folded);
+  });
+
+  test("an artifact's button is named for its name, version, type, and size, in the named list", async () => {
+    await savedIn({
+      items: [savedBy([artifact("run.json", 4, "application/vnd.example+json", "3 KB")])],
+    });
+    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
+    const named = (wanted: string) =>
+      nodes
+        .filter(({ ignored, role }) => !ignored && role?.value === wanted)
+        .map(({ name }) => name?.value);
+    assert.ok(named("button").includes("run.json version 4 application/vnd.example+json 3 KB"));
+    assert.ok(named("list").includes("Saved artifacts"));
+  });
+
+  test("an artifact keeps one line at 1280px where its name is short; at 390px, or where its name is long, its version, type, and size sit under it, each whole, and nothing scrolls sideways", async () => {
+    const long = "a-long-report-name-".repeat(11).slice(0, 197) + ".md";
+    const unbroken = "x".repeat(197) + ".md";
+    const vendor = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    for (const inlineSize of ["1280px", "390px"]) {
+      for (const verbose of [true, false]) {
+        const rows: {
+          facts: number[];
+          under: boolean;
+          outside: boolean;
+          cut: boolean;
+          sideways: number;
+          type: string[];
+        }[] = await page.evaluate(`(async () => {
+          const thread = await (${render})(${JSON.stringify({
+            inlineSize,
+            verbose,
+            items: [
+              savedBy([
+                artifact("report.md", 2),
+                artifact(long, 2, "text/markdown"),
+                artifact(unbroken, 2, vendor, "1.5 MB"),
+              ]),
+            ],
+          })});
+          const root = thread.shadowRoot;
+          const frame = root.querySelector(".frame");
+          const box = frame.getBoundingClientRect();
+          const tops = (element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+          };
+          return [...root.querySelectorAll(".artifact")].map((row) => {
+            const name = row.querySelector(".filename");
+            const [version, type, size] = row.querySelectorAll(".facts > span");
+            const line = document.createRange();
+            const pieces = [...type.childNodes].filter((node) => node.nodeType === 3 && node.data.trim());
+            return {
+              facts: [version, type, size].map(tops),
+              under: version.getBoundingClientRect().top >= name.getBoundingClientRect().bottom - 1,
+              outside: row.getBoundingClientRect().right > box.right || row.getBoundingClientRect().left < box.left,
+              cut: [name, version, type, size].some((part) => part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflowX !== "visible"),
+              sideways: frame.scrollWidth - frame.clientWidth,
+              type: pieces.filter((node) => { line.selectNodeContents(node); return line.getClientRects().length > 1; }).map((node) => node.data),
+            };
+          });
+        })()`);
+        const where = `${inlineSize}, verbose ${verbose}`;
+        for (const row of rows) {
+          assert.ok(row.sideways <= 0, `${where}: scrolls sideways by ${row.sideways}`);
+          assert.ok(!row.outside, `${where}: a row outside the thread`);
+          assert.ok(!row.cut, `${where}: a part cut`);
+          assert.deepEqual(row.type, [], `${where}: a media type broken inside a segment`);
+          assert.deepEqual([row.facts[0], row.facts[2]], [1, 1], `${where}: a value broken`);
+        }
+        assert.equal(rows[0].under, inlineSize === "390px", `${where}: a short name's values`);
+        assert.deepEqual(rows[0].facts, [1, 1, 1], where);
+        assert.ok(rows[1].under && rows[2].under, `${where}: a long name's values sit under it`);
+      }
+    }
   });
 });

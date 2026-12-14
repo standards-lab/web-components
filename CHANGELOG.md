@@ -4,6 +4,47 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-12-14
+
+This minor release lets the chat thread show images and clips by URL, and the artifacts a call
+saved. A consumer that gives images and clips as data and sets no `artifacts` sees the elements as
+before.
+
+### Added
+
+- `sl-chat-thread` shows an image and a clip from a URL of the page's own origin, beside the base64
+  data it takes. An `input_image` part's `image_url` may be one, and a `go-ai:input_audio` part
+  takes one in `audio_url`, a field the thread adds, which plays in place of `data`; its `format` is
+  still required. The URL may be relative or absolute. Resolved against the document's base, it must
+  be an http or https URL of the page's own origin with no credentials, and the thread skips any
+  other, such as another origin's or a `blob:` or `javascript:` URL, as it skips an unknown part.
+- An image or a clip whose URL fails to load, such as a file the server no longer has, shows "Image
+  can't be shown" or "Clip can't be played" in its place, as text, with its caption kept. The thread
+  asks for it again when the URL changes or the item shows anew. A failure moves nothing on the page.
+- An image by URL reserves one line until its size arrives. A thread at its end stays there as
+  images load, in the last item or above it, and a reader who scrolled up keeps their place. An image
+  given as data that comes to be given by URL, in the same part of an item with the same id, stays
+  until the new one loads. A clip that does loads anew, so one that is playing stops.
+- `sl-chat-thread` shows the artifacts a call saved. A `function_call_output` item takes
+  `artifacts`, a list of `{name, version, media_type, size}`, exported as `OutputArtifact`, where
+  `size` is text the host formats, such as "12 KB". Each shows as a button under the output's line,
+  whether the output is folded or open. With `verbose` unset, the output is hidden and its artifacts
+  show alone in its place. A press sends `artifact`, whose detail, `ArtifactDetail`, is the item's id
+  and the artifact's name and version. A malformed artifact is skipped.
+- The specimen shows an image and a clip by URL, the same two failed, and saved artifacts folded,
+  opened, alone with `verbose` unset, with 200-character names, and skipped.
+- `./media-type.js` exports `mediaType(type)`, a media type's text that breaks only after its
+  separators, as `sl-entry` shows its type.
+
+### Changed
+
+- A page whose Content-Security-Policy limits images or media allows `'self'` in `img-src` and
+  `media-src` for URLs, and needs `data:` only while it gives the thread data.
+- `InputAudioPart`'s `data` is optional in the type, since a clip by URL has none. TypeScript code
+  that reads `data` from a part checks for it first.
+- The repository's tooling takes eslint 10.17.0, eslint-plugin-import-x 4.20.1, prettier 3.10.3, and
+  jdx/mise-action v5.6.1.
+
 ## [0.11.0] - 2026-12-11
 
 This minor release adds audio clips to the chat thread and a size limit per media type to the
@@ -389,6 +430,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.12.0]: https://github.com/standards-lab/web-components/releases/tag/v0.12.0
 [0.11.0]: https://github.com/standards-lab/web-components/releases/tag/v0.11.0
 [0.10.0]: https://github.com/standards-lab/web-components/releases/tag/v0.10.0
 [0.9.0]: https://github.com/standards-lab/web-components/releases/tag/v0.9.0
