@@ -22,5 +22,5 @@ export const saved = {
     { type: "go-ai:input_audio", format: "wav", data: "UklGRg==" },
     { type: "go-ai:input_audio", format: "wav", audio_url: "/media/clip.wav" },
   ],
-  artifacts: [{ name: "report.md", version: 2, media_type: "text/markdown", size: "12 KB" }],
+  artifacts: [{ name: "report.md", version: 2, media_type: "text/markdown", size: 12_000 }],
 };

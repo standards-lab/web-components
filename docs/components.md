@@ -232,23 +232,26 @@ the tests measure as they do.
   "Image can't be shown" or "Clip can't be played" in its place, as text, with its caption kept. The
   thread tries again when the URL changes or the item shows anew. Nothing moves when a URL fails, or
   when a clip by URL loads. An image by URL reserves one line and its caption's until its size
-  arrives, then takes its height. Once an item that held data comes to hold a URL in the same part,
-  its image stays until the new one loads, and its clip loads the URL, so a clip that is playing
-  stops, back at its start. A host that wants it to play on keeps the data until it ends. A page
-  whose Content-Security-Policy limits images or media must allow `'self'` in `img-src` and
-  `media-src` for URLs, and needs `data:` only while it gives the thread data.
+  arrives, then takes its height. A reader partway up the thread keeps their place by the browser's
+  scroll anchoring, so a browser without it moves them when an image by URL loads above them. Once
+  an item that held data comes to hold a URL in the same part, its image stays until the new one
+  loads, and its clip loads the URL, so a clip that is playing stops, back at its start. A host that
+  wants it to play on keeps the data until it ends. A page whose Content-Security-Policy limits
+  images or media must allow `'self'` in `img-src` and `media-src` for URLs, and needs `data:` only
+  while it gives the thread data.
 
   A `function_call_output` item takes an optional `artifacts`, another field the thread adds: the
   files the call saved, each `{name, version, media_type, size}`, where `version` is a whole number
-  and `size` is text the host formats, such as "12 KB". Each shows as a button with its name,
-  "version 2", its type, and its size, in a list named "Saved artifacts" under the output's line,
-  while the output is folded and while it is open. With `verbose` unset the output's line is hidden
-  and its artifacts still show, alone, in its place in the conversation, so a person who hides the
-  calls still gets the files. A press sends `artifact`, bubbling and composed, whose detail is the
-  item's `id`, undefined when it has none, and the artifact's `name` and `version`. The thread opens
-  nothing itself. A long name wraps, and the version, type, and size take the lines under it. An
-  artifact whose name, type, or size isn't non-empty text, or whose version isn't a whole number,
-  zero or more, is skipped.
+  from 1 and `size` is a number of bytes. Each shows as a button with its name, "version 2", its
+  type, and its size, formatted by the foundation's `format.js` as "12 kB", in a list named "Saved
+  artifacts" under the output's line, while the output is folded and while it is open. With
+  `verbose` unset the output's line is hidden and its artifacts still show, alone, in its place in
+  the conversation, so a person who hides the calls still gets the files. A press sends `artifact`,
+  bubbling and composed, whose detail is the item's `id`, undefined when it has none, and the
+  artifact's `name` and `version`. The thread opens nothing itself. A long name wraps, and the
+  version, type, and size take the lines under it. An artifact whose name or type isn't non-empty
+  text, whose version isn't a whole number of 1 or more, or whose size isn't a finite number of 0 or
+  more, is skipped; an empty file's 0 bytes shows.
 
   The module exports its item types, `OutputArtifact`, `ItemAction`, `ActionDetail`, and
   `ArtifactDetail`. The thread holds no application state and binds no key. The module imports

@@ -548,18 +548,18 @@
       ];
       const saved = [
         user("Write the run's report, then chart its timings."),
-        ...saving("art_1", artifact("report.md", 2, "text/markdown", "12 KB")),
-        ...saving("art_2", artifact("timings.png", 1, "image/png", "640 KB"), artifact("timings.csv", 1, "text/csv", "3 KB")),
+        ...saving("art_1", artifact("report.md", 2, "text/markdown", 12_000)),
+        ...saving("art_2", artifact("timings.png", 1, "image/png", 640_000), artifact("timings.csv", 1, "text/csv", 3_000), artifact("errors.log", 1, "text/plain", 0)),
         assistant("msg_art_1", "The report and its chart are saved."),
       ];
       const vendor = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
       const longNamed = saving(
         "art_3",
-        artifact("a-long-report-name-".repeat(11).slice(0, 197) + ".md", 2, "text/markdown", "12 KB"),
-        artifact("x".repeat(195) + ".docx", 1, vendor, "1.5 MB"),
-        artifact("quarterly berth schedule ".repeat(9).slice(0, 195) + ".docx", 14, vendor, "640 KB"),
-        artifact("run_01J9X4R7Q2M8ZK3T5V6W_".repeat(9).slice(0, 195) + ".json", 3, "application/vnd.example.harbor-schedule.berth-allocation.v2+json", "3 KB"),
-        artifact("report.2026.12.14.".repeat(12).slice(0, 196) + ".pdf", 1, "application/pdf", "2.4 MB"),
+        artifact("a-long-report-name-".repeat(11).slice(0, 197) + ".md", 2, "text/markdown", 12_000),
+        artifact("x".repeat(195) + ".docx", 1, vendor, 1_500_000),
+        artifact("quarterly berth schedule ".repeat(9).slice(0, 195) + ".docx", 14, vendor, 640_000),
+        artifact("run_01J9X4R7Q2M8ZK3T5V6W_".repeat(9).slice(0, 195) + ".json", 3, "application/vnd.example.harbor-schedule.berth-allocation.v2+json", 3_000),
+        artifact("report.2026.12.14.".repeat(12).slice(0, 196) + ".pdf", 1, "application/pdf", 2_400_000),
       );
       states.push(
         {
@@ -581,7 +581,7 @@
           }),
         },
         {
-          label: "Saved artifacts under their outputs' lines, folded: one, and two; verbose on",
+          label: "Saved artifacts under their outputs' lines, folded: one, and three, the last empty; verbose on",
           build: thread({ items: saved, verbose: true }),
         },
         {
@@ -597,14 +597,14 @@
           build: thread({ items: longNamed, verbose: true }),
         },
         {
-          label: "Artifacts the thread skips: one with no name, one whose version is text, and one with no size; verbose on",
+          label: "Artifacts the thread skips: one with no name, one at version 0, and one whose size is text; verbose on",
           build: thread({
             verbose: true,
             items: saving(
               "art_4",
-              artifact("", 1, "text/markdown", "12 KB"),
-              artifact("report.md", "2", "text/markdown", "12 KB"),
-              artifact("report.md", 2, "text/markdown"),
+              artifact("", 1, "text/markdown", 12_000),
+              artifact("report.md", 0, "text/markdown", 12_000),
+              artifact("report.md", 2, "text/markdown", "12 kB"),
             ),
           }),
         },

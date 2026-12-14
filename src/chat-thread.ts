@@ -28,7 +28,7 @@ import glyphButton from "@standards-lab/web-foundation/glyph-button.css" with { 
 import motion from "@standards-lab/web-foundation/motion.css" with { type: "css" };
 import utilities from "@standards-lab/web-foundation/utilities.css" with { type: "css" };
 import { define, emit } from "@standards-lab/web-foundation/dom.js";
-import { tryFormatJson } from "@standards-lab/web-foundation/format.js";
+import { formatBytes, tryFormatJson } from "@standards-lab/web-foundation/format.js";
 import { CodeLines } from "./code-lines.ts";
 import { linkable, markdown } from "./markdown.ts";
 import { mediaType } from "./media-type.ts";
@@ -129,14 +129,14 @@ export interface FunctionCallItem {
 }
 
 /**
- * An artifact a function output saved: its name and its version, which identify it; its media type;
- * and its size as text to show, such as "12 KB".
+ * An artifact a function output saved: its name and its version, counted from 1, which identify it;
+ * its media type; and its size in bytes.
  */
 export interface OutputArtifact {
   name: string;
   version: number;
   media_type: string;
-  size: string;
+  size: number;
 }
 
 /**
@@ -152,9 +152,9 @@ export interface FunctionCallOutputItem {
   /** A label for what came of the call, such as "Ran", "Denied", or "Refused", shown on the
    * output's line; one that isn't non-empty text shows nothing. */
   outcome?: string;
-  /** The artifacts the call saved, each a button under the output's line; one whose name, media
-   * type, or size isn't non-empty text, or whose version isn't a whole number, zero or more, is
-   * skipped. */
+  /** The artifacts the call saved, each a button under the output's line; one whose name or media
+   * type isn't non-empty text, whose version isn't a whole number of 1 or more, or whose size isn't
+   * a finite number of 0 or more, is skipped. */
   artifacts?: readonly OutputArtifact[];
 }
 
@@ -274,9 +274,10 @@ function saved(artifact: OutputArtifact | undefined): artifact is OutputArtifact
   return (
     filled(artifact?.name) &&
     Number.isSafeInteger(artifact.version) &&
-    artifact.version >= 0 &&
+    artifact.version >= 1 &&
     filled(artifact.media_type) &&
-    filled(artifact.size)
+    Number.isFinite(artifact.size) &&
+    artifact.size >= 0
   );
 }
 
@@ -351,13 +352,14 @@ function natural(image: HTMLImageElement): string {
  * holds no state of the app's and binds no key.
  *
  * The `artifacts` of a function call's output show as a list under its line, a button for each,
- * with the artifact's name, its version, such as "version 2", its media type, and its size. They
- * show while the output is folded and while it is open, and with `verbose` unset, when the output's
- * line is hidden, in the output's place in the conversation. A press sends `artifact`, bubbling and
- * composed, with the item's id, undefined when it has none, and the artifact's name and version. A
- * long name wraps, the rest then on lines of their own, the media type broken only after a
- * separator. An artifact whose name, media type, or size isn't non-empty text, or whose version
- * isn't a whole number, zero or more, is skipped.
+ * with the artifact's name, its version, such as "version 2", its media type, and its size, such as
+ * "12 kB", from its bytes. They show while the output is folded and while it is open, and with
+ * `verbose` unset, when the output's line is hidden, in the output's place in the conversation. A
+ * press sends `artifact`, bubbling and composed, with the item's id, undefined when it has none,
+ * and the artifact's name and version. A long name wraps, the rest then on lines of their own, the
+ * media type broken only after a separator. An artifact whose name or media type isn't non-empty
+ * text, whose version isn't a whole number of 1 or more, or whose size isn't a finite number of 0
+ * or more, is skipped.
  *
  * An `input_image` part, in a message or among a function output's parts, shows as an image in its
  * place among the text, named "Image", or in an output "Image from" its call's name; it shows only
@@ -792,7 +794,7 @@ export class ChatThread extends LitElement {
           <span class="facts text-quiet-s">
             <span class="text-nowrap">version ${version}</span>
             <span>${mediaType(media_type)}</span>
-            <span>${size}</span>
+            <span>${formatBytes(size)}</span>
           </span>
         </button>
       </li>`,

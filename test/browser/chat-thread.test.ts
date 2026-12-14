@@ -3186,7 +3186,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
     assert.equal(height, 90);
   });
 
-  const artifact = (name: string, version = 1, media_type = "text/markdown", size = "12 KB") => ({
+  const artifact = (name: string, version = 1, media_type = "text/markdown", size = 12_000) => ({
     name,
     version,
     media_type,
@@ -3235,11 +3235,11 @@ describe("chat thread", { timeout: 60_000 }, () => {
   test("an output's artifacts show as buttons under its line, folded and open, and alone where verbose is unset and the output is hidden", async () => {
     const two = savedBy([
       artifact("report.md", 2),
-      artifact("chart.png", 0, "image/png", "1.5 MB"),
+      artifact("chart.png", 1, "image/png", 1_500_000),
     ]);
     const rows = [
-      "report.md version 2 text/markdown 12 KB",
-      "chart.png version 0 image/png 1.5 MB",
+      "report.md version 2 text/markdown 12 kB",
+      "chart.png version 1 image/png 1.5 MB",
     ];
     const items = [user("Save it."), saving, two, assistant("a1", "Saved.")];
     const all = { lists: ["Saved artifacts"], rows, visible: true, empty: null };
@@ -3300,19 +3300,45 @@ describe("chat thread", { timeout: 60_000 }, () => {
       "report.md",
       {},
       ...["", " ", 7, undefined].map((name) => ({ ...good, name })),
-      ...["2", -1, 1.5, null, undefined].map((version) => ({ ...good, version })),
+      ...["2", 0, -1, 1.5, null, undefined].map((version) => ({ ...good, version })),
       ...["", 7, undefined].map((media_type) => ({ ...good, media_type })),
-      ...["", 12, undefined].map((size) => ({ ...good, size })),
+      ...["", "12", "12 kB", -1, null, undefined].map((size) => ({ ...good, size })),
     ];
     for (const verbose of [true, false]) {
       const { rows } = await savedIn({ verbose, items: [savedBy([...malformed, good])] });
-      assert.deepEqual(rows, ["report.md version 2 text/markdown 12 KB"]);
+      assert.deepEqual(rows, ["report.md version 2 text/markdown 12 kB"]);
       for (const artifacts of [malformed, null, "report.md", { 0: good, length: 1 }]) {
         const none = await savedIn({ verbose, items: [savedBy(artifacts)] });
         assert.deepEqual([none.rows, none.lists], [[], []]);
         assert.equal(none.items.length, verbose ? 1 : 0);
       }
     }
+  });
+
+  test("an artifact's size shows formatted from its bytes, none to a thousand petabytes, each whole at 390px; one that isn't finite is skipped", async () => {
+    const sizes = [0, 1, 999, 1000, 12_345, 2_400_000, 1.5e15, 1e18];
+    const shown: { size: string; lines: number }[] = await page.evaluate(`(async () => {
+      const artifact = (size) => ({ name: "report.md", version: 1, media_type: "text/markdown", size });
+      const thread = await (${render})({
+        inlineSize: "390px",
+        items: [{ type: "function_call_output", id: "o1", call_id: "c", output: "",
+          artifacts: [NaN, Infinity, ...${JSON.stringify(sizes)}].map(artifact) }],
+      });
+      return [...thread.shadowRoot.querySelectorAll(".facts > span:last-child")].map((size) => {
+        const range = document.createRange();
+        range.selectNodeContents(size);
+        return {
+          size: size.textContent,
+          lines: new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size,
+        };
+      });
+    })()`);
+    assert.deepEqual(
+      shown,
+      ["0 bytes", "1 byte", "999 bytes", "1 kB", "12.3 kB", "2.4 MB", "1.5 PB", "1,000 PB"].map(
+        (size) => ({ size, lines: 1 }),
+      ),
+    );
   });
 
   test("a press sends a bubbling, composed artifact with the item's id and the artifact's name and version, by pointer, Enter, and Space, and folds nothing", async () => {
@@ -3373,14 +3399,14 @@ describe("chat thread", { timeout: 60_000 }, () => {
 
   test("an artifact's button is named for its name, version, type, and size, in the named list", async () => {
     await savedIn({
-      items: [savedBy([artifact("run.json", 4, "application/vnd.example+json", "3 KB")])],
+      items: [savedBy([artifact("run.json", 4, "application/vnd.example+json", 3_000)])],
     });
     const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
     const named = (wanted: string) =>
       nodes
         .filter(({ ignored, role }) => !ignored && role?.value === wanted)
         .map(({ name }) => name?.value);
-    assert.ok(named("button").includes("run.json version 4 application/vnd.example+json 3 KB"));
+    assert.ok(named("button").includes("run.json version 4 application/vnd.example+json 3 kB"));
     assert.ok(named("list").includes("Saved artifacts"));
   });
 
@@ -3405,7 +3431,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
               savedBy([
                 artifact("report.md", 2),
                 artifact(long, 2, "text/markdown"),
-                artifact(unbroken, 2, vendor, "1.5 MB"),
+                artifact(unbroken, 2, vendor, 1_500_000),
               ]),
             ],
           })});
