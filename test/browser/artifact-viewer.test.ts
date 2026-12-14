@@ -1517,6 +1517,8 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
     "img srcset after about": (url) => `<img srcset="about:,a about:,${url} 1x">`,
     "img srcset after javascript": (url) => `<img srcset="javascript:,a javascript:,${url} 1x">`,
     "img srcset after a comma": (url) => `<img srcset="data:image/png,, ${url} 1x">`,
+    "img srcset after a space HTML has none of": (url) =>
+      `<img srcset="\u00a0data:x/../../..${url}?a=,z"><img srcset="data:a/b,c,\u2028data:x/../..${url}?a=,z">`,
     "source srcset as a descriptor": (url) =>
       `<picture><source srcset="data:,a data:,${url}"><img></picture>`,
     "source srcset": (url) => `<picture><source srcset="${url}"><img></picture>`,
@@ -1567,10 +1569,19 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
     const image = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
     const content =
       `<img src="${image}"><img srcset="${image} 1x, ${image} 2x"><video poster="${image}"></video>` +
+      `<img srcset="${image} 1x,${image} 2x"><img srcset="${image}">` +
       `<svg><image href="${image}"></image><use href="#a"></use></svg>` +
       `<iframe src="about:blank"></iframe><math><mtext href="#a">x</mtext></math>`;
     await show(content);
     assert.equal(await inside("document.body.innerHTML"), content);
+  });
+
+  test("a page with a srcset of a million images shows", async () => {
+    await page.evaluate(`(async () => {
+      viewer.content = '<p>x</p><img srcset="' + "data:a/b,c 1x, ".repeat(1e6) + 'data:a/b,c">';
+      await viewer.updateComplete;
+    })()`);
+    assert.ok(await page.evaluate(`viewer.shadowRoot.querySelector("iframe") !== null`));
   });
 
   test("a page and each page nested in it lead with the host lookups off, whatever the page asks", async () => {
