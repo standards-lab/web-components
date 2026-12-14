@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createServer, type Server as HttpServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { after, before, describe, test } from "node:test";
 
 import { launch } from "@standards-lab/web-tooling/browser.js";
@@ -889,6 +891,7 @@ describe("artifact viewer", { timeout: 60_000 }, () => {
     ];
     for (const fields of cases) {
       await shown({ name: "wide", ...fields });
+      await page.evaluate(`document.documentElement.setAttribute("data-code-lines", "scroll")`);
       const gaps: { scrolled: boolean; inline: number; block: number } =
         await page.evaluate(`(() => {
         const viewer = document.querySelector("sl-artifact-viewer");
@@ -918,6 +921,7 @@ describe("artifact viewer", { timeout: 60_000 }, () => {
           block: (edge.bottom - end.bottom) / rem,
         };
       })()`);
+      await page.evaluate(`document.documentElement.removeAttribute("data-code-lines")`);
       const where = fields.contentType;
       assert.ok(gaps.scrolled, `${where}: the region scrolls sideways`);
       assert.ok(gaps.inline >= 0.5, `${where}: ${gaps.inline}rem past the content's inline end`);
@@ -1100,5 +1104,1137 @@ describe("artifact viewer", { timeout: 60_000 }, () => {
       return sent;
     })()`);
     assert.deepEqual(sent, []);
+  });
+});
+
+interface Seen {
+  views: { label: string; checked: boolean; disabled: boolean }[];
+  button: string | null;
+  frame: { sandbox: string | null; referrer: string; title: string } | null;
+  image: string | null;
+  source: string | null;
+  notes: string[];
+}
+
+const button = `[...viewer.shadowRoot.querySelectorAll(".scripts [aria-hidden=false]")]
+  .map((label) => label.textContent).join() || null`;
+
+describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => {
+  let outside: HttpServer;
+  let away: string;
+  let heard: string[] = [];
+  let server: Server;
+  let browser: Browser;
+  let page: Page;
+  let unguarded: Page;
+
+  const open = async (policy: string): Promise<Page> => {
+    const opened = await browser.open(
+      `${server.origin}/test/fixtures/components.html?policy=${encodeURIComponent(policy)}`,
+    );
+    await opened.cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await opened.evaluate(`window.verdict.then(async () => {
+      await import("/dist/artifact-viewer.js");
+      window.told = [];
+      addEventListener("message", ({ data }) => window.told.push(data));
+      window.settled = async () => {
+        await viewer.updateComplete;
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      };
+      window.show = async (fields, style = "") => {
+        window.told.length = 0;
+        window.viewer = Object.assign(document.createElement("sl-artifact-viewer"),
+          { name: "page.html", contentType: "text/html", preview: true }, fields);
+        viewer.style.cssText = style;
+        document.querySelector("main").replaceChildren(viewer);
+        await settled();
+      };
+      window.seen = () => {
+        const root = viewer.shadowRoot;
+        const frame = root.querySelector("iframe");
+        return {
+          views: [...root.querySelectorAll(".view")].map((view) => ({
+            label: view.textContent.trim(),
+            checked: view.querySelector("input").checked,
+            disabled: view.querySelector("input").disabled,
+          })),
+          button: ${button},
+          frame: frame && { sandbox: frame.getAttribute("sandbox"),
+            referrer: frame.referrerPolicy, title: frame.title },
+          image: root.querySelector("img")?.alt ?? null,
+          source: root.querySelector("pre")?.textContent ?? null,
+          notes: [...root.querySelectorAll(".note .label")].map((label) => label.textContent),
+        };
+      };
+      window.pick = async (label) => {
+        [...viewer.shadowRoot.querySelectorAll(".view")]
+          .find((view) => view.textContent.trim() === label).querySelector("input").click();
+        await settled();
+      };
+      window.toggle = async () => {
+        viewer.shadowRoot.querySelector(".scripts").click();
+        await settled();
+      };
+    })`);
+    return opened;
+  };
+
+  before(async () => {
+    outside = createServer((request, response) => {
+      heard.push(new URL(request.url!, "http://outside").pathname.slice(1));
+      response.writeHead(204).end();
+    });
+    outside.on("upgrade", (request, socket) => {
+      heard.push(request.url!.slice(1));
+      socket.destroy();
+    });
+    await new Promise<void>((resolve) => outside.listen(0, "127.0.0.1", resolve));
+    away = `http://127.0.0.1:${(outside.address() as AddressInfo).port}`;
+    server = await serve({
+      ...served,
+      handler(request, response) {
+        const policy = new URL(request.url!, "http://host").searchParams.get("policy");
+        if (policy) response.setHeader("content-security-policy", policy);
+        return served.handler!(request, response);
+      },
+    });
+    browser = await launch();
+    page = await open("frame-src 'none'");
+    unguarded = await open("");
+  });
+  after(async () => {
+    await page?.close();
+    await unguarded?.close();
+    await browser?.close();
+    await server?.stop();
+    await new Promise((resolve) => outside?.close(resolve));
+  });
+
+  const show = async (
+    content: string,
+    fields: Record<string, unknown> = {},
+    { on = page, style = "", run = false } = {},
+  ): Promise<Seen> => {
+    heard = [];
+    await on.evaluate(
+      `show(${JSON.stringify({ content, ...fields })}, ${JSON.stringify(style)})
+        .then(() => ${run} && toggle())`,
+    );
+    return on.evaluate("seen()");
+  };
+
+  const seen = (): Promise<Seen> => page.evaluate("seen()");
+
+  const inside = async (expression: string, on = page) => {
+    const { frameTree } = await on.cdp("Page.getFrameTree", {});
+    const { executionContextId } = await on.cdp("Page.createIsolatedWorld", {
+      frameId: frameTree.childFrames[0].frame.id,
+    });
+    const { result, exceptionDetails } = await on.cdp("Runtime.evaluate", {
+      contextId: executionContextId,
+      expression,
+      returnByValue: true,
+    });
+    assert.equal(exceptionDetails, undefined, `${expression}: ${result.description}`);
+    return result.value;
+  };
+
+  const click = async (selector: string, on = page) => {
+    const { x, y } = await on.evaluate(`(() => {
+      const box = viewer.shadowRoot.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    })()`);
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await on.cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+    }
+    await on.evaluate("settled()");
+  };
+
+  const press = async (
+    key: string,
+    windowsVirtualKeyCode: number,
+    { text, modifiers = 0 }: { text?: string; modifiers?: number } = {},
+  ) => {
+    const pressed = { key, code: key, windowsVirtualKeyCode, modifiers };
+    await page.cdp("Input.dispatchKeyEvent", { type: "keyDown", ...pressed, text });
+    await page.cdp("Input.dispatchKeyEvent", { type: "keyUp", ...pressed });
+    await page.evaluate("settled()");
+  };
+
+  const ran = "<script>parent.postMessage('ran', '*')</script>";
+  const svg = (attributes: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" ${attributes}><circle cx="9" cy="9" r="9"/></svg>`;
+  const SWITCH = [
+    { label: "Preview", checked: true, disabled: false },
+    { label: "Source", checked: false, disabled: false },
+  ];
+
+  test("without preview, HTML and SVG show their source, with no switch", async () => {
+    for (const [contentType, content] of [
+      ["text/html", `<h1>Hi</h1>${ran}`],
+      ["image/svg+xml", svg("")],
+    ]) {
+      assert.deepEqual(await show(content, { contentType, preview: false }), {
+        views: [],
+        button: null,
+        frame: null,
+        image: null,
+        source: content,
+        notes: [],
+      });
+    }
+  });
+
+  test("the preview attribute sets preview, and preview reflects to it", async () => {
+    const states = await page.evaluate(`(async () => {
+      document.querySelector("main").innerHTML =
+        '<sl-artifact-viewer preview content-type="text/html" content="<p>hi"></sl-artifact-viewer>';
+      window.viewer = document.querySelector("sl-artifact-viewer");
+      await settled();
+      const set = [viewer.preview, seen().frame !== null];
+      viewer.preview = false;
+      await settled();
+      return [set, [viewer.hasAttribute("preview"), seen().frame !== null]];
+    })()`);
+    assert.deepEqual(states, [
+      [true, true],
+      [false, false],
+    ]);
+  });
+
+  for (const [contentType, rendered] of [
+    ["text/html", true],
+    ["Text/HTML; charset=utf-8", true],
+    ["application/xhtml+xml", false],
+    ["application/xml", false],
+    ["text/html,x", false],
+    ["text/plain", false],
+  ] as const) {
+    test(`with preview, ${contentType} ${rendered ? "renders" : "shows its source, with no switch"}`, async () => {
+      const view = await show("<h1>Hi</h1>", { contentType });
+      assert.deepEqual(view.views, rendered ? SWITCH : []);
+      assert.deepEqual(
+        view.frame,
+        rendered ? { sandbox: "", referrer: "no-referrer", title: "page.html" } : null,
+      );
+      assert.equal(view.source, rendered ? null : "<h1>Hi</h1>");
+    });
+  }
+
+  test("a page fills the room a tall host gives, and shrinks to a short one's", async () => {
+    for (const [style, least, most] of [
+      ["block-size: 60rem", 55, 60],
+      ["block-size: 12rem", 6, 12],
+    ] as const) {
+      await show("<h1>Hi</h1>", {}, { style });
+      const { height, width, frame, rem } = await page.evaluate(`(() => {
+        const box = viewer.shadowRoot.querySelector("iframe").getBoundingClientRect();
+        const frame = viewer.shadowRoot.querySelector(".frame");
+        return { height: box.height, width: box.width, frame: [frame.clientWidth, frame.clientHeight],
+          rem: parseFloat(getComputedStyle(document.documentElement).fontSize) };
+      })()`);
+      assert.ok(height >= least * rem && height <= most * rem, `${style}: ${height} tall`);
+      assert.deepEqual([Math.round(width), Math.round(height)], frame, `${style}: it fills`);
+    }
+  });
+
+  const POLICY =
+    "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; " +
+    "media-src data: blob:; base-uri 'none'; form-action 'none'";
+
+  for (const [what, wrap] of [
+    ["nothing around it", (body) => body],
+    [
+      "its own loose policy and base",
+      (body, url) =>
+        `<meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline'"><base href="${url}/">${body}`,
+    ],
+    ["an early </head>", (body) => `</head>${body}`],
+    [
+      "a BOM, a doctype, and a title",
+      (body) =>
+        `\uFEFF<!doctype html><html><head><title>t</title></head><body>${body}</body></html>`,
+    ],
+    [
+      "an XHTML prolog",
+      (body) =>
+        `<?xml version="1.0"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" ` +
+        `"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html><body>${body}</body></html>`,
+    ],
+    ["a comment left open", (body) => `${body}<!-- `],
+    ["a comment's end", (body) => `-->${body}`],
+    ["an attribute's and a tag's end", (body) => `'>"></meta></title></style>${body}`],
+  ] as [string, (body: string, url: string) => string][]) {
+    test(`the policy leads the page, in standards mode, with ${what}`, async () => {
+      for (const run of [false, true]) {
+        await show(wrap(`<img src="${away}/img"><img src="img">${ran}`, away), {}, { run });
+        const [mode, base, policy, title] = await inside(`[
+          document.compatMode,
+          document.baseURI,
+          document.head.children[1].content,
+          document.body.firstChild?.data?.startsWith("\\uFEFF") ?? false,
+        ]`);
+        assert.deepEqual([mode, base, title], ["CSS1Compat", "about:srcdoc", false]);
+        assert.equal(policy, run ? `${POLICY}; script-src 'unsafe-inline'` : POLICY);
+        assert.deepEqual(await page.evaluate("told"), run ? ["ran"] : []);
+        assert.deepEqual(heard, []);
+      }
+    });
+  }
+
+  const loads: Record<string, (url: string) => string> = {
+    image: (url) => `<img src="${url}">`,
+    srcset: (url) => `<img srcset="${url} 1x">`,
+    sheet: (url) => `<link rel="stylesheet" href="${url}">`,
+    import: (url) => `<style>@import url("${url}");</style>`,
+    background: (url) => `<style>html { background: url("${url}"); }</style>`,
+    font: (url) =>
+      `<style>@font-face { font-family: f; src: url("${url}"); }</style><p style="font-family: f">x`,
+    script: (url) => `<script src="${url}"></script>`,
+    frame: (url) => `<iframe src="${url}"></iframe>`,
+    object: (url) => `<object data="${url}"></object>`,
+    embed: (url) => `<embed src="${url}">`,
+    video: (url) => `<video src="${url}" preload="auto"></video>`,
+    poster: (url) => `<video poster="${url}"></video>`,
+    svgImage: (url) => `<svg><image href="${url}"/></svg>`,
+    preload: (url) => `<link rel="preload" as="image" href="${url}">`,
+    prefetch: (url) => `<link rel="prefetch" href="${url}">`,
+    fetch: (url) => `<script>fetch("${url}").catch(() => {})</script>`,
+    xhr: (url) =>
+      `<script>{ const r = new XMLHttpRequest(); r.open("GET", "${url}"); r.send(); }</script>`,
+    beacon: (url) => `<script>navigator.sendBeacon("${url}")</script>`,
+    socket: (url) => `<script>new WebSocket("${url.replace("http", "ws")}")</script>`,
+    events: (url) => `<script>new EventSource("${url}")</script>`,
+    module: (url) => `<script type="module">import("${url}").catch(() => {})</script>`,
+    inserted: (url) => `<script>document.head.append(Object.assign(
+      document.createElement("script"), { src: "${url}" }))</script>`,
+    nested: (url) => `<iframe srcdoc="<script>fetch('${url}')</script>"></iframe>`,
+  };
+  const loading = () =>
+    Object.entries(loads)
+      .map(([name, way]) => way(`${away}/${name}`))
+      .join("\n");
+
+  test("nothing outside a page loads, its scripts off or on, though every way is heard from an unsealed page", async () => {
+    for (const run of [false, true]) {
+      const view = await show(`${loading()}${ran}`, {}, { on: unguarded, run });
+      assert.equal(view.frame?.sandbox, run ? "allow-scripts" : "");
+      await unguarded.evaluate("new Promise((resolve) => setTimeout(resolve, 300))");
+      assert.deepEqual(await unguarded.evaluate("told"), run ? ["ran"] : []);
+      assert.deepEqual(heard, [], `scripts ${run ? "on" : "off"}`);
+    }
+    await unguarded.evaluate(`(async () => {
+      const frame = document.createElement("iframe");
+      frame.setAttribute("sandbox", "allow-scripts");
+      frame.srcdoc = ${JSON.stringify(loading())};
+      document.querySelector("main").replaceChildren(frame);
+      await new Promise((resolve) => setTimeout(resolve, 800));
+    })()`);
+    assert.deepEqual([...new Set(heard)].sort(), Object.keys(loads).sort());
+  });
+
+  test("a page keeps no link element, which could open a connection the policy doesn't govern", async () => {
+    await show(
+      `<link rel="preconnect" href="${away}"><body><link rel="dns-prefetch" href="${away}">`,
+    );
+    assert.equal(await inside(`document.querySelectorAll("link").length`), 0);
+  });
+
+  const leaves: Record<string, (url: string) => string> = {
+    location: (url) => `<script>location = "${url}"</script>`,
+    refresh: (url) => `${ran}<meta http-equiv="refresh" content="0;url=${url}">`,
+    followed: (url) =>
+      `<script>{ const a = document.createElement("a"); a.href = "${url}"; a.click(); }</script>`,
+  };
+  const held: Record<string, (url: string) => string> = {
+    popup: (url) => `<script>open("${url}")</script>`,
+    top: (url) => `<script>try { top.location = "${url}"; } catch {}</script>`,
+    parent: (url) => `<script>try { parent.location = "${url}"; } catch {}</script>`,
+    form: (url) => `<form action="${url}"></form><script>document.forms[0].submit()</script>`,
+  };
+
+  test("a page leaves for nowhere, its scripts off; with them on, only the host's frame-src stops it from loading another address in its frame", async () => {
+    for (const [name, way] of Object.entries({ ...leaves, ...held })) {
+      const content = way(`${away}/${name}`);
+      await show(content, {}, { on: unguarded });
+      assert.deepEqual(heard, [], `${name}, scripts off, no frame-src`);
+      await show(content, {}, { on: unguarded, run: true });
+      assert.deepEqual(
+        heard,
+        name in leaves ? [name] : [],
+        `${name}, scripts on, no frame-src from the host`,
+      );
+      for (const run of [false, true]) {
+        await show(content, {}, { run });
+        assert.deepEqual(heard, [], `${name}, scripts ${run ? "on" : "off"}, frame-src 'none'`);
+      }
+    }
+    assert.match(await unguarded.evaluate("location.pathname"), /components\.html$/);
+  });
+
+  test("frame-src 'self' lets a page whose scripts run ask the host's own server, and 'none' doesn't", async () => {
+    const asked = async (policy: string): Promise<boolean> => {
+      const host = await open(policy);
+      const gone = `location = "${server.origin}/examples/examples.css"`;
+      await show(`<script>${gone}</script>`, {}, { on: host, run: true });
+      const { frameTree } = await host.cdp("Page.getFrameTree", {});
+      await host.close();
+      return frameTree.childFrames[0].frame.url.startsWith(server.origin);
+    };
+    assert.deepEqual(
+      [await asked("frame-src 'self'"), await asked("frame-src 'none'")],
+      [true, false],
+    );
+  });
+
+  const cover = `style="position: fixed; inset: 0; display: block; inline-size: 100%; block-size: 100%"`;
+  for (const [what, link] of [
+    ["a link", (url) => `<a ${cover} href="${url}">x</a>`],
+    ["a link to _self", (url) => `<a ${cover} target="_self" href="${url}">x</a>`],
+    ["a link to _top", (url) => `<a ${cover} target="_top" href="${url}">x</a>`],
+    ["a link to _parent", (url) => `<a ${cover} target="_parent" href="${url}">x</a>`],
+    ["a relative link", () => `<a ${cover} href="next.html">x</a>`],
+    ["an empty link", () => `<a ${cover} href="">x</a>`],
+    [
+      "an SVG link",
+      (url) =>
+        `<svg ${cover} viewBox="0 0 9 9"><a xlink:href="${url}"><rect width="9" height="9"/></a></svg>`,
+    ],
+    [
+      "an image map's area",
+      (url) =>
+        `<img ${cover} usemap="#m" src="data:image/svg+xml,${encodeURIComponent(svg('width="9" height="9"'))}">` +
+        `<map name="m"><area shape="default" href="${url}"></map>`,
+    ],
+    ["a ping from a link in the page", (url) => `<a ${cover} ping="${url}" href="#x">x</a>`],
+    ["a form's button", (url) => `<form action="${url}"><button ${cover}>x</button></form>`],
+  ] as [string, (url: string) => string][]) {
+    test(`a click on ${what} sends nothing and leaves the page showing, its scripts off or on`, async () => {
+      for (const on of [page, unguarded]) {
+        for (const run of [false, true]) {
+          await show(`${link(`${away}/click`)}${ran}<p id="still">`, {}, { on, run });
+          await click("iframe", on);
+          assert.deepEqual(heard, []);
+          assert.deepEqual(
+            await inside(`[location.href.split("#")[0], !!document.querySelector("#still")]`, on),
+            ["about:srcdoc", true],
+          );
+        }
+      }
+    });
+  }
+
+  test("a link to a place in the page goes there, whatever its target or the page's base", async () => {
+    for (const target of ["", `target="_blank"`, `target="_top"`]) {
+      await show(
+        `<base href="${away}/" target="_blank"><a ${cover} ${target} href="#there">x</a>` +
+          `<p id="there" style="margin-top: 5000px">there`,
+      );
+      await click("iframe");
+      assert.equal(await inside(`document.querySelector(":target")?.id`), "there", target);
+      assert.deepEqual(heard, []);
+    }
+  });
+
+  for (const [what, content, runs] of [
+    ["a script", "<script>1</script>", true],
+    ["a module", `<script type="module">1</script>`, true],
+    ["a script of a JavaScript type", `<script type=" Text/JavaScript ">1</script>`, true],
+    ["an SVG's script", "<svg><script>1</script></svg>", true],
+    ["an inline handler", `<p ONCLICK="1">`, true],
+    ["a javascript: link", `<a href="  java&#10;script:1">x</a>`, true],
+    [
+      "a script in a declarative shadow root",
+      `<div><template shadowrootmode="open"><script>1</script></template></div>`,
+      true,
+    ],
+    ["a script in a nested page", `<iframe srcdoc="<script>1</script>"></iframe>`, true],
+    ["no script", `<p>script onclick javascript:</p><a href="#x">x</a>`, false],
+    ["data in a script", `<script type="application/json">{}</script>`, false],
+    ["only a script from outside, which can't load", `<script src="/a.js"></script>`, false],
+    ["a script in a comment", "<!-- <script>1</script> -->", false],
+  ] as [string, string, boolean][]) {
+    test(`a page with ${what} ${runs ? "offers" : "doesn't offer"} Run scripts`, async () => {
+      assert.equal((await show(content)).button, runs ? "Run scripts" : null);
+    });
+  }
+
+  test("a page is read without running or loading any of it in the host", async () => {
+    await page.evaluate("window.hostRan = false");
+    await show(
+      `<script>hostRan = true; parent.hostRan = true</script>` +
+        `<img src="${away}/img" onerror="parent.hostRan = true"><svg onload="hostRan = true"></svg>`,
+    );
+    assert.equal(await page.evaluate("window.hostRan"), false);
+    assert.deepEqual(heard, []);
+  });
+
+  test("Run scripts loads the page anew with inline scripts alone allowed, and Stop scripts ends them", async () => {
+    const content = `<p onclick="1">${ran}<script>setInterval(() => parent.postMessage("tick", "*"), 20)</script>`;
+    const before = await show(content);
+    assert.deepEqual([before.button, before.frame?.sandbox], ["Run scripts", ""]);
+    assert.deepEqual(await page.evaluate("told"), []);
+    await page.evaluate(`(() => { window.first = viewer.shadowRoot.querySelector("iframe"); })()`);
+    await page.evaluate("toggle()");
+    const running = await seen();
+    assert.deepEqual([running.button, running.frame?.sandbox], ["Stop scripts", "allow-scripts"]);
+    assert.equal(
+      await page.evaluate(
+        `first !== viewer.shadowRoot.querySelector("iframe") && !first.isConnected`,
+      ),
+      true,
+      "a new frame, the old one gone",
+    );
+    assert.ok((await page.evaluate("told")).includes("tick"));
+    await page.evaluate("toggle()");
+    const stopped = await seen();
+    assert.deepEqual([stopped.button, stopped.frame?.sandbox], ["Run scripts", ""]);
+    await page.evaluate("(told.length = 0, settled())");
+    assert.deepEqual(await page.evaluate("told"), [], "nothing ticks once stopped");
+  });
+
+  test("a running page can't reach the host's page, storage, or dialogs, nor eval", async () => {
+    await show(
+      `<script>
+        const tries = {
+          dom: () => parent.document.title,
+          storage: () => localStorage.length,
+          session: () => sessionStorage.length,
+          cookie: () => document.cookie,
+          eval: () => eval("1"),
+        };
+        const got = Object.entries(tries).filter(([, act]) => {
+          try { act(); return true; } catch { return false; }
+        }).map(([name]) => name);
+        parent.postMessage([origin, got, confirm("sure?")], "*");
+      </script>`,
+      {},
+      { run: true },
+    );
+    const [origin, got, confirmed] = (await page.evaluate("told"))[0];
+    assert.equal(origin, "null");
+    assert.deepEqual(got, []);
+    assert.equal(confirmed, false);
+  });
+
+  for (const [what, change] of [
+    ["new content", `viewer.content += " "`],
+    ["a new type", `viewer.contentType = "text/html; charset=utf-8"`],
+    ["a reconnection in one task", `document.querySelector("main").append(viewer)`],
+    [
+      "a reconnection",
+      `(viewer.remove(), await settled(), document.querySelector("main").append(viewer))`,
+    ],
+    [
+      "loading and ready again",
+      `(viewer.state = "loading", await settled(), viewer.state = "ready")`,
+    ],
+    ["Source and Preview again", `(await pick("Source"), await pick("Preview"))`],
+  ]) {
+    test(`after ${what}, a page starts with its scripts off`, async () => {
+      await show(ran, {}, { run: true });
+      assert.deepEqual(await page.evaluate("told"), ["ran"]);
+      await page.evaluate(`(async () => { ${change}; await settled(); })()`);
+      const view = await seen();
+      assert.deepEqual([view.button, view.frame?.sandbox], ["Run scripts", ""]);
+      assert.deepEqual(await page.evaluate("told"), ["ran"], "it ran once, when pressed");
+    });
+  }
+
+  for (const [what, change] of [
+    ["the viewer's removal", "viewer.remove()"],
+    ["its content's", `viewer.content = ""`],
+    ["Source", `await pick("Source")`],
+    ["loading", `viewer.state = "loading"`],
+  ]) {
+    test(`${what} ends a running page`, async () => {
+      const tick = `<script>setInterval(() => parent.postMessage("tick", "*"), 10)</script>`;
+      await show(tick, {}, { run: true });
+      assert.ok((await page.evaluate("told")).length > 0, "it ticks");
+      await page.evaluate(`(async () => {
+        ${change};
+        await settled();
+        told.length = 0;
+        await settled();
+      })()`);
+      assert.deepEqual(await page.evaluate("told"), []);
+    });
+  }
+
+  test("a page that sets no color is dark on white in a dark host", async () => {
+    await page.evaluate(`document.documentElement.setAttribute("data-scheme", "dark")`);
+    await page.cdp("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-color-scheme", value: "dark" }],
+    });
+    try {
+      await show("<p>plain</p>");
+      assert.equal(
+        await page.evaluate(
+          `getComputedStyle(viewer.shadowRoot.querySelector("iframe")).backgroundColor`,
+        ),
+        "rgb(255, 255, 255)",
+      );
+      assert.equal(await inside("getComputedStyle(document.body).color"), "rgb(0, 0, 0)");
+      await show(svg('width="40" height="20"'), { contentType: "image/svg+xml" });
+      assert.equal(
+        await page.evaluate(
+          `getComputedStyle(viewer.shadowRoot.querySelector("img")).backgroundColor`,
+        ),
+        "rgb(255, 255, 255)",
+      );
+    } finally {
+      await page.cdp("Emulation.setEmulatedMedia", { features: [] });
+      await page.evaluate(`document.documentElement.removeAttribute("data-scheme")`);
+    }
+  });
+
+  const imageBox = (): Promise<{ width: number; height: number; frame: number }> =>
+    page.evaluate(`(() => {
+      const { width, height } = viewer.shadowRoot.querySelector("img").getBoundingClientRect();
+      return { width, height, frame: viewer.shadowRoot.querySelector(".frame").clientWidth };
+    })()`);
+
+  test("SVG shows in an img at its natural size, narrowed with its aspect, and one with no size of its own still shows", async () => {
+    const fields = { contentType: "image/svg+xml; charset=utf-8", name: "a.svg" };
+    const view = await show(svg('width="80" height="20"'), fields);
+    assert.deepEqual(view, {
+      views: SWITCH,
+      button: null,
+      frame: null,
+      image: "a.svg",
+      source: null,
+      notes: [],
+    });
+    const natural = await imageBox();
+    assert.deepEqual([natural.width, natural.height], [80, 20]);
+    await show(svg('width="4000" height="1000"'), fields, { style: "inline-size: 20rem" });
+    const narrowed = await imageBox();
+    assert.ok(narrowed.width <= narrowed.frame, `${narrowed.width} in ${narrowed.frame}`);
+    assert.ok(Math.abs(narrowed.width / narrowed.height - 4) < 0.05, "its aspect");
+    for (const sizeless of ["", 'viewBox="0 0 200 100"', 'width="100%" viewBox="0 0 200 100"']) {
+      await show(svg(sizeless), fields, { style: "inline-size: 20rem" });
+      const { width, height, frame } = await imageBox();
+      assert.ok(width > 100 && height > 50 && width <= frame, `${sizeless}: ${width} x ${height}`);
+    }
+  });
+
+  test("an SVG runs no script and loads nothing, and once it shows its URL opens nothing", async () => {
+    const { type, left, shown } = await page.evaluate(`(async () => {
+      const create = URL.createObjectURL;
+      let made;
+      URL.createObjectURL = (blob) => (made = { url: create.call(URL, blob), type: blob.type }).url;
+      window.hostRan = false;
+      await show({ contentType: "image/svg+xml", content: ${JSON.stringify(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" onload="parent.hostRan = true">` +
+          `<script>parent.hostRan = true</script><image href="AWAY/image" width="9" height="9"/></svg>`,
+      )}.replace("AWAY", ${JSON.stringify(away)}) });
+      URL.createObjectURL = create;
+      await viewer.shadowRoot.querySelector("img").decode();
+      return { type: made.type, left: await fetch(made.url).then(() => true, () => false),
+        shown: viewer.shadowRoot.querySelector("img").naturalWidth };
+    })()`);
+    assert.deepEqual([type, left, shown], ["image/svg+xml", false, 9]);
+    assert.equal(await page.evaluate("window.hostRan"), false);
+    assert.deepEqual(heard, []);
+  });
+
+  test("an SVG that can't be shown says so, its source still there, and the next one shows", async () => {
+    const broken = '<svg xmlns="http://www.w3.org/2000/svg"><g></svg>';
+    for (const content of [broken, "<svg/>", "not an image"]) {
+      const view = await show(content, { contentType: "image/svg+xml" });
+      assert.deepEqual([view.image, view.notes], [null, ["This SVG can't be shown as an image."]]);
+      assert.deepEqual(view.views, SWITCH);
+      await page.evaluate(`pick("Source")`);
+      assert.equal((await seen()).source, content);
+    }
+    await page.evaluate(
+      `(viewer.content = ${JSON.stringify(svg('width="9" height="9"'))}, settled())`,
+    );
+    const next = await seen();
+    assert.deepEqual([next.image, next.notes, next.views], ["page.html", [], SWITCH]);
+  });
+
+  test("Source is the exact text, Preview shows again after it, and new content opens on Preview", async () => {
+    const svgText = svg('width="80" height="20"');
+    for (const [contentType, content] of [
+      ["text/html", `\uFEFF<!DOCTYPE html>\r\n<a HREF='#x'>x</a>\n\n${ran}`],
+      ["image/svg+xml", svgText],
+    ]) {
+      await show(content, { contentType });
+      await page.evaluate(`pick("Source")`);
+      const source = await seen();
+      assert.deepEqual(
+        [source.source, source.frame, source.image, source.button],
+        [content, null, null, null],
+      );
+      await page.evaluate(`pick("Preview")`);
+      const again = await seen();
+      assert.equal(again.source, null);
+      assert.deepEqual([again.notes, again.views], [[], SWITCH]);
+      if (contentType !== "text/html") assert.equal((await imageBox()).width, 80);
+      await page.evaluate(
+        `pick("Source").then(() => { viewer.content += " "; return settled(); })`,
+      );
+      assert.deepEqual((await seen()).views, SWITCH);
+    }
+  });
+
+  test("the switch is a radio group named View, its arrows changing the view", async () => {
+    await show(`<p>Hi</p>${ran}`);
+    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
+    const named = nodes
+      .filter(({ ignored, role }) => !ignored && /^(radiogroup|radio|button)$/.test(role!.value))
+      .map(({ role, name }) => `${role!.value} ${name!.value}`)
+      .sort();
+    assert.deepEqual(named, [
+      "button Run scripts",
+      "radio Preview",
+      "radio Source",
+      "radiogroup View",
+    ]);
+    await page.evaluate(`viewer.shadowRoot.querySelector("input").focus()`);
+    await press("ArrowRight", 39);
+    assert.equal((await seen()).views[1].checked, true);
+    await press("ArrowRight", 39);
+    assert.deepEqual((await seen()).views, SWITCH);
+  });
+
+  for (const [what, fields, views] of [
+    ["loading", { state: "loading" }, SWITCH.map((view) => ({ ...view, disabled: true }))],
+    ["an error", { state: "error" }, []],
+    ["empty content", { content: "" }, []],
+  ] as const) {
+    test(`with ${what}, the switch ${views.length ? "keeps its place, disabled" : "doesn't show"}`, async () => {
+      const view = await show(ran, fields);
+      assert.deepEqual([view.views, view.button, view.frame], [views, null, null]);
+    });
+  }
+
+  test("with no header, the controls keep to one row at 390px, and nothing moves as they change", async () => {
+    await show(`<p>Hi</p>${ran}`, { noHeader: true }, { style: "inline-size: 390px" });
+    const places = () =>
+      page.evaluate(`(() => {
+        const top = viewer.getBoundingClientRect().top;
+        const box = (selector) => {
+          const rect = viewer.shadowRoot.querySelector(selector)?.getBoundingClientRect();
+          return rect && [rect.left, rect.top - top, rect.width, rect.height].map(Math.round);
+        };
+        return { controls: box(".controls"), views: box(".views"), scripts: box(".scripts"),
+          frame: box(".frame")[1], rem: parseFloat(getComputedStyle(document.documentElement).fontSize) };
+      })()`);
+    const { scripts, ...first } = await places();
+    assert.equal(first.controls[1], 0, "the row starts the viewer");
+    assert.ok(first.controls[3] <= 2 * first.rem, `${first.controls[3]} tall`);
+    assert.ok(scripts[1] >= 0 && scripts[1] + scripts[3] <= first.controls[3], "in the row");
+    await page.evaluate("toggle()");
+    assert.deepEqual(await places(), { ...first, scripts }, "scripts running");
+    await page.evaluate(`pick("Source")`);
+    assert.deepEqual({ ...(await places()), scripts: null }, { ...first, scripts: null }, "source");
+    await page.evaluate(`(viewer.state = "loading", settled())`);
+    assert.deepEqual(
+      { ...(await places()), scripts: null },
+      { ...first, scripts: null },
+      "loading",
+    );
+  });
+
+  test("Tab goes into the page, through its links, and out, and back", async () => {
+    await show(`<a href="#x" id="one">1</a> <a href="#x" id="two">2</a>${ran}`);
+    await page.evaluate(`(() => {
+      const after = document.createElement("button");
+      after.id = "after";
+      document.querySelector("main").append(after);
+      viewer.shadowRoot.querySelector(".scripts").focus();
+    })()`);
+    const at = async () => {
+      const host = await page.evaluate(
+        `document.activeElement.id || viewer.shadowRoot.activeElement?.localName`,
+      );
+      return host === "iframe" ? inside("document.activeElement.id") : host;
+    };
+    const stops = [];
+    for (let i = 0; i < 3; i++) {
+      await press("Tab", 9);
+      stops.push(await at());
+    }
+    for (let i = 0; i < 3; i++) {
+      await press("Tab", 9, { modifiers: 8 });
+      stops.push(await at());
+    }
+    assert.deepEqual(stops, ["one", "two", "after", "two", "one", "button"]);
+  });
+
+  test("Escape inside the page leaves the host's dialog open, and outside it closes it", async () => {
+    await show(`<a href="#x">1</a>`);
+    await page.evaluate(`(async () => {
+      const dialog = document.createElement("dialog");
+      dialog.append(viewer);
+      document.querySelector("main").append(dialog);
+      dialog.showModal();
+      await settled();
+      viewer.shadowRoot.querySelector("iframe").focus();
+      return settled();
+    })()`);
+    const isOpen = () => page.evaluate(`document.querySelector("dialog").open`);
+    await press("Escape", 27);
+    assert.equal(await isOpen(), true);
+    await page.evaluate(`viewer.shadowRoot.querySelector("input").focus()`);
+    await press("Escape", 27);
+    assert.equal(await isOpen(), false);
+  });
+
+  test("text, source, and JSON wrap long lines, and keep them whole while the root's data-code-lines is scroll", async () => {
+    const long = "word ".repeat(100) + "x".repeat(400);
+    for (const fields of [
+      { contentType: "text/plain", content: long },
+      { contentType: "application/json", content: JSON.stringify({ long }) },
+      { contentType: "text/html", content: long, preview: false },
+      { contentType: "application/x-unknown", content: long },
+    ]) {
+      await show("", fields, { style: "inline-size: 20rem" });
+      const sideways = `(() => {
+        const region = viewer.shadowRoot.querySelector(".body");
+        return region.scrollWidth > region.clientWidth;
+      })()`;
+      const lines: boolean[] = await page.evaluate(`(async () => {
+        const root = document.documentElement;
+        const read = async () => { await settled(); return ${sideways}; };
+        const lines = [await read()];
+        for (const value of ["scroll", "wrap"]) {
+          root.setAttribute("data-code-lines", value);
+          lines.push(await read());
+        }
+        root.removeAttribute("data-code-lines");
+        return lines;
+      })()`);
+      assert.deepEqual(lines, [false, true, false], fields.contentType);
+    }
+  });
+});
+
+describe("artifact viewer, loading a page's libraries", { timeout: 60_000 }, () => {
+  const LISTED = "https://library.test/ajax/";
+  const files: Record<string, { type: string; body: string }> = {
+    "lib.js": { type: "text/javascript", body: `parent.postMessage("library", "*")` },
+    "lib.css": {
+      type: "text/css",
+      body:
+        `@font-face { font-family: lib; src: url("lib.woff2"); }` +
+        `p { color: rgb(1, 2, 3); font-family: lib; background: url("lib.png"); }`,
+    },
+  };
+  let asked: { url: string; referrer: string | undefined }[] = [];
+  let offline = false;
+  let server: Server;
+  let browser: Browser;
+  let page: Page;
+
+  const intercept = async (on: Page) => {
+    on.on("Fetch.requestPaused", ({ requestId, request }) => {
+      asked.push({ url: request.url, referrer: request.headers.Referer });
+      const { type, body } = files[request.url.split("/").at(-1)!] ?? {
+        type: "text/plain",
+        body: "",
+      };
+      const answer = offline
+        ? on.cdp("Fetch.failRequest", { requestId, errorReason: "InternetDisconnected" })
+        : on.cdp("Fetch.fulfillRequest", {
+            requestId,
+            responseCode: 200,
+            responseHeaders: [
+              { name: "content-type", value: type },
+              { name: "access-control-allow-origin", value: "*" },
+            ],
+            body: Buffer.from(body).toString("base64"),
+          });
+      answer.catch(() => undefined);
+    });
+    await on.cdp("Fetch.enable", {
+      patterns: [{ urlPattern: "https://*" }, { urlPattern: "http://*.test/*" }],
+    });
+  };
+
+  before(async () => {
+    server = await serve(served);
+    browser = await launch();
+    page = await browser.open(`${server.origin}/test/fixtures/components.html`);
+    await intercept(page);
+    await page.evaluate(`window.verdict.then(async () => {
+      await import("/dist/artifact-viewer.js");
+      window.told = [];
+      addEventListener("message", ({ data }) => window.told.push(data));
+      window.settled = async () => {
+        await viewer.updateComplete;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      };
+      window.seen = () => {
+        const root = viewer.shadowRoot;
+        const frame = root.querySelector("iframe");
+        const policy = new DOMParser().parseFromString(frame.srcdoc, "text/html").querySelector("meta");
+        return { button: ${button}, sandbox: frame.getAttribute("sandbox"), policy: policy.content };
+      };
+      window.press = async () => {
+        viewer.shadowRoot.querySelector(".scripts").click();
+        await settled();
+      };
+    })`);
+  });
+  after(async () => {
+    await page?.close();
+    await browser?.close();
+    await server?.stop();
+  });
+
+  const show = async (content: string, libraries: string[] = [LISTED]) => {
+    asked = [];
+    await page.evaluate(`(async () => {
+      told.length = 0;
+      window.viewer = Object.assign(document.createElement("sl-artifact-viewer"), {
+        contentType: "text/html", preview: true, libraries: ${JSON.stringify(libraries)},
+        content: ${JSON.stringify(content)} });
+      document.querySelector("main").replaceChildren(viewer);
+      await settled();
+    })()`);
+    return page.evaluate("seen()");
+  };
+  const press = async () => {
+    await page.evaluate("press()");
+    return page.evaluate("seen()");
+  };
+  const askedFor = () => asked.map(({ url }) => url).sort();
+  const inside = async (expression: string) => {
+    const { frameTree } = await page.cdp("Page.getFrameTree", {});
+    const { executionContextId } = await page.cdp("Page.createIsolatedWorld", {
+      frameId: frameTree.childFrames[0].frame.id,
+    });
+    const { result } = await page.cdp("Runtime.evaluate", {
+      contextId: executionContextId,
+      expression,
+      returnByValue: true,
+    });
+    return result.value;
+  };
+
+  const EMPTY =
+    "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; " +
+    "media-src data: blob:; base-uri 'none'; form-action 'none'";
+  const cdnjs = "https://cdnjs.cloudflare.com/ajax/libs/";
+  const script = `<script src="${LISTED}lib.js"></script>`;
+  const sheet = `<link rel="stylesheet" href="${LISTED}lib.css"><p>styled</p>`;
+  const own = `<script>parent.postMessage("own", "*")</script>`;
+
+  test("the policy opens scripts, styles, and fonts to each library, and only once pressed", async () => {
+    for (const [libraries, listed] of [
+      [[], ""],
+      [[cdnjs], ` ${cdnjs}`],
+      [
+        [cdnjs, "https://fonts.example/a.css", "https://h.example:8443"],
+        ` ${cdnjs} https://fonts.example/a.css https://h.example:8443/`,
+      ],
+    ] as [string[], string][]) {
+      assert.deepEqual(await show(own, libraries), {
+        button: "Run scripts",
+        sandbox: "",
+        policy: EMPTY,
+      });
+      assert.deepEqual(await press(), {
+        button: "Stop scripts",
+        sandbox: "allow-scripts",
+        policy:
+          `default-src 'none'; style-src 'unsafe-inline'${listed}; img-src data: blob:; ` +
+          `font-src data: blob:${listed}; media-src data: blob:; base-uri 'none'; ` +
+          `form-action 'none'; script-src 'unsafe-inline'${listed}`,
+      });
+    }
+  });
+
+  test("a listed script, style, and font load once pressed and not before, the site told only its own addresses", async () => {
+    await show(`<meta name="referrer" content="unsafe-url">${script}${sheet}${own}`);
+    assert.deepEqual([askedFor(), await page.evaluate("told")], [[], []]);
+    await press();
+    assert.deepEqual(askedFor(), [`${LISTED}lib.css`, `${LISTED}lib.js`, `${LISTED}lib.woff2`]);
+    assert.deepEqual(
+      asked.filter(({ referrer }) => referrer !== undefined).map(({ referrer }) => referrer),
+      [`${LISTED}lib.css`],
+      "the font names the sheet that asks for it, and nothing names the page or its host",
+    );
+    assert.deepEqual(await page.evaluate("told"), ["library", "own"]);
+    assert.equal(
+      await inside(`getComputedStyle(document.querySelector("p")).color`),
+      "rgb(1, 2, 3)",
+    );
+    asked = [];
+    await press();
+    assert.deepEqual([askedFor(), await page.evaluate("told.length")], [[], 2], "stopped");
+  });
+
+  const refused: Record<string, string> = {
+    "https://other.test/ajax/lib.js": `<script src="https://other.test/ajax/lib.js"></script>`,
+    "https://sub.library.test/ajax/lib.js": `<script src="https://sub.library.test/ajax/lib.js"></script>`,
+    "http://library.test/ajax/lib.js": `<script src="http://library.test/ajax/lib.js"></script>`,
+    "https://library.test/else/lib.js": `<script src="https://library.test/else/lib.js"></script>`,
+    "https://library.test/ajaxed/lib.css": `<style>@import url("https://library.test/ajaxed/lib.css");</style>`,
+    [`${LISTED}image`]: `<img src="${LISTED}image">`,
+    [`${LISTED}background`]: `<style>html { background: url("${LISTED}background"); }</style>`,
+    [`${LISTED}video`]: `<video src="${LISTED}video" preload="auto"></video>`,
+    [`${LISTED}frame`]: `<iframe src="${LISTED}frame"></iframe>`,
+    [`${LISTED}object`]: `<object data="${LISTED}object"></object>`,
+    [`${LISTED}fetch`]: `<script>fetch("${LISTED}fetch").catch(() => {})</script>`,
+    [`${LISTED}beacon`]: `<script>navigator.sendBeacon("${LISTED}beacon")</script>`,
+    [`${LISTED}events`]: `<script>new EventSource("${LISTED}events")</script>`,
+  };
+
+  test("another host, path, or scheme, and an image, media, a frame, or a request to a listed one, stay refused, though each is heard from an unsealed page", async () => {
+    const content = Object.values(refused).join("\n");
+    await show(content + script);
+    await press();
+    assert.deepEqual(askedFor(), [`${LISTED}lib.js`]);
+    asked = [];
+    await page.evaluate(`(async () => {
+      const frame = document.createElement("iframe");
+      frame.setAttribute("sandbox", "allow-scripts");
+      frame.srcdoc = ${JSON.stringify(content)};
+      document.querySelector("main").replaceChildren(frame);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    })()`);
+    assert.deepEqual([...new Set(askedFor())].sort(), Object.keys(refused).sort());
+  });
+
+  for (const entry of [
+    "",
+    "*",
+    "https:",
+    "https://",
+    "https://*",
+    "https://*.test/",
+    "http://library.test/",
+    "//library.test/",
+    "library.test",
+    "data:",
+    "'unsafe-eval'",
+    "https://library.test/ https:",
+    " https://library.test/",
+    "https://library.test/\nhttps:",
+    "https://library.test/;",
+    "https://library.test/,https:",
+    "https://library.test/'",
+    'https://library.test/"',
+    "https://library.test/*",
+    "https://library.test/?v=1",
+    "https://library.test/#a",
+    "https://user@library.test/",
+    "https://library.test:port/",
+    "https://library.test:99999/",
+  ]) {
+    test(`the entry ${JSON.stringify(entry)} is skipped, and a valid one beside it kept`, async () => {
+      await show(script + own, [entry]);
+      assert.equal((await press()).policy, `${EMPTY}; script-src 'unsafe-inline'`);
+      assert.deepEqual([askedFor(), await page.evaluate("told")], [[], ["own"]]);
+      await show(script + own, [entry, LISTED]);
+      assert.ok((await press()).policy.endsWith(`; script-src 'unsafe-inline' ${LISTED}`));
+    });
+  }
+
+  test("an entry whose path doesn't end in a slash lists that one file", async () => {
+    const under = `<script src="${LISTED}lib.js/more.js"></script>`;
+    await show(script + under, [`${LISTED}lib.js`]);
+    await press();
+    assert.deepEqual(askedFor(), [`${LISTED}lib.js`]);
+    assert.equal((await show(under, [`${LISTED}lib.js`])).button, null);
+  });
+
+  for (const [what, content, label] of [
+    ["a listed script alone", script, "Run scripts"],
+    ["a listed sheet alone", sheet, "Load styles"],
+    [
+      "a listed sheet its style imports",
+      `<style>@import "${LISTED}lib.css";</style>`,
+      "Load styles",
+    ],
+    ["a listed sheet and a script", sheet + own, "Run scripts"],
+    ["an unlisted script", `<script src="https://other.test/a.js"></script>`, null],
+    ["an unlisted sheet", `<link rel="stylesheet" href="https://other.test/a.css">`, null],
+    ["a listed address in a link", `<a href="${LISTED}">x</a>`, null],
+  ] as [string, string, string | null][]) {
+    test(`a page with ${what} offers ${label ?? "no button"}`, async () => {
+      assert.equal((await show(content)).button, label);
+    });
+  }
+
+  test("Load styles loads a listed sheet with the scripts still off, and Remove styles unloads it", async () => {
+    await show(sheet);
+    assert.deepEqual(askedFor(), []);
+    const loaded = await press();
+    assert.deepEqual([loaded.button, loaded.sandbox], ["Remove styles", ""]);
+    assert.doesNotMatch(loaded.policy, /script-src/);
+    assert.deepEqual(askedFor(), [`${LISTED}lib.css`, `${LISTED}lib.woff2`]);
+    const color = `getComputedStyle(document.querySelector("p")).color`;
+    assert.equal(await inside(color), "rgb(1, 2, 3)");
+    assert.equal((await press()).button, "Load styles");
+    assert.equal(await inside(color), "rgb(0, 0, 0)");
+  });
+
+  test("a library that fails to load leaves the page without it, and the viewer as it was", async () => {
+    offline = true;
+    try {
+      await show(script + sheet + own);
+      assert.equal((await press()).button, "Stop scripts");
+      assert.equal(askedFor().length, 2);
+      assert.deepEqual(await page.evaluate("told"), ["own"]);
+      assert.equal(await inside(`document.querySelector("p").textContent`), "styled");
+    } finally {
+      offline = false;
+    }
+  });
+
+  test("a change to the libraries starts the page again unopened, and the same list in a new array doesn't", async () => {
+    await show(own);
+    await press();
+    await page.evaluate(`(viewer.libraries = [${JSON.stringify(LISTED)}], settled())`);
+    assert.equal((await page.evaluate("seen()")).button, "Stop scripts");
+    await page.evaluate(`(viewer.libraries = [], settled())`);
+    assert.equal((await page.evaluate("seen()")).button, "Run scripts");
+  });
+
+  test("a page is held to its host's policy too: a strict one refuses its scripts and libraries, and the documented one lets them run", async () => {
+    const under = async (policy: string) => {
+      const host = await browser.open(`${server.origin}/test/fixtures/components.html`);
+      await host.evaluate(`window.verdict.then(async () => {
+        await import("/dist/artifact-viewer.js");
+        document.head.append(Object.assign(document.createElement("meta"),
+          { httpEquiv: "Content-Security-Policy", content: ${JSON.stringify(policy)} }));
+      })`);
+      try {
+        await intercept(host);
+        asked = [];
+        return await host.evaluate(`(async () => {
+          const told = [];
+          addEventListener("message", ({ data }) => told.push(data));
+          const viewer = Object.assign(document.createElement("sl-artifact-viewer"), {
+            contentType: "text/html", preview: true, libraries: ["${LISTED}"],
+            content: ${JSON.stringify(own + script + sheet)} });
+          document.querySelector("main").replaceChildren(viewer);
+          await viewer.updateComplete;
+          viewer.shadowRoot.querySelector(".scripts").click();
+          await viewer.updateComplete;
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          return told;
+        })()`);
+      } finally {
+        await host.close();
+      }
+    };
+    const all = [`${LISTED}lib.css`, `${LISTED}lib.js`, `${LISTED}lib.woff2`];
+    const strict = "script-src 'self'; style-src 'self'; font-src 'self'; frame-src 'none'";
+    const documented =
+      `script-src 'self' 'unsafe-inline' ${LISTED}; style-src 'self' 'unsafe-inline' ${LISTED}; ` +
+      `font-src 'self' data: blob: ${LISTED}; img-src 'self' data: blob:; frame-src 'none'`;
+    assert.deepEqual([await under(strict), askedFor()], [[], []]);
+    assert.deepEqual(
+      [await under(documented.replace("'unsafe-inline'", "'unsafe-inline' 'nonce-a'")), askedFor()],
+      [["library"], all],
+      "a nonce beside 'unsafe-inline' cancels it",
+    );
+    assert.deepEqual([(await under(documented)).sort(), askedFor()], [["library", "own"], all]);
   });
 });

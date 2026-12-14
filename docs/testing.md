@@ -120,6 +120,20 @@ the behavior and layout each one holds to.
   link would. Each URL is a Blob of a `text/html` page that would set `ran` on the frame's parent;
   a URL the test makes of the Blob itself first shows such a page would run.
 
+- A rendered page is tested in a host served with `frame-src 'none'` and in one with no policy,
+  since the difference between them is what the host's header does. A second server is the outside
+  address, and counts what reaches it. The same loads in an unsealed frame all reach it, which shows
+  that its silence for a sealed page means something.
+- A frame's document has an origin of its own, so a test reads it through an isolated world made
+  over CDP, which runs in a frame whose own scripts are off.
+- The listed library's site is a name no server answers: CDP's `Fetch` holds each request the
+  browser sends to it and answers with a fixture, so the https URLs need no certificate. A request
+  the policy refuses never gets that far, and the same requests from an unsealed frame all do.
+- No test covers three limits. WebRTC is a known gap. A `preconnect` isn't heard even from an
+  unsealed page, since chrome-headless-shell doesn't open one, so the case reads that no `link` is
+  left. A page that loops for ever hangs chrome-headless-shell, which, unlike Chrome, gives a
+  sandboxed frame no process of its own.
+
 ## Chat thread
 
 - The follow cases read the frame's place the moment the update completes, and the details cases two

@@ -41,6 +41,40 @@ each sheet is laid out as it is.
   read whole; a read that ends after the content changed is dropped.
 - A state that shows a note alone names the frame around it as the artifact's region, as the
   scrolling region is named in the states that show content, so no region nests in another.
+- `preview` is off by default because its safety rests on a header only the host can send, so an
+  upgrade never renders a page in a host that hasn't chosen to.
+- `viewOf()` gives HTML and SVG as `text`, whether `preview` is set or not: both are rendered from
+  the string their source shows, so a consumer fetches one thing, and one that lists the views it
+  shows needs no new name.
+- A page is parsed by `DOMParser`, which runs and loads nothing, and written out again behind a
+  `base` and the policy, the head's first two elements. Nothing in the text can come before them,
+  whatever its doctype, prolog, or tags. A byte order mark is dropped, since it would open the body.
+  The element's own frame is the only place the text is ever a page; Source shows the text itself.
+- The page's `base` is `about:srcdoc`. Without it, a `srcdoc` document takes its host's base, so a
+  link to `#stages` would load the host's page in the frame. With it, such a link stays in the page
+  and a relative one has no address.
+- Each link to anywhere but the page gets the target `_blank`, which the sandbox refuses in silence.
+  A link left to its own target would load in the frame, where the host's `frame-src` puts the
+  browser's error page over the artifact. A link in the page gets `_self`, against a target the
+  page's own `base` sets.
+- A `link` element is removed unless it is a listed library's stylesheet: the policy refuses all the
+  others could load, but doesn't govern a connection opened early, as `preconnect` asks.
+- An entry of `libraries` is held to a pattern before the URL parser reads it, since the parser
+  would accept and rewrite what the policy would read as another source or directive. The policy
+  takes the parser's form, with its dots resolved.
+- `libraries` compares by its entries, not by its array, so a host that writes the list inline in
+  its template doesn't restart a running page each time it renders.
+- The policies are `default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src
+  data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'`, and, once Run scripts is
+  pressed, the same with `; script-src 'unsafe-inline'`. Each listed library then follows
+  `'unsafe-inline'` in `style-src` and `script-src`, and `blob:` in `font-src`. The sandbox is
+  empty, then `allow-scripts` alone: with `allow-same-origin` beside it a page could reach its host
+  and drop its own sandbox.
+- The viewer builds the iframe itself, its sandbox set before its `srcdoc`, and a new one for each
+  change, since a frame keeps the sandbox it loaded under until it navigates. It takes the frame out
+  as it disconnects, so a viewer moved in one task doesn't load a running page again.
+- A page whose only scripts are from unlisted sites offers no Run scripts, since the policy refuses
+  them and a press would change nothing.
 - `no-header` names the departure from the default, the header shown, because a boolean attribute
   is true by its presence, as the platform's `novalidate` and `nomodule` do.
 
