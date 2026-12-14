@@ -113,9 +113,6 @@ summary,
   font-size: var(--text-s);
   overflow-wrap: anywhere;
 }
-.artifacts > li {
-  min-inline-size: 0;
-}
 details + .artifacts {
   padding-inline-start: var(--space-s);
 }
