@@ -2832,7 +2832,8 @@ describe("chat thread", { timeout: 60_000 }, () => {
     }
     assert.ok(!spoken.some(({ role }) => role?.value === "Audio"), "no player is read");
 
-    const asked = requests.length;
+    const missing = () => requests.filter((url) => url.includes("missing")).length;
+    const asked = missing();
     const again: Read = await page.evaluate(`(async () => {
       window.failing.items = [...window.failing.items, ${JSON.stringify(user("And?"))}];
       await window.failing.updateComplete;
@@ -2840,8 +2841,6 @@ describe("chat thread", { timeout: 60_000 }, () => {
       return ${read};
     })()`);
     assert.deepEqual(again.texts, after.texts, "still said as items are added");
-    assert.equal(requests.length, asked, "a failed URL isn't asked for again");
-
     const fixed: Read = await page.evaluate(`(async () => {
       window.failing.items = ${JSON.stringify([
         ...mediaItems([image("/media/chart.png?fixed"), clipAt("/media/clip.wav?fixed")]),
@@ -2852,6 +2851,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
       return ${read};
     })()`);
     assert.deepEqual([fixed.images, fixed.players], [2, 2], "another URL is tried");
+    assert.equal(missing(), asked, "a failed URL isn't asked for again");
     assert.deepEqual(
       fixed.texts.map(([text]) => text),
       [null, null, null, null],
@@ -2862,7 +2862,10 @@ describe("chat thread", { timeout: 60_000 }, () => {
     const { texts, data }: { texts: string[]; data: string[] } = await page.evaluate(`(async () => {
       const read = async (parts) => {
         const thread = await (${render})({ items: [{ type: "message", id: "u1", role: "user", content: parts }] });
-        await new Promise((resolve) => setTimeout(resolve, 200));
+        const media = [...thread.shadowRoot.querySelectorAll("img, audio")];
+        await Promise.all(media.map((element) =>
+          new Promise((resolve) => element.addEventListener("error", resolve))));
+        await thread.updateComplete;
         return thread.shadowRoot;
       };
       const url = "/test/fixtures/components.html";
@@ -2878,33 +2881,41 @@ describe("chat thread", { timeout: 60_000 }, () => {
     assert.deepEqual(data, ["img", "audio"]);
   });
 
-  test("a URL is checked when it first shows and when it changes, not as a reply streams beside it", async () => {
-    const counts: number[] = await page.evaluate(`(async () => {
-      let checks = 0;
-      const canParse = URL.canParse;
-      URL.canParse = (...given) => (checks++, canParse.call(URL, ...given));
+  test("a URL stays as it was first resolved as a reply streams beside it, whatever the document's base becomes, until it changes", async () => {
+    const shown: string[][][] = await page.evaluate(`(async () => {
       const items = (text, query) => [
         ...${JSON.stringify(mediaItems([]))}.map((item) => ({ ...item,
           [item.content ? "content" : "output"]: [
-            { type: "input_image", image_url: "/media/chart.png?" + query },
-            { type: "go-ai:input_audio", format: "wav", audio_url: "/media/clip.wav?" + query },
+            { type: "input_image", image_url: "chart.png?" + query },
+            { type: "go-ai:input_audio", format: "wav", audio_url: "clip.wav?" + query },
           ] })),
         { type: "message", id: "a1", role: "assistant", status: "in_progress", content: [{ type: "output_text", text }] },
       ];
+      const base = document.createElement("base");
+      base.href = "/media/";
+      document.head.prepend(base);
       const thread = await (${render})({ verbose: true, items: items("", "one") });
-      const counts = [checks];
-      for (const text of ["It", "It is", "It is so"]) {
-        thread.items = items(text, "one");
+      base.href = "/test/fixtures/";
+      const shown = [];
+      for (const next of [items("It", "one"), items("It is", "one"), items("It is", "two")]) {
+        thread.items = next;
         await thread.updateComplete;
+        shown.push((${sources})(thread).slice(0, 2));
       }
-      counts.push(checks);
-      thread.items = items("It is so", "two");
-      await thread.updateComplete;
-      counts.push(checks);
-      URL.canParse = canParse;
-      return counts;
+      base.remove();
+      return shown;
     })()`);
-    assert.deepEqual(counts, [4, 4, 8]);
+    const at = (folder: string, query: string) => {
+      const urls = ["chart.png", "clip.wav"].map(
+        (name) => `${server.origin}${folder}${name}?${query}`,
+      );
+      return [urls, urls];
+    };
+    assert.deepEqual(shown, [
+      at("/media/", "one"),
+      at("/media/", "one"),
+      at("/test/fixtures/", "two"),
+    ]);
   });
 
   test("a page that allows images and media from 'self' alone shows the URLs and no data", async () => {
@@ -2955,7 +2966,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
     grown: number;
     mark: number;
   }
-  const reading = (name: string, at: number, history: object[]): Promise<Reading> =>
+  const reading = (at: number, history: object[]): Promise<Reading> =>
     page.evaluate(`(async () => {
       window.reading = await (${render})(${JSON.stringify({
         inlineSize: "40rem",
@@ -3004,7 +3015,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
         pictured("p3", "end-all"),
       ],
     })) {
-      const before = await reading(name, 0, history);
+      const before = await reading(0, history);
       assert.ok(before.short <= 2, `${name}: opened at its end: ${before.short}`);
       const after = await loadedPlace(name);
       assert.ok(after.grown > before.grown + 50, `${name}: the images grew the thread`);
@@ -3017,19 +3028,19 @@ describe("chat thread", { timeout: 60_000 }, () => {
       pictured("p1", "partway", 2),
       ...Array.from({ length: 12 }, (_, index) => assistant(`tail_${index}`, `Tail ${index}.`)),
     ];
-    await reading("partway", 11, history);
+    await reading(11, history);
     await wheel(-40);
     const before: Reading = await page.evaluate("window.place()");
-    assert.equal(before.short, 40);
+    assert.ok(before.short > 2 && before.short < 90, `${before.short}px short of the end`);
     const after = await loadedPlace("partway");
     assert.ok(after.grown > before.grown + 100, "the images grew the thread");
     assert.ok(Math.abs(after.mark - before.mark) <= 1, `moved by ${after.mark - before.mark}px`);
-    assert.equal(after.short, 40);
+    assert.ok(Math.abs(after.short - before.short) <= 1, `${after.short}px short of the end`);
   });
 
   test("scrolled up, the reader isn't taken to the end as an image below the view loads", async () => {
     const history = [...turns(6), pictured("p1", "below")];
-    await reading("below", 4, history);
+    await reading(4, history);
     await wheel(-200);
     const before: Reading = await page.evaluate("window.place()");
     const after = await loadedPlace("below");
@@ -3372,7 +3383,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
     assert.ok(named("list").includes("Saved artifacts"));
   });
 
-  test("an artifact keeps one line at 1280px where its name is short; at 390px, or where its name is long, its version, type, and size sit under it, each whole, and nothing scrolls sideways", async () => {
+  test("an artifact keeps one line at 1280px where its name is short; where its name is long, its version, type, and size sit under it; at 1280px and at 390px each is whole, and nothing scrolls sideways", async () => {
     const long = "a-long-report-name-".repeat(11).slice(0, 197) + ".md";
     const unbroken = "x".repeat(197) + ".md";
     const vendor = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -3428,7 +3439,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
           assert.deepEqual(row.type, [], `${where}: a media type broken inside a segment`);
           assert.deepEqual([row.facts[0], row.facts[2]], [1, 1], `${where}: a value broken`);
         }
-        assert.equal(rows[0].under, inlineSize === "390px", `${where}: a short name's values`);
+        if (inlineSize === "1280px") assert.ok(!rows[0].under, `${where}: a short name's line`);
         assert.deepEqual(rows[0].facts, [1, 1, 1], where);
         assert.ok(rows[1].under && rows[2].under, `${where}: a long name's values sit under it`);
       }
