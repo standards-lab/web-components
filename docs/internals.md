@@ -110,6 +110,8 @@ each sheet is laid out as it is.
 - The `error` event of a URL marks its record failed, and the record lasts while the part's URL is
   the same, so a failed URL is asked for once, not on every render. Data that doesn't decode isn't
   marked: the browser shows it as before.
+- The thread dispatches `artifact` itself, since the foundation's `emit` sends an event that can't be
+  canceled. A middle press is an `auxclick`, not a `click`, so only the modifier keys are checked.
 - An image's element is the same whether its source is data or a URL, so a stored item that replaces
   a provisional one with the same id sets `src` on the image shown, and the browser keeps drawing
   the old image until the new one is complete. Setting `src` on a player resets it, so a playing
@@ -201,7 +203,7 @@ each sheet is laid out as it is.
 
 ## Entry
 
-- Each `wbr` in a media type is `aria-hidden`: Chrome's accessibility tree reads a `wbr` as a
+- Each `wbr` in the content type is `aria-hidden`: Chrome's accessibility tree reads a `wbr` as a
   space, so the button's name would say "text/ plain".
 - The time is split into its date and its clock, each in a span, only when the locale writes the
   date first and the clock last; otherwise it is the whole text, unsplit.

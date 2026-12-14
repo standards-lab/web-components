@@ -157,15 +157,13 @@ layout each one promises.
 - A failed clip's text is centered in the foundation's `.alternatives` cell over an undrawn player
   with no source, hidden from assistive technology, so the text takes the player's own room at any
   width with no literal height.
-- A function output's artifacts are a list of buttons under its details, indented by the space step
-  that sets them under the line's kind; alone, with the calls hidden, they start at the thread's
-  edge. Each is as wide as its content, up to the thread. Its name and its values, the version, the
-  type, and the size, are the two items of a wrapping row, so the values share the name's line or
-  move under it together, and they wrap between themselves in turn. The buttons stand far enough
-  apart that a focus outline covers no neighbor.
-- An artifact's name breaks anywhere only when it is longer than the line, and its media type after
-  a separator, so nothing is cut and no title is needed. Only a segment longer than the line breaks
-  inside itself.
+- A function output's artifacts are a wrapping row of plain links in the line's small type, so one
+  costs one line of text. They sit against a folded output's line, and a small step below an open
+  one's content. They are indented by the space step that sets them under the line's kind; alone,
+  with the calls hidden, they start at the thread's edge.
+- An artifact's version is joined to its name by a no-break space and never wraps, so it stays with
+  the name's end wherever the two fit. A name longer than the line breaks anywhere only where it has
+  no break of its own, so nothing is cut and no title is needed.
 - A clip's player is a block at the browser's own size, which it has before its metadata loads. Its
   maximum inline size is its content's width, so in a user's bubble at 390px it narrows rather than
   widening the thread. It reserves its caption's line and stands apart from the text beside it as an

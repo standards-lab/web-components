@@ -175,12 +175,12 @@ const focusedStates: Record<string, DescribedState[]> = {
     ],
     [
       "artifacts",
-      "the chat thread's saved artifacts under their outputs' lines",
+      "the chat thread's links to saved artifacts under their outputs' lines",
       "Saved artifacts under their outputs' lines",
     ],
     [
       "artifacts-alone",
-      "the chat thread's saved artifacts, the calls hidden",
+      "the chat thread's links to saved artifacts, the calls hidden",
       "Saved artifacts alone",
     ],
     [

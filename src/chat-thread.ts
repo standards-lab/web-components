@@ -28,10 +28,9 @@ import glyphButton from "@standards-lab/web-foundation/glyph-button.css" with { 
 import motion from "@standards-lab/web-foundation/motion.css" with { type: "css" };
 import utilities from "@standards-lab/web-foundation/utilities.css" with { type: "css" };
 import { define, emit } from "@standards-lab/web-foundation/dom.js";
-import { formatBytes, tryFormatJson } from "@standards-lab/web-foundation/format.js";
+import { tryFormatJson } from "@standards-lab/web-foundation/format.js";
 import { CodeLines } from "./code-lines.ts";
 import { linkable, markdown } from "./markdown.ts";
-import { mediaType } from "./media-type.ts";
 import styles from "./chat-thread.css" with { type: "css" };
 
 /** The tag the element defines. */
@@ -129,14 +128,13 @@ export interface FunctionCallItem {
 }
 
 /**
- * An artifact a function output saved: its name and its version, counted from 1, which identify it;
- * its media type; and its size in bytes.
+ * An artifact a function output saved: its name and its version, counted from 1, which identify it,
+ * and its URL, relative or absolute, of the page's own origin.
  */
 export interface OutputArtifact {
   name: string;
   version: number;
-  media_type: string;
-  size: number;
+  href: string;
 }
 
 /**
@@ -152,9 +150,9 @@ export interface FunctionCallOutputItem {
   /** A label for what came of the call, such as "Ran", "Denied", or "Refused", shown on the
    * output's line; one that isn't non-empty text shows nothing. */
   outcome?: string;
-  /** The artifacts the call saved, each a button under the output's line; one whose name or media
-   * type isn't non-empty text, whose version isn't a whole number of 1 or more, or whose size isn't
-   * a finite number of 0 or more, is skipped. */
+  /** The artifacts the call saved, each a link under the output's line; one whose name isn't
+   * non-empty text, whose version isn't a whole number of 1 or more, or whose `href` isn't a URL of
+   * the page's own origin, is skipped. */
   artifacts?: readonly OutputArtifact[];
 }
 
@@ -275,9 +273,7 @@ function saved(artifact: OutputArtifact | undefined): artifact is OutputArtifact
     filled(artifact?.name) &&
     Number.isSafeInteger(artifact.version) &&
     artifact.version >= 1 &&
-    filled(artifact.media_type) &&
-    Number.isFinite(artifact.size) &&
-    artifact.size >= 0
+    sameOrigin(artifact.href) !== undefined
   );
 }
 
@@ -351,15 +347,17 @@ function natural(image: HTMLImageElement): string {
  * label, or accessible name isn't non-empty text, or whose icon isn't text, is skipped. The thread
  * holds no state of the app's and binds no key.
  *
- * The `artifacts` of a function call's output show as a list under its line, a button for each,
- * with the artifact's name, its version, such as "version 2", its media type, and its size, such as
- * "12 kB", from its bytes. They show while the output is folded and while it is open, and with
- * `verbose` unset, when the output's line is hidden, in the output's place in the conversation. A
- * press sends `artifact`, bubbling and composed, with the item's id, undefined when it has none,
- * and the artifact's name and version. A long name wraps, the rest then on lines of their own, the
- * media type broken only after a separator. An artifact whose name or media type isn't non-empty
- * text, whose version isn't a whole number of 1 or more, or whose size isn't a finite number of 0
- * or more, is skipped.
+ * The `artifacts` of a function call's output show as a list of links under its line, each the
+ * artifact's name and its version, such as "chart.png v2", named "chart.png, version 2". They
+ * follow one another on one line and wrap when it is full. They show while the output is folded and
+ * while it is open, and with `verbose` unset, when the output's line is hidden, in the output's
+ * place in the conversation. A plain press, by pointer or Enter, sends `artifact`, bubbling,
+ * composed, and cancelable, with the item's id, undefined when it has none, and the artifact's name
+ * and version. A host that shows the artifact itself calls `preventDefault()`; otherwise the
+ * browser follows the link. A press with a modifier key or the middle button is the browser's own
+ * and sends nothing. A name longer than the line wraps, and a version never breaks. An artifact
+ * whose name isn't non-empty text, whose version isn't a whole number of 1 or more, or whose `href`
+ * isn't a URL of the page's own origin, is skipped.
  *
  * An `input_image` part, in a message or among a function output's parts, shows as an image in its
  * place among the text, named "Image", or in an output "Image from" its call's name; it shows only
@@ -784,21 +782,25 @@ export class ChatThread extends LitElement {
       : [];
     if (!shown.length) return nothing;
     return html`<ul class="artifacts list-bare" aria-label="Saved artifacts">${shown.map(
-      ({ name, version, media_type, size }) => html`<li>
-        <button
-          type="button"
-          class="artifact"
-          @click=${() => emit<ArtifactDetail>(this, "artifact", { id: item.id, name, version })}
-        >
-          <span class="filename">${name}</span>
-          <span class="facts text-quiet-s">
-            <span class="text-nowrap">version ${version}</span>
-            <span>${mediaType(media_type)}</span>
-            <span>${formatBytes(size)}</span>
-          </span>
-        </button>
-      </li>`,
+      ({ name, version, href }) =>
+        html`<li><a
+          href=${sameOrigin(href)}
+          aria-label=${`${name}, version ${version}`}
+          @click=${(event: MouseEvent) => this.#press(event, { id: item.id, name, version })}
+          >${name}&nbsp;<span class="version text-nowrap">v${version}</span></a
+        ></li>`,
     )}</ul>`;
+  }
+
+  #press(event: MouseEvent, detail: ArtifactDetail) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const artifact = new CustomEvent("artifact", {
+      detail,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    if (!this.dispatchEvent(artifact)) event.preventDefault();
   }
 
   #result(item: SubagentResultItem) {

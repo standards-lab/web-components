@@ -541,25 +541,24 @@
         },
       ];
       const told = (id, caption) => new Map(["msg", "out"].map((kind) => [kind === "msg" ? `msg_${id}_1` : `out_${id}`, caption]));
-      const artifact = (name, version, media_type, size) => ({ name, version, media_type, size });
+      const artifact = (name, version) => ({ name, version, href: `/media/chart.png?artifact=${encodeURIComponent(name)}&version=${version}` });
       const saving = (id, ...artifacts) => [
         { type: "function_call", id: `fc_${id}`, status: "completed", call_id: `call_${id}`, name: "save_artifact", arguments: JSON.stringify({ names: artifacts.map(({ name }) => name) }) },
         { type: "function_call_output", id: `fo_${id}`, call_id: `call_${id}`, output: `{"saved":${artifacts.length}}`, outcome: "Ran", artifacts },
       ];
       const saved = [
         user("Write the run's report, then chart its timings."),
-        ...saving("art_1", artifact("report.md", 2, "text/markdown", 12_000)),
-        ...saving("art_2", artifact("timings.png", 1, "image/png", 640_000), artifact("timings.csv", 1, "text/csv", 3_000), artifact("errors.log", 1, "text/plain", 0)),
+        ...saving("art_1", artifact("report.md", 2)),
+        ...saving("art_2", artifact("timings.png", 1), artifact("timings.csv", 1), artifact("errors.log", 1)),
         assistant("msg_art_1", "The report and its chart are saved."),
       ];
-      const vendor = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
       const longNamed = saving(
         "art_3",
-        artifact("a-long-report-name-".repeat(11).slice(0, 197) + ".md", 2, "text/markdown", 12_000),
-        artifact("x".repeat(195) + ".docx", 1, vendor, 1_500_000),
-        artifact("quarterly berth schedule ".repeat(9).slice(0, 195) + ".docx", 14, vendor, 640_000),
-        artifact("run_01J9X4R7Q2M8ZK3T5V6W_".repeat(9).slice(0, 195) + ".json", 3, "application/vnd.example.harbor-schedule.berth-allocation.v2+json", 3_000),
-        artifact("report.2026.12.14.".repeat(12).slice(0, 196) + ".pdf", 1, "application/pdf", 2_400_000),
+        artifact("a-long-report-name-".repeat(11).slice(0, 197) + ".md", 2),
+        artifact("x".repeat(195) + ".docx", 1),
+        artifact("quarterly berth schedule ".repeat(9).slice(0, 195) + ".docx", 14),
+        artifact("run_01J9X4R7Q2M8ZK3T5V6W_".repeat(9).slice(0, 195) + ".json", 3),
+        artifact("report.2026.12.14.".repeat(12).slice(0, 196) + ".pdf", 1),
       );
       states.push(
         {
@@ -581,7 +580,7 @@
           }),
         },
         {
-          label: "Saved artifacts under their outputs' lines, folded: one, and three, the last empty; verbose on",
+          label: "Saved artifacts under their outputs' lines, folded: one, and three on one line; verbose on",
           build: thread({ items: saved, verbose: true }),
         },
         {
@@ -593,18 +592,18 @@
           build: thread({ items: saved }),
         },
         {
-          label: "Five artifacts with 200-character names, one unbroken, and long media types, wrapping; verbose on",
+          label: "Five artifacts with 200-character names, one unbroken, wrapping; verbose on",
           build: thread({ items: longNamed, verbose: true }),
         },
         {
-          label: "Artifacts the thread skips: one with no name, one at version 0, and one whose size is text; verbose on",
+          label: "Artifacts the thread skips: one with no name, one at version 0, and one whose URL is another origin's; verbose on",
           build: thread({
             verbose: true,
             items: saving(
               "art_4",
-              artifact("", 1, "text/markdown", 12_000),
-              artifact("report.md", 0, "text/markdown", 12_000),
-              artifact("report.md", 2, "text/markdown", "12 kB"),
+              artifact("", 1),
+              artifact("report.md", 0),
+              { ...artifact("report.md", 2), href: "https://example.com/report.md" },
             ),
           }),
         },

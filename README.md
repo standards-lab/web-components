@@ -65,7 +65,6 @@ the foundation's `page.css`:
   of plain elements, and `linkable(url)`, whether a URL may be a link's href.
 - `./code-lines.js`: `CodeLines`, a Lit controller that mirrors the root's `data-code-lines` onto
   its host, so the code blocks in the host's shadow root follow the reader's preference.
-- `./media-type.js`: `mediaType(type)`, a media type's text, breaking only after separators.
 - `./artifact-viewer.js`: `sl-artifact-viewer`, one artifact's content by its content type.
 - `./event-log.js`: `sl-event-log`, events as a log in the order given.
 - `./search-results.js`: `sl-search-results`, a search's matches under a status line.

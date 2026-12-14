@@ -3186,11 +3186,10 @@ describe("chat thread", { timeout: 60_000 }, () => {
     assert.equal(height, 90);
   });
 
-  const artifact = (name: string, version = 1, media_type = "text/markdown", size = 12_000) => ({
+  const artifact = (name: string, version = 1) => ({
     name,
     version,
-    media_type,
-    size,
+    href: `/media/chart.png?${name}&${version}`,
   });
   const saving = {
     type: "function_call",
@@ -3211,7 +3210,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
   });
   interface Saved {
     lists: (string | null)[];
-    rows: string[];
+    links: string[];
     folded: boolean[];
     visible: boolean;
     items: string[];
@@ -3219,12 +3218,12 @@ describe("chat thread", { timeout: 60_000 }, () => {
   }
   const readSaved = `(thread) => {
     const root = thread.shadowRoot;
-    const rows = [...root.querySelectorAll(".artifacts > li > button")];
+    const links = [...root.querySelectorAll(".artifacts > li > a")];
     return {
       lists: [...root.querySelectorAll(".artifacts")].map((list) => list.getAttribute("aria-label")),
-      rows: rows.map((row) => row.textContent.replace(/\\s+/g, " ").trim()),
+      links: links.map((link) => link.textContent.replace(/\\s+/g, " ").trim()),
       folded: [...root.querySelectorAll("details")].map((details) => !details.open),
-      visible: rows.every((row) => row.checkVisibility() && row.getBoundingClientRect().height > 0),
+      visible: links.every((link) => link.checkVisibility() && link.getBoundingClientRect().height > 0),
       items: [...root.querySelectorAll("ol > li")].map((li) => li.className.replace("item ", "")),
       empty: root.querySelector(".empty-thread")?.textContent ?? null,
     };
@@ -3232,17 +3231,11 @@ describe("chat thread", { timeout: 60_000 }, () => {
   const savedIn = (fields: object): Promise<Saved> =>
     page.evaluate(`(${render})(${JSON.stringify(fields)}).then(${readSaved})`);
 
-  test("an output's artifacts show as buttons under its line, folded and open, and alone where verbose is unset and the output is hidden", async () => {
-    const two = savedBy([
-      artifact("report.md", 2),
-      artifact("chart.png", 1, "image/png", 1_500_000),
-    ]);
-    const rows = [
-      "report.md version 2 text/markdown 12 kB",
-      "chart.png version 1 image/png 1.5 MB",
-    ];
+  test("an output's artifacts show as links under its line, folded and open, and alone where verbose is unset and the output is hidden", async () => {
+    const two = savedBy([artifact("report.md", 2), artifact("chart.png")]);
+    const links = ["report.md v2", "chart.png v1"];
     const items = [user("Save it."), saving, two, assistant("a1", "Saved.")];
-    const all = { lists: ["Saved artifacts"], rows, visible: true, empty: null };
+    const all = { lists: ["Saved artifacts"], links, visible: true, empty: null };
     assert.deepEqual(await savedIn({ verbose: true, items }), {
       ...all,
       folded: [true, true],
@@ -3269,7 +3262,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
     });
     assert.deepEqual(await savedIn({ items: [saving, savedBy([])] }), {
       lists: [],
-      rows: [],
+      links: [],
       folded: [],
       visible: true,
       items: [],
@@ -3277,16 +3270,16 @@ describe("chat thread", { timeout: 60_000 }, () => {
     });
   });
 
-  test("verbose turning keeps an artifact's button, and its focus", async () => {
+  test("verbose turning keeps an artifact's link, and its focus", async () => {
     const kept: boolean[] = await page.evaluate(`(async () => {
       const thread = await (${render})(${JSON.stringify({ items: [saving, savedBy([artifact("report.md")])] })});
-      const button = thread.shadowRoot.querySelector(".artifact");
-      button.focus();
+      const link = thread.shadowRoot.querySelector(".artifacts a");
+      link.focus();
       const kept = [];
       for (const verbose of [true, false]) {
         thread.verbose = verbose;
         await thread.updateComplete;
-        kept.push(thread.shadowRoot.activeElement === button);
+        kept.push(thread.shadowRoot.activeElement === link);
       }
       return kept;
     })()`);
@@ -3301,174 +3294,250 @@ describe("chat thread", { timeout: 60_000 }, () => {
       {},
       ...["", " ", 7, undefined].map((name) => ({ ...good, name })),
       ...["2", 0, -1, 1.5, null, undefined].map((version) => ({ ...good, version })),
-      ...["", 7, undefined].map((media_type) => ({ ...good, media_type })),
-      ...["", "12", "12 kB", -1, null, undefined].map((size) => ({ ...good, size })),
+      ...[
+        "",
+        " ",
+        7,
+        null,
+        undefined,
+        "https://example.com/report.md",
+        "//example.com/report.md",
+        "javascript:alert(1)",
+        "data:text/html;base64,aGk=",
+        "blob:" + server.origin + "/0f8fad5b",
+        server.origin.replace("//", "//reader:secret@") + "/report.md",
+      ].map((href) => ({ ...good, href })),
     ];
     for (const verbose of [true, false]) {
-      const { rows } = await savedIn({ verbose, items: [savedBy([...malformed, good])] });
-      assert.deepEqual(rows, ["report.md version 2 text/markdown 12 kB"]);
+      const { links } = await savedIn({ verbose, items: [savedBy([...malformed, good])] });
+      assert.deepEqual(links, ["report.md v2"]);
       for (const artifacts of [malformed, null, "report.md", { 0: good, length: 1 }]) {
         const none = await savedIn({ verbose, items: [savedBy(artifacts)] });
-        assert.deepEqual([none.rows, none.lists], [[], []]);
+        assert.deepEqual([none.links, none.lists], [[], []]);
         assert.equal(none.items.length, verbose ? 1 : 0);
       }
     }
   });
 
-  test("an artifact's size shows formatted from its bytes, none to a thousand petabytes, each whole at 390px; one that isn't finite is skipped", async () => {
-    const sizes = [0, 1, 999, 1000, 12_345, 2_400_000, 1.5e15, 1e18];
-    const shown: { size: string; lines: number }[] = await page.evaluate(`(async () => {
-      const artifact = (size) => ({ name: "report.md", version: 1, media_type: "text/markdown", size });
-      const thread = await (${render})({
-        inlineSize: "390px",
-        items: [{ type: "function_call_output", id: "o1", call_id: "c", output: "",
-          artifacts: [NaN, Infinity, ...${JSON.stringify(sizes)}].map(artifact) }],
-      });
-      return [...thread.shadowRoot.querySelectorAll(".facts > span:last-child")].map((size) => {
-        const range = document.createRange();
-        range.selectNodeContents(size);
-        return {
-          size: size.textContent,
-          lines: new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size,
-        };
-      });
-    })()`);
-    assert.deepEqual(
-      shown,
-      ["0 bytes", "1 byte", "999 bytes", "1 kB", "12.3 kB", "2.4 MB", "1.5 PB", "1,000 PB"].map(
-        (size) => ({ size, lines: 1 }),
-      ),
-    );
-  });
-
-  test("a press sends a bubbling, composed artifact with the item's id and the artifact's name and version, by pointer, Enter, and Space, and folds nothing", async () => {
-    await page.cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
-    await page.evaluate(`(async () => {
+  const openSaved = async (cancels: boolean) => {
+    const opened = await browser.open(`${server.origin}/test/fixtures/components.html`);
+    await opened.cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await opened.evaluate(`window.verdict.then(async () => {
+      await import("/dist/chat-thread.js");
       window.sent = [];
-      window.onArtifact = (event) => window.sent.push([event.detail, event.bubbles, event.composed, event.target.localName]);
-      document.addEventListener("artifact", window.onArtifact);
-      const thread = await (${render})(${JSON.stringify({
+      window.presses = [];
+      document.addEventListener("artifact", (event) => {
+        window.sent.push([event.detail, event.bubbles, event.composed, event.cancelable, event.target.localName]);
+        if (${cancels}) event.preventDefault();
+      });
+      window.hold = () => {
+        for (const type of ["click", "auxclick"])
+          window.addEventListener(type, (event) => {
+            window.presses.push([type, event.defaultPrevented]);
+            event.preventDefault();
+          });
+      };
+      window.thread = await (${render})(${JSON.stringify({
         verbose: true,
         items: [
           savedBy([artifact("report.md", 2), artifact("report.md", 3)]),
           savedBy([artifact("notes.txt")], { id: undefined, call_id: "call_3" }),
         ],
       })});
-      thread.shadowRoot.querySelector("summary").focus();
-    })()`);
-    const press = async (
-      key: string,
-      code: string,
-      windowsVirtualKeyCode: number,
-      text?: string,
-    ) => {
+    })`);
+    const at = (index: number): Promise<{ x: number; y: number }> =>
+      opened.evaluate(`(() => {
+        const { x, y, width, height } = window.thread.shadowRoot.querySelectorAll(".artifacts a")[${index}].getBoundingClientRect();
+        return { x: x + width / 2, y: y + height / 2 };
+      })()`);
+    const point = async (index: number, more: { button?: string; modifiers?: number } = {}) => {
+      const event = { ...(await at(index)), button: "left", clickCount: 1, ...more };
+      await opened.cdp("Input.dispatchMouseEvent", { type: "mousePressed", ...event });
+      await opened.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", ...event });
+    };
+    const key = async (key: string, code: string, windowsVirtualKeyCode: number, text?: string) => {
       const event = { key, code, windowsVirtualKeyCode };
-      await page.cdp("Input.dispatchKeyEvent", {
+      await opened.cdp("Input.dispatchKeyEvent", {
         type: "keyDown",
         ...event,
         ...(text && { text }),
       });
-      await page.cdp("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+      await opened.cdp("Input.dispatchKeyEvent", { type: "keyUp", ...event });
     };
-    await press("Tab", "Tab", 9);
-    const focus: { row: string; outline: string } = await page.evaluate(`(() => {
-      const active = document.querySelector("sl-chat-thread").shadowRoot.activeElement;
-      return { row: active.className, outline: getComputedStyle(active).outlineStyle };
+    const sent = (): Promise<unknown[]> =>
+      opened.evaluate(
+        `window.sent.map(([detail, ...rest]) => [{ ...detail, id: detail.id ?? "none" }, ...rest])`,
+      );
+    return { opened, point, key, sent };
+  };
+  const from = [true, true, true, "sl-chat-thread"];
+
+  test("a plain press sends a bubbling, composed, cancelable artifact with the item's id and the artifact's name and version, by pointer and Enter, not Space; canceled, the link isn't followed", async () => {
+    const { opened, point, key, sent } = await openSaved(true);
+    await opened.evaluate(
+      `window.hold(), window.thread.shadowRoot.querySelector("summary").focus()`,
+    );
+    await key("Tab", "Tab", 9);
+    const focus: { link: string; outline: string } = await opened.evaluate(`(() => {
+      const active = window.thread.shadowRoot.activeElement;
+      return { link: active.localName, outline: getComputedStyle(active).outlineStyle };
     })()`);
-    assert.deepEqual(focus, { row: "artifact", outline: "solid" }, "Tab reaches it, focus shown");
-    await press("Enter", "Enter", 13, "\r");
-    await press("Tab", "Tab", 9);
-    await press(" ", "Space", 32, " ");
-    const { sent, folded }: { sent: unknown[]; folded: boolean } = await page.evaluate(`(() => {
-      const root = document.querySelector("sl-chat-thread").shadowRoot;
-      [...root.querySelectorAll(".artifact")].at(-1).click();
-      document.removeEventListener("artifact", window.onArtifact);
-      return {
-        sent: window.sent.map(([detail, ...rest]) => [{ ...detail, id: detail.id ?? "none" }, ...rest]),
-        folded: [...root.querySelectorAll("details")].every((details) => !details.open),
-      };
-    })()`);
-    const from = [true, true, "sl-chat-thread"];
-    assert.deepEqual(sent, [
+    assert.deepEqual(focus, { link: "a", outline: "solid" }, "Tab reaches it, focus shown");
+    await key(" ", "Space", 32, " ");
+    assert.deepEqual(await sent(), [], "Space sends nothing");
+    await key("Enter", "Enter", 13, "\r");
+    await point(1);
+    await point(2);
+    assert.deepEqual(await sent(), [
       [{ id: "o2", name: "report.md", version: 2 }, ...from],
       [{ id: "o2", name: "report.md", version: 3 }, ...from],
       [{ id: "none", name: "notes.txt", version: 1 }, ...from],
     ]);
-    assert.ok(folded);
+    const { presses, folded }: { presses: unknown[]; folded: boolean } = await opened.evaluate(`({
+      presses: window.presses,
+      folded: [...window.thread.shadowRoot.querySelectorAll("details")].every((details) => !details.open),
+    })`);
+    assert.deepEqual(presses, Array(3).fill(["click", true]));
+    assert.ok(folded, "a press folds and opens nothing");
+    await opened.close();
   });
 
-  test("an artifact's button is named for its name, version, type, and size, in the named list", async () => {
-    await savedIn({
-      items: [savedBy([artifact("run.json", 4, "application/vnd.example+json", 3_000)])],
-    });
+  test("a press with a modifier key or the middle button is left to the browser and sends nothing", async () => {
+    const { opened, point, sent } = await openSaved(true);
+    await opened.evaluate("window.hold()");
+    const [alt, ctrl, meta, shift] = [1, 2, 4, 8];
+    for (const modifiers of [alt, ctrl, meta, shift]) await point(0, { modifiers });
+    await point(0, { button: "middle" });
+    assert.deepEqual(await opened.evaluate("window.presses"), [
+      ...Array(4).fill(["click", false]),
+      ["auxclick", false],
+    ]);
+    assert.deepEqual(await sent(), []);
+    await opened.close();
+  });
+
+  test("an artifact event no host cancels lets the browser follow the link to the artifact's own URL", async () => {
+    const { opened, point } = await openSaved(false);
+    const url = `${server.origin}/media/chart.png?report.md&3`;
+    const arrived = new Promise<string>((resolve) =>
+      opened.on("Page.frameNavigated", ({ frame }: { frame: { url: string } }) =>
+        resolve(frame.url),
+      ),
+    );
+    await opened.cdp("Page.enable");
+    await point(1);
+    assert.equal(await arrived, url);
+    await opened.close();
+  });
+
+  test("an artifact's link is named for its name and version, in the named list, and takes its own URL", async () => {
+    await savedIn({ items: [savedBy([artifact("run.json", 4)])] });
     const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
     const named = (wanted: string) =>
       nodes
         .filter(({ ignored, role }) => !ignored && role?.value === wanted)
         .map(({ name }) => name?.value);
-    assert.ok(named("button").includes("run.json version 4 application/vnd.example+json 3 kB"));
+    assert.ok(named("link").includes("run.json, version 4"));
     assert.ok(named("list").includes("Saved artifacts"));
+    const href: string = await page.evaluate(
+      `document.querySelector("sl-chat-thread").shadowRoot.querySelector(".artifacts a").href`,
+    );
+    assert.equal(href, `${server.origin}/media/chart.png?run.json&4`);
   });
 
-  test("an artifact keeps one line at 1280px where its name is short; where its name is long, its version, type, and size sit under it; at 1280px and at 390px each is whole, and nothing scrolls sideways", async () => {
-    const long = "a-long-report-name-".repeat(11).slice(0, 197) + ".md";
-    const unbroken = "x".repeat(197) + ".md";
-    const vendor = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  test("one artifact adds one line of text to a folded output and three share it at 1280px; they wrap where the line is full, as a plain link with no box", async () => {
+    const measured = (inlineSize: string, count: number) =>
+      page.evaluate(`(async () => {
+        const thread = await (${render})(${JSON.stringify({
+          inlineSize,
+          verbose: true,
+          items: [
+            savedBy(
+              [artifact("report.md", 2), artifact("timings.png"), artifact("timings.csv")].slice(
+                0,
+                count,
+              ),
+            ),
+          ],
+        })});
+        const list = thread.shadowRoot.querySelector(".artifacts");
+        if (!list) return { height: thread.getBoundingClientRect().height };
+        const line = document.createElement("div");
+        line.textContent = "v";
+        line.style.cssText = "font: " + getComputedStyle(list).font;
+        thread.shadowRoot.append(line);
+        const { borderStyle, backgroundColor, padding } = getComputedStyle(list.querySelector("a"));
+        const lineHeight = line.getBoundingClientRect().height;
+        line.remove();
+        return {
+          height: thread.getBoundingClientRect().height,
+          line: lineHeight,
+          tops: new Set([...list.children].map((item) => item.getBoundingClientRect().top)).size,
+          look: [borderStyle, backgroundColor, padding],
+        };
+      })()`) as Promise<{ height: number; line: number; tops: number; look: string[] }>;
+    const none = await measured("1280px", 0);
+    for (const count of [1, 3]) {
+      const { height, line, tops, look } = await measured("1280px", count);
+      assert.ok(
+        Math.abs(height - none.height - line) < 0.5,
+        `${count}: adds ${height - none.height}px, a line is ${line}px`,
+      );
+      assert.equal(tops, 1);
+      assert.deepEqual(look, ["none", "rgba(0, 0, 0, 0)", "0px"]);
+    }
+    assert.ok((await measured("16rem", 3)).tops > 1, "they wrap where they don't fit");
+  });
+
+  test("a 200-character name wraps inside the thread, folded and alone, and its version stays whole, at its end where the name has a break of its own", async () => {
+    const names = ["a-long-report-name-".repeat(11).slice(0, 197) + ".md", "x".repeat(197) + ".md"];
     for (const inlineSize of ["1280px", "390px"]) {
       for (const verbose of [true, false]) {
-        const rows: {
-          facts: number[];
-          under: boolean;
+        const links: {
+          lines: number;
+          version: number;
+          follows: boolean;
           outside: boolean;
-          cut: boolean;
           sideways: number;
-          type: string[];
         }[] = await page.evaluate(`(async () => {
           const thread = await (${render})(${JSON.stringify({
             inlineSize,
             verbose,
             items: [
-              savedBy([
-                artifact("report.md", 2),
-                artifact(long, 2, "text/markdown"),
-                artifact(unbroken, 2, vendor, 1_500_000),
-              ]),
+              savedBy(names.flatMap((name) => [artifact(name, 1234), artifact("report.md")])),
             ],
           })});
           const root = thread.shadowRoot;
           const frame = root.querySelector(".frame");
           const box = frame.getBoundingClientRect();
-          const tops = (element) => {
+          return [...root.querySelectorAll(".artifacts a")].map((link) => {
+            const version = link.querySelector(".version");
+            const name = document.createRange();
+            name.selectNodeContents(link);
+            name.setEndBefore(version);
+            const lines = [...name.getClientRects()];
             const range = document.createRange();
-            range.selectNodeContents(element);
-            return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
-          };
-          return [...root.querySelectorAll(".artifact")].map((row) => {
-            const name = row.querySelector(".filename");
-            const [version, type, size] = row.querySelectorAll(".facts > span");
-            const line = document.createRange();
-            const pieces = [...type.childNodes].filter((node) => node.nodeType === 3 && node.data.trim());
+            range.selectNodeContents(version);
+            const text = [...range.getClientRects()];
             return {
-              facts: [version, type, size].map(tops),
-              under: version.getBoundingClientRect().top >= name.getBoundingClientRect().bottom - 1,
-              outside: row.getBoundingClientRect().right > box.right || row.getBoundingClientRect().left < box.left,
-              cut: [name, version, type, size].some((part) => part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflowX !== "visible"),
+              lines: new Set(lines.map(({ top }) => Math.round(top))).size,
+              version: new Set(text.map(({ top }) => Math.round(top))).size,
+              follows: Math.abs(lines.at(-1).top - text[0].top) < 1,
+              outside: [...link.getClientRects()].some(({ left, right }) => left < box.left || right > box.right),
               sideways: frame.scrollWidth - frame.clientWidth,
-              type: pieces.filter((node) => { line.selectNodeContents(node); return line.getClientRects().length > 1; }).map((node) => node.data),
             };
           });
         })()`);
         const where = `${inlineSize}, verbose ${verbose}`;
-        for (const row of rows) {
-          assert.ok(row.sideways <= 0, `${where}: scrolls sideways by ${row.sideways}`);
-          assert.ok(!row.outside, `${where}: a row outside the thread`);
-          assert.ok(!row.cut, `${where}: a part cut`);
-          assert.deepEqual(row.type, [], `${where}: a media type broken inside a segment`);
-          assert.deepEqual([row.facts[0], row.facts[2]], [1, 1], `${where}: a value broken`);
+        for (const link of links) {
+          assert.ok(link.sideways <= 0, `${where}: scrolls sideways by ${link.sideways}`);
+          assert.ok(!link.outside, `${where}: a link outside the thread`);
+          assert.equal(link.version, 1, `${where}: a version broken`);
         }
-        if (inlineSize === "1280px") assert.ok(!rows[0].under, `${where}: a short name's line`);
-        assert.deepEqual(rows[0].facts, [1, 1, 1], where);
-        assert.ok(rows[1].under && rows[2].under, `${where}: a long name's values sit under it`);
+        for (const link of [links[0], links[1], links[3]])
+          assert.ok(link.follows, `${where}: a version apart from its name's end`);
+        assert.ok(links[0].lines > 1 && links[2].lines > 1, `${where}: a long name wraps`);
+        assert.deepEqual([links[1].lines, links[3].lines], [1, 1], where);
       }
     }
   });

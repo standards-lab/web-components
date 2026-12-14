@@ -85,9 +85,6 @@ the tests measure as they do.
   tells; with `breaks`, a paragraph's single line break is kept as a `br`, and with `codeLines`,
   each code block's `pre` takes the foundation's `.code-lines` class. It is the one module that
   imports marked, which an import map then maps too.
-- `./media-type.js`: `mediaType(type)`, a media type's text for a Lit template, with a `wbr` after
-  each slash, dot, plus, and hyphen, so a narrow line breaks the type between its segments. The
-  entry and the chat thread show their types with it.
 - `./code-lines.js`: `CodeLines`, a Lit controller a component constructs with itself as its host:
   from the host's connection to its disconnection it mirrors `document.documentElement`'s
   `data-code-lines`, `CODE_LINES_ATTRIBUTE`, onto the host and follows each change to it, made on
@@ -241,17 +238,21 @@ the tests measure as they do.
   while it gives the thread data.
 
   A `function_call_output` item takes an optional `artifacts`, another field the thread adds: the
-  files the call saved, each `{name, version, media_type, size}`, where `version` is a whole number
-  from 1 and `size` is a number of bytes. Each shows as a button with its name, "version 2", its
-  type, and its size, formatted by the foundation's `format.js` as "12 kB", in a list named "Saved
-  artifacts" under the output's line, while the output is folded and while it is open. With
-  `verbose` unset the output's line is hidden and its artifacts still show, alone, in its place in
-  the conversation, so a person who hides the calls still gets the files. A press sends `artifact`,
-  bubbling and composed, whose detail is the item's `id`, undefined when it has none, and the
-  artifact's `name` and `version`. The thread opens nothing itself. A long name wraps, and the
-  version, type, and size take the lines under it. An artifact whose name or type isn't non-empty
-  text, whose version isn't a whole number of 1 or more, or whose size isn't a finite number of 0 or
-  more, is skipped; an empty file's 0 bytes shows.
+  files the call saved, each `{name, version, href}`, where `version` is a whole number from 1 and
+  `href` is the artifact's own URL, relative or absolute, held to the same rule as an image's: an
+  http or https URL of the page's own origin with no credentials. Each shows as a link with its name
+  and its version, such as "report.md v2", which a screen reader reads as "report.md, version 2". An
+  output's links follow one another under its line, in a list named "Saved artifacts", and wrap when
+  the line is full. They show while the output is folded and while it is open. With `verbose` unset
+  the output's line is hidden and its artifacts still show, alone, in its place in the conversation,
+  so a person who hides the calls still gets the files. A plain press, by pointer or Enter, sends
+  `artifact`, bubbling, composed, and cancelable, whose detail is the item's `id`, undefined when it
+  has none, and the artifact's `name` and `version`. A host that opens its own viewer calls
+  `preventDefault()` on it; otherwise the browser follows the link. A press with a modifier key or
+  the middle button is the browser's own, such as a new tab or a download, and sends nothing. A long
+  name wraps inside the thread, and its version never breaks. An artifact whose name isn't non-empty
+  text, whose version isn't a whole number of 1 or more, or whose `href` isn't such a URL, is
+  skipped.
 
   The module exports its item types, `OutputArtifact`, `ItemAction`, `ActionDetail`, and
   `ArtifactDetail`. The thread holds no application state and binds no key. The module imports

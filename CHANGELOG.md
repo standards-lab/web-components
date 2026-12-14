@@ -29,16 +29,16 @@ before, except that a thread at its end now stays there as an image loads above 
   stays until the new one loads. A clip given by URL in place of its data loads anew, so one that is
   playing stops.
 - `sl-chat-thread` shows the artifacts a call saved. A `function_call_output` item takes
-  `artifacts`, a list of `{name, version, media_type, size}`, exported as `OutputArtifact`, where
-  `version` counts from 1 and `size` is a number of bytes, shown as "12 kB". Each shows as a button
-  under the output's line, whether the output is folded or open. With `verbose` unset, the output is
-  hidden and its artifacts show alone in its place. A press sends `artifact`, whose detail,
-  `ArtifactDetail`, is the item's id and the artifact's name and version. A malformed artifact is
-  skipped.
+  `artifacts`, a list of `{name, version, href}`, exported as `OutputArtifact`, where `version`
+  counts from 1 and `href` is a URL of the page's own origin, by the rule an image's follows. Each
+  shows as a link, such as "report.md v2", and an output's links share a line under its own, whether
+  the output is folded or open. With `verbose` unset, the output is hidden and its artifacts show
+  alone in its place. A plain press sends `artifact`, whose detail, `ArtifactDetail`, is the item's
+  id and the artifact's name and version. A host that shows the artifact itself cancels the event;
+  otherwise the browser follows the link. A press with a modifier key or the middle button is the
+  browser's own and sends nothing. A malformed artifact is skipped.
 - The specimen shows an image and a clip by URL, the same two failed, and saved artifacts folded,
   opened, alone with `verbose` unset, with 200-character names, and skipped.
-- `./media-type.js` exports `mediaType(type)`, a media type's text that breaks only after its
-  separators, as `sl-entry` shows its type.
 
 ### Changed
 
