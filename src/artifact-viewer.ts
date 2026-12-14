@@ -135,7 +135,8 @@ const SCRIPT_TYPE =
 const URL_ATTRIBUTES = new Set(["href", "xlink:href", "src"]);
 const OUTWARD_ATTRIBUTES = ["src", "srcset", "poster", "background", "data", "formtarget"];
 const FOREIGN_ATTRIBUTES = [...OUTWARD_ATTRIBUTES, "href", "xlink:href"];
-const SRCSET_DESCRIPTOR = /^([\d.]+[wxh],?)?$/;
+const HELD_IMAGE = "(data:[^\\s,]+,|blob:)[^\\s,]+([ \\t\\n\\f\\r]+[\\d.]+[wxh])?";
+const HELD_SET = new RegExp(`^\\s*${HELD_IMAGE}(\\s*,\\s*${HELD_IMAGE})*\\s*$`, "i");
 const HELD_PROTOCOLS = new Set(["about:", "blob:", "data:", "javascript:"]);
 const DNS_CONTROL = "x-dns-prefetch-control";
 const DNS_OFF = `<meta http-equiv="${DNS_CONTROL}" content="off">`;
@@ -208,16 +209,12 @@ function isHeld(address: string): boolean {
   return HELD_PROTOCOLS.has(URL.parse(address, PAGE_URL)?.protocol ?? "");
 }
 
-function isHeldSet(srcset: string): boolean {
-  return srcset.split(/\s+/).every((part) => SRCSET_DESCRIPTOR.test(part) || isHeld(part));
-}
-
 function dropOutward(element: Element): boolean {
   const { getAttribute, removeAttribute } = Element.prototype;
   const names = element instanceof HTMLElement ? OUTWARD_ATTRIBUTES : FOREIGN_ATTRIBUTES;
   const outside = names.filter((name) => {
     const value = getAttribute.call(element, name);
-    return value !== null && !(name === "srcset" ? isHeldSet(value) : isHeld(value));
+    return value !== null && !(name === "srcset" ? HELD_SET.test(value) : isHeld(value));
   });
   for (const name of outside) removeAttribute.call(element, name);
   return outside.length > 0;

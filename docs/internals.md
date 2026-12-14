@@ -63,9 +63,11 @@ each sheet is laid out as it is.
   `meta` policy, even one that leads the page, and Chrome connects to a frame's address before it
   refuses it. So `src`, `srcset`, `poster`, `background`, an `object`'s `data`, and an SVG or MathML
   element's `href` are dropped unless their address is `data:`, `blob:`, `about:`, `javascript:`, or
-  a place in the page. A relative address goes too, since Firefox asks for `//host/x`. A script from
-  outside is removed whole, since one left without its address would run the text inside it. An
-  address in CSS stays, and the policy refuses it.
+  a place in the page. A `srcset` stays only when it is a plain list of `data:` and `blob:` images
+  with no comma inside one, since a browser can end an address or a descriptor at a comma. A
+  relative address goes too, since Firefox asks for `//host/x`. A script from outside is removed
+  whole, since one left without its address would run the text inside it. An address in CSS stays,
+  and the policy refuses it.
 - A listed library's script and sheet are outside addresses until the press, so the page is read
   twice when there are `libraries`: for none, and for those listed.
 - MathML's `href` is a link in Firefox, which ignores its `target`, so it is dropped and not aimed.

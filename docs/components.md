@@ -233,9 +233,8 @@ cookies, opens no window or dialog, and submits no form.
   address in a tab or window of its own, by a middle click, a click with Ctrl, Cmd, or Shift, or the
   browser's menu; the sandbox doesn't cover that tab. MathML with an outside address isn't a link.
 - It is drawn on white, with dark text by default, in a dark host too, since a page that sets no
-  colors was designed for white. One that sets its own shows them. In Chrome, a dark host doesn't
-  give the page a dark `prefers-color-scheme`, so a page with a dark scheme of its own shows its
-  light one.
+  colors was designed for white. One that sets its own shows them. A dark host doesn't give the page
+  a dark `prefers-color-scheme`, so a page with a dark scheme of its own shows its light one.
 - It is always in standards mode, whatever its doctype.
 - A page written so that it changes each time it is read can't be checked, so it has a note saying it
   can't be shown, and its source is under Source.

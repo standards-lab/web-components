@@ -1513,6 +1513,12 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
     "img src": (url) => `<img alt="a" src="${url}">`,
     "img srcset": (url) => `<img srcset="${url} 1x, ${url} 2x">`,
     "img srcset after data": (url) => `<img srcset="data:image/png,x 1x,${url} 2x">`,
+    "img srcset as a descriptor": (url) => `<img srcset="data:,a data:,${url} 1x">`,
+    "img srcset after about": (url) => `<img srcset="about:,a about:,${url} 1x">`,
+    "img srcset after javascript": (url) => `<img srcset="javascript:,a javascript:,${url} 1x">`,
+    "img srcset after a comma": (url) => `<img srcset="data:image/png,, ${url} 1x">`,
+    "source srcset as a descriptor": (url) =>
+      `<picture><source srcset="data:,a data:,${url}"><img></picture>`,
     "source srcset": (url) => `<picture><source srcset="${url}"><img></picture>`,
     "source src": (url) => `<audio><source src="${url}"></audio>`,
     "video src and poster": (url) => `<video src="${url}" poster="${url}"></video>`,
