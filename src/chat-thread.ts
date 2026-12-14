@@ -244,11 +244,10 @@ function given(part: MediaPart): Given {
 }
 
 function sameOrigin(source: unknown): string | undefined {
-  if (!filled(source) || !URL.canParse(source, document.baseURI)) return undefined;
-  const url = new URL(source, document.baseURI);
+  const url = filled(source) ? URL.parse(source, document.baseURI) : null;
+  if (url?.origin !== window.origin) return undefined;
   const web = url.protocol === "http:" || url.protocol === "https:";
-  const own = url.origin === window.origin && url.username === "" && url.password === "";
-  return web && own ? url.href : undefined;
+  return web && url.username === "" && url.password === "" ? url.href : undefined;
 }
 
 function urlOf({ field, source, format }: Given): string | undefined {
@@ -264,7 +263,7 @@ function urlOf({ field, source, format }: Given): string | undefined {
 }
 
 function fetched(url: string): boolean {
-  return !url.startsWith("data:");
+  return !/^data:/i.test(url);
 }
 
 function filled(value: unknown): value is string {

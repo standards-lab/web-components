@@ -2873,12 +2873,13 @@ describe("chat thread", { timeout: 60_000 }, () => {
         { type: "go-ai:input_audio", format: "wav", audio_url: url }]);
       const texts = [...failed.querySelectorAll(".unshown")].map((text) => text.textContent);
       const kept = await read([{ type: "input_image", image_url: "data:image/png;base64,aGVsbG8=" },
+        { type: "input_image", image_url: "DATA:image/png;base64,aGVsbG8=" },
         { type: "go-ai:input_audio", format: "wav", data: "aGVsbG8=" }]);
       return { texts, data: [...kept.querySelectorAll("figure > *:first-child")].map((first) =>
         (first.querySelector("img") ?? first).localName) };
     })()`);
     assert.deepEqual(texts, ["Image can't be shown", "Clip can't be played"]);
-    assert.deepEqual(data, ["img", "audio"]);
+    assert.deepEqual(data, ["img", "img", "audio"]);
   });
 
   test("a URL stays as it was first resolved as a reply streams beside it, whatever the document's base becomes, until it changes", async () => {
