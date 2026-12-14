@@ -106,8 +106,7 @@ each sheet is laid out as it is.
 - A clip given as data plays from a data URL rather than an object URL, so the thread has no URL to
   revoke.
 - The thread shows a checked URL as it resolved it, so what it checked is what loads, even if the
-  document's base changes. It can't see a redirect: a same-origin URL the server redirects to
-  another origin loads from there, unless the page's Content-Security-Policy allows only `'self'`.
+  document's base changes.
 - The `error` event of a URL marks its record failed, and the record lasts while the part's URL is
   the same, so a failed URL is asked for once, not on every render. Data that doesn't decode isn't
   marked: the browser shows it as before.

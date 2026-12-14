@@ -20,17 +20,19 @@ before.
   other, such as another origin's or a `blob:` or `javascript:` URL, as it skips an unknown part.
 - An image or a clip whose URL fails to load, such as a file the server no longer has, shows "Image
   can't be shown" or "Clip can't be played" in its place, as text, with its caption kept. The thread
-  asks for it again when the URL changes or the item shows anew. A failure moves nothing on the page.
+  asks for it again when the URL changes or the item shows anew. A failure moves nothing on the
+  page.
 - An image by URL reserves one line until its size arrives. A thread at its end stays there as
-  images load, in the last item or above it, and a reader who scrolled up keeps their place. An image
-  given as data that comes to be given by URL, in the same part of an item with the same id, stays
-  until the new one loads. A clip that does loads anew, so one that is playing stops.
+  images load, in the last item or above it, and a reader who scrolled up keeps their place. An
+  image given as data that comes to be given by URL, in the same part of an item with the same id,
+  stays until the new one loads. A clip given by URL in place of its data loads anew, so one that is
+  playing stops.
 - `sl-chat-thread` shows the artifacts a call saved. A `function_call_output` item takes
   `artifacts`, a list of `{name, version, media_type, size}`, exported as `OutputArtifact`, where
   `size` is text the host formats, such as "12 KB". Each shows as a button under the output's line,
   whether the output is folded or open. With `verbose` unset, the output is hidden and its artifacts
-  show alone in its place. A press sends `artifact`, whose detail, `ArtifactDetail`, is the item's id
-  and the artifact's name and version. A malformed artifact is skipped.
+  show alone in its place. A press sends `artifact`, whose detail, `ArtifactDetail`, is the item's
+  id and the artifact's name and version. A malformed artifact is skipped.
 - The specimen shows an image and a clip by URL, the same two failed, and saved artifacts folded,
   opened, alone with `verbose` unset, with 200-character names, and skipped.
 - `./media-type.js` exports `mediaType(type)`, a media type's text that breaks only after its

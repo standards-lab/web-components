@@ -149,8 +149,8 @@ layout each one promises.
   its content's width and a maximum block size of 24rem, so the browser scales it within both,
   keeping its aspect, and never crops or stretches it. In a user's message it is held to the bubble.
   Its caption is the elements sheet's figcaption, its line reserved by a minimum block size of one
-  line, so a one-line caption set later moves nothing below it. An image stands a paragraph's space from
-  the text beside it.
+  line, so a one-line caption set later moves nothing below it. An image stands a paragraph's space
+  from the text beside it.
 - An image by URL sits in a box at least one line tall, the room "Image can't be shown" takes, so a
   URL that fails moves nothing. The thread can't know the image's height before its size arrives, so
   an image that loads moves what follows it, once.
@@ -163,8 +163,8 @@ layout each one promises.
   type, and the size, are the two items of a wrapping row, so the values share the name's line or
   move under it together, and they wrap between themselves in turn. The buttons stand far enough
   apart that a focus outline covers no neighbor.
-- An artifact's name breaks anywhere only when it is longer than the line, and its media type after a
-  separator, so nothing is cut and no title is needed. Only a segment longer than the line breaks
+- An artifact's name breaks anywhere only when it is longer than the line, and its media type after
+  a separator, so nothing is cut and no title is needed. Only a segment longer than the line breaks
   inside itself.
 - A clip's player is a block at the browser's own size, which it has before its metadata loads. Its
   maximum inline size is its content's width, so in a user's bubble at 390px it narrows rather than
