@@ -46,14 +46,25 @@ each sheet is laid out as it is.
 - `viewOf()` gives HTML and SVG as `text`, whether `preview` is set or not: both are rendered from
   the string their source shows, so a consumer fetches one thing, and one that lists the views it
   shows needs no new name.
-- A page is parsed by `DOMParser`, which runs and loads nothing, and written out again behind a
-  `base` and the policy, the head's first two elements. Nothing in the text can come before them,
-  whatever its doctype, prolog, or tags. A byte order mark is dropped, since it would open the body.
-  The element's own frame is the only place the text is ever a page; Source shows the text itself.
+- The frame's document is a `base` and the policy, written as text, then the page. Nothing in the
+  page can come before them, whatever its doctype, prolog, or tags, and the policy's place rests on
+  no reading of the page: where a document's named elements hide its own properties, as Firefox does
+  in a parsed document, `<form name="head">` would take the place of `head`. A byte order mark is
+  dropped, since it would open the body.
+- `DOMParser`, which runs and loads nothing, reads the page as the frame will, to find what it holds
+  and to hold back what the policy can't. It reads by the element prototype's methods where a form's
+  fields could hide the form's own, and reaches the first element through an iterator of the host's
+  document. The element's own frame is the only place the text is ever a page; Source shows the text
+  itself.
+- A page with nothing to hold back goes to the frame as it is written. One changed is written out and
+  read again until a reading changes nothing, since HTML written out and read again can give other
+  elements than it was written from. After five readings that each change it, it isn't shown.
+- A nested `srcdoc` page inherits the policy, and its links and `link` elements are held the same way.
 - The page's `base` is `about:srcdoc`. Without it, a `srcdoc` document takes its host's base, so a
   link to `#stages` would load the host's page in the frame. With it, such a link stays in the page
   and a relative one has no address.
-- Each link to anywhere but the page gets the target `_blank`, which the sandbox refuses in silence.
+- Each link to anywhere but the page gets the target `_blank`, which the sandbox refuses in silence,
+  and an SVG animation of a link's address or target, which runs with the scripts off, is removed.
   A link left to its own target would load in the frame, where the host's `frame-src` puts the
   browser's error page over the artifact. A link in the page gets `_self`, against a target the
   page's own `base` sets.

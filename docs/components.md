@@ -137,6 +137,33 @@ the tests measure as they do.
   `updateComplete` waits for the read. A string given for an unknown type shows as text unless it
   holds such a control character. A native type with no Blob yet, a string included, shows the
   loading note; a text type given a Blob shows as empty, as `""` does.
+- `./event-log.js`: `sl-event-log`, events as a log in the order given, each its type, its time by
+  the foundation's `formatDateTime` when it has one, its source, subject, and id, each labelled on
+  a line of its own, then its `extensions`, CloudEvents extension attributes given as a map of
+  names to strings, each on a line of its own labelled by its name, in name order, so every event
+  lists them alike whatever order its map was written in; a subject, an id, and an extension's
+  name and value longer than the line are cut with an ellipsis, whole in their titles, and an
+  extension whose value isn't a non-empty string, or an empty map, shows nothing. Its data shows
+  pretty-printed in a native details, collapsed; events appended leave those shown in place, and a
+  constrained log scrolls inside, following the newest only from its end. It exports its event
+  type, a CloudEvents subset, and sends no event.
+- `./search-results.js`: `sl-search-results`, a search's matches under a status line, each a
+  native button of its document's name, the field it matched in, and its snippet, marked
+  case-insensitively as text for the query the matches were set with; its count names that query
+  too, and says how many of a paged search's `total` it shows, while any are shown, and with none,
+  "No matches" names the query the empty matches were set with; it dispatches `open` with a
+  match's id, and has loading and error states. Held to a height, the matches scroll under the
+  status line, which stays in view; unheld, the results are as tall as their content. It exports
+  its match type and binds no key.
+- `./document-list.js`: `sl-document-list`, a page of documents composed of the components above,
+  an `sl-entry` per document inside one `sl-pagination`, whose properties it takes under the same
+  names and hands through; it frames the selected document's entry, hands a document's
+  `status_tone` to its entry as its status tone, and has empty, loading, and error states, said
+  on the pagination's summary line when it shows one. The entry's `open` and the pagination's
+  `page-change` and `page-size-change` reach its listener as their parts sent them; it dispatches
+  none of its own. Held to a height, the entries scroll inside the pagination while its summary,
+  the status line, and its controls stay in view; unheld, it is as tall as its content. It exports
+  its document type and binds no key.
 
 ### Rendering HTML and SVG
 
@@ -193,11 +220,14 @@ cookies, opens no window or dialog, and submits no form.
   opens its listed libraries. Inline styles apply, and `data:` and `blob:` images, fonts, and media
   show. The page's own policy can only tighten this, its `base` changes no address, and its `link`
   elements do nothing but load a listed library's stylesheet.
-- A link to a place in the page goes there. A click on any other link does nothing, whatever its
-  `target`.
+- A link to a place in the page goes there. A plain click on any other link does nothing, whatever
+  its `target`. A person can still open its address in a tab or window of its own, by a middle click,
+  a click with Ctrl, Cmd, or Shift, or the browser's menu; the sandbox doesn't cover that tab.
 - It is drawn on white, with dark text by default, in a dark host too, since a page that sets no
   colors was designed for white. One that sets its own shows them.
 - It is always in standards mode, whatever its doctype.
+- A page written so that it changes each time it is read can't be checked, so it has a note saying it
+  can't be shown, and its source is under Source.
 
 **Scripts are off** until a person presses Run scripts, which shows only when the page holds
 something that would run: an inline script, an inline event handler, a `javascript:` URL, or a
@@ -240,6 +270,9 @@ A new array with the same entries changes nothing; one with others starts the pa
 - Send data out by WebRTC. Chrome gives a page no way to turn it off: it ignores the policy's
   `webrtc 'block'`. A person should run the scripts of a page they don't trust only if nothing they
   type into it is secret.
+- Open a connection early, with a `link` its script adds, such as `preconnect`. No policy governs it.
+  It asks for no file, but the host name it looks up and connects to can carry data.
+- Put what it holds into a link's address, which goes out if a person opens that link in a new tab.
 - Go to another address. The host's `frame-src` refuses it and the frame shows the browser's own
   error page, until Stop scripts, or another choice of Preview, loads the page again.
 - Read the address of the page that holds it, though nothing on that page.
@@ -258,33 +291,6 @@ wider than the viewer, on white. One with no size of its own takes the viewer's 
 The viewer revokes its URL once it has loaded, because an SVG opened on its own is a document of the
 host's origin whose scripts run; "Open image in new tab" then opens nothing. One that can't be
 shown, such as malformed XML, has a note saying so, and its source is under Source.
-- `./event-log.js`: `sl-event-log`, events as a log in the order given, each its type, its time by
-  the foundation's `formatDateTime` when it has one, its source, subject, and id, each labelled on
-  a line of its own, then its `extensions`, CloudEvents extension attributes given as a map of
-  names to strings, each on a line of its own labelled by its name, in name order, so every event
-  lists them alike whatever order its map was written in; a subject, an id, and an extension's
-  name and value longer than the line are cut with an ellipsis, whole in their titles, and an
-  extension whose value isn't a non-empty string, or an empty map, shows nothing. Its data shows
-  pretty-printed in a native details, collapsed; events appended leave those shown in place, and a
-  constrained log scrolls inside, following the newest only from its end. It exports its event
-  type, a CloudEvents subset, and sends no event.
-- `./search-results.js`: `sl-search-results`, a search's matches under a status line, each a
-  native button of its document's name, the field it matched in, and its snippet, marked
-  case-insensitively as text for the query the matches were set with; its count names that query
-  too, and says how many of a paged search's `total` it shows, while any are shown, and with none,
-  "No matches" names the query the empty matches were set with; it dispatches `open` with a
-  match's id, and has loading and error states. Held to a height, the matches scroll under the
-  status line, which stays in view; unheld, the results are as tall as their content. It exports
-  its match type and binds no key.
-- `./document-list.js`: `sl-document-list`, a page of documents composed of the components above,
-  an `sl-entry` per document inside one `sl-pagination`, whose properties it takes under the same
-  names and hands through; it frames the selected document's entry, hands a document's
-  `status_tone` to its entry as its status tone, and has empty, loading, and error states, said
-  on the pagination's summary line when it shows one. The entry's `open` and the pagination's
-  `page-change` and `page-size-change` reach its listener as their parts sent them; it dispatches
-  none of its own. Held to a height, the entries scroll inside the pagination while its summary,
-  the status line, and its controls stay in view; unheld, it is as tall as its content. It exports
-  its document type and binds no key.
 
 ## Conversation
 

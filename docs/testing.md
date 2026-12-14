@@ -129,10 +129,12 @@ the behavior and layout each one holds to.
 - The listed library's site is a name no server answers: CDP's `Fetch` holds each request the
   browser sends to it and answers with a fixture, so the https URLs need no certificate. A request
   the policy refuses never gets that far, and the same requests from an unsealed frame all do.
+- Chrome keeps a parsed document's own properties where Firefox gives way to its named elements, so a
+  test wraps the host's `DOMParser` to name them as Firefox does.
 - No test covers three limits. WebRTC is a known gap. A `preconnect` isn't heard even from an
-  unsealed page, since chrome-headless-shell doesn't open one, so the case reads that no `link` is
-  left. A page that loops for ever hangs chrome-headless-shell, which, unlike Chrome, gives a
-  sandboxed frame no process of its own.
+  unsealed page, since chrome-headless-shell doesn't open one, so the cases read that no `link` is
+  left, in the page or one nested in it. A page that loops for ever hangs chrome-headless-shell,
+  which, unlike Chrome, gives a sandboxed frame no process of its own.
 
 ## Chat thread
 

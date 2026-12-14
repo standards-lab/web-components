@@ -133,6 +133,7 @@ const LIBRARY = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*(:[0-9]+)?(\/[-a-z0-9._~!$&
 const SCRIPT_TYPE =
   /^(module|(text|application)\/(x-)?(java|ecma)script|text\/(jscript|livescript|javascript1\.[0-5]))?$/i;
 const URL_ATTRIBUTES = new Set(["href", "xlink:href", "src"]);
+const HOLD_PASSES = 5;
 
 type Opens = "scripts" | "styles" | null;
 
@@ -164,22 +165,16 @@ function policyOf(opens: Opens, libraries: readonly string[]): string {
   return opens === "scripts" ? `${sealed}; script-src 'unsafe-inline'${listed}` : sealed;
 }
 
-function elementsOf(root: Document | DocumentFragment): Element[] {
-  return [...root.querySelectorAll("*")].flatMap((element) =>
-    element instanceof HTMLTemplateElement ? [element, ...elementsOf(element.content)] : element,
-  );
-}
-
 function runsScript(element: Element, libraries: readonly string[]): boolean {
   if (element.localName === "script") {
     const outside = [...URL_ATTRIBUTES].find((name) => element.hasAttribute(name));
     const loads = !outside || isListed(element.getAttribute(outside), libraries);
     return loads && SCRIPT_TYPE.test((element.getAttribute("type") ?? "").trim());
   }
-  return element.getAttributeNames().some((name) => {
+  const { getAttribute, getAttributeNames } = Element.prototype;
+  return getAttributeNames.call(element).some((name) => {
     if (name.startsWith("on")) return true;
-    const value = element.getAttribute(name) ?? "";
-    if (name === "srcdoc") return sealPage(value, libraries).opens === "scripts";
+    const value = getAttribute.call(element, name) ?? "";
     return URL_ATTRIBUTES.has(name) && URL.parse(value, PAGE_URL)?.protocol === "javascript:";
   });
 }
@@ -195,36 +190,92 @@ function usesLibraryStyle(element: Element, libraries: readonly string[]): boole
   return libraries.some((library) => element.textContent.includes(library));
 }
 
-function holdLink(link: Element): void {
+function holdLink(link: Element): boolean {
   const href = link.getAttribute("href") ?? link.getAttribute("xlink:href");
-  if (href === null) return;
+  if (href === null) return false;
   const url = URL.parse(href, PAGE_URL);
   const inPage = url?.protocol === "javascript:" || url?.href.startsWith(`${PAGE_URL}#`);
-  link.setAttribute("target", inPage ? "_self" : "_blank");
+  const target = inPage ? "_self" : "_blank";
+  if (link.getAttribute("target") === target) return false;
+  link.setAttribute("target", target);
+  return true;
 }
 
-function sealPage(text: string, libraries: readonly string[]): SealedPage {
-  const page = new DOMParser().parseFromString(text.replace(/^\uFEFF/, ""), "text/html");
-  const elements = elementsOf(page);
-  const base = page.createElement("base");
-  base.setAttribute("href", PAGE_URL);
-  const policy = page.createElement("meta");
-  policy.setAttribute("http-equiv", "Content-Security-Policy");
-  page.head.prepend(base, policy);
+function animatesLink(element: Element): boolean {
+  const animated = element instanceof SVGElement && element.getAttribute("attributeName");
+  return /^(xlink:)?href$|^target$/i.test((animated || "").trim());
+}
+
+function elementsOf(root: Element | DocumentFragment): Element[] {
+  return [...root.querySelectorAll("*")].flatMap((element) =>
+    element instanceof HTMLTemplateElement ? [element, ...elementsOf(element.content)] : element,
+  );
+}
+
+function parsePage(text: string): Element {
+  const page = new DOMParser().parseFromString(`<!doctype html>${text}`, "text/html");
+  return document.createNodeIterator(page, NodeFilter.SHOW_ELEMENT).nextNode() as Element;
+}
+
+interface HeldPage {
+  text: string;
+  elements: Element[];
+}
+
+function holdPage(text: string, libraries: readonly string[], lead = ""): HeldPage {
+  const root = parsePage(lead + text);
+  const elements = [root, ...elementsOf(root)];
+  const nested: Element[] = [];
+  let changed = false;
   for (const element of elements) {
-    if (element.localName === "a" || element.localName === "area") holdLink(element);
-    if (element.localName === "link" && !isLibrarySheet(element, libraries)) element.remove();
+    if (element instanceof HTMLIFrameElement && element.srcdoc) {
+      const held = holdPage(element.srcdoc, libraries);
+      nested.push(...held.elements);
+      if (held.text === element.srcdoc) continue;
+      element.srcdoc = held.text;
+      changed = true;
+    } else if (element.localName === "a" || element.localName === "area") {
+      changed = holdLink(element) || changed;
+    } else if (
+      (element.localName === "link" && !isLibrarySheet(element, libraries)) ||
+      animatesLink(element)
+    ) {
+      element.remove();
+      changed = true;
+    }
   }
-  const runs = elements.some((element) => runsScript(element, libraries));
-  const styled = elements.some((element) => usesLibraryStyle(element, libraries));
-  const opens = runs ? "scripts" : styled ? "styles" : null;
-  return {
-    opens,
-    markup(opened) {
-      policy.setAttribute("content", policyOf(opened ? opens : null, libraries));
-      return page.documentElement.outerHTML;
-    },
-  };
+  if (changed && lead) for (const element of elements.slice(2, 4)) element.remove();
+  return { text: changed ? root.outerHTML : text, elements: [...elements, ...nested] };
+}
+
+function leadOf(policy: string): string {
+  const base = document.createElement("base");
+  base.setAttribute("href", PAGE_URL);
+  const meta = document.createElement("meta");
+  meta.setAttribute("http-equiv", "Content-Security-Policy");
+  meta.setAttribute("content", policy);
+  return base.outerHTML + meta.outerHTML;
+}
+
+function sealPage(text: string, libraries: readonly string[]): SealedPage | null {
+  const lead = leadOf(policyOf(null, libraries));
+  let page = text.replace(/^\uFEFF/, "");
+  for (let pass = 0; pass < HOLD_PASSES; pass++) {
+    const held = holdPage(page, libraries, lead);
+    if (held.text !== page) {
+      page = held.text;
+      continue;
+    }
+    const runs = held.elements.some((element) => runsScript(element, libraries));
+    const styled = held.elements.some((element) => usesLibraryStyle(element, libraries));
+    const opens = runs ? "scripts" : styled ? "styles" : null;
+    return {
+      opens,
+      markup: (opened) =>
+        `<!doctype html>${leadOf(policyOf(opened ? opens : null, libraries))}${page}`,
+    };
+  }
+  return null;
 }
 
 function frameOf(page: SealedPage, opened: boolean): HTMLIFrameElement {
@@ -281,16 +332,18 @@ async function textOf(blob: Blob): Promise<string | null> {
  * between Preview and Source, the exact text, and new content opens on Preview again. HTML shows in
  * a sandboxed iframe of an origin of its own, as tall as the PDF's, on white whatever the host's
  * scheme. Nothing outside the file loads, its inline styles and `data:` and `blob:` images, fonts,
- * and media do, a link to a place in the page works, and a click on any other does nothing. Its
- * scripts are off until Run scripts, shown only for a page that holds any, loads it anew with them
- * on, and with the scripts, styles, and fonts it takes from `libraries`; the button is then Stop
- * scripts, which loads it anew with them off. A page that takes only styles from `libraries` offers
- * Load styles and Remove styles instead, its scripts off throughout. Source, new content or
- * `libraries`, and a reconnection start it again unopened. The host's own page must send a
- * Content-Security-Policy whose `frame-src` is `'none'`, or `blob:` if it also shows a PDF: without
- * it, a page whose scripts run can load an outside address in its frame, with what it holds in the
- * URL. SVG shows in an `img` from a Blob's URL, revoked once it has loaded, at its natural size or
- * narrower; one that can't be shown has a note saying so.
+ * and media do, a link to a place in the page works, and a plain click on any other does nothing,
+ * though a click that asks the browser for a new tab or window opens one. Its scripts are off until
+ * Run scripts, shown only for a page that holds any, loads it anew with them on, and with the
+ * scripts, styles, and fonts it takes from `libraries`; the button is then Stop scripts, which
+ * loads it anew with them off. A page that takes only styles from `libraries` offers Load styles
+ * and Remove styles instead, its scripts off throughout. Source, new content or `libraries`, and a
+ * reconnection start it again unopened. The host's own page must send a Content-Security-Policy
+ * whose `frame-src` is `'none'`, or `blob:` if it also shows a PDF: without it, a page whose
+ * scripts run can load an outside address in its frame, with what it holds in the URL. A page that
+ * can't be held so has a note saying it can't be shown. SVG shows in an `img` from a Blob's URL,
+ * revoked once it has loaded, at its natural size or narrower; one that can't be shown has a note
+ * saying so.
  *
  * In every state, header or not, one region named `<name> content` holds what the viewer shows: the
  * scrolling region, which the invalid JSON's note describes, or the frame around a note, a page, or
@@ -330,7 +383,10 @@ export class ArtifactViewer extends LitElement {
   /** Leaves out the header, so the content shows alone; its region keeps its name. */
   declare noHeader: boolean;
   /** Renders HTML as a page in a sealed frame, and SVG as an image, beside their source; off by
-   * default, so each shows its source alone. A host that sets it sends the `frame-src` above. */
+   * default, so each shows its source alone. Set it only on a page that sends a
+   * Content-Security-Policy with `frame-src 'none'`, or `frame-src blob:` if it also shows a PDF:
+   * without it, a page whose scripts run can load an outside address in its frame, with what it
+   * holds in the URL. */
   declare preview: boolean;
   /** The addresses a rendered page may load scripts, styles, and fonts from, once a person
    * presses Run scripts or Load styles; none by default. Each is an https URL with a host and an
@@ -413,7 +469,11 @@ export class ArtifactViewer extends LitElement {
       this.#endPage();
       return;
     }
-    this.#page ??= sealPage(this.content as string, validLibraries(this.libraries));
+    if (!this.#page && !this.#broken) {
+      this.#page = sealPage(this.content as string, validLibraries(this.libraries));
+      this.#broken = !this.#page;
+    }
+    if (!this.#page) return;
     this.#pageFrame ??= frameOf(this.#page, this.#opened);
     this.#pageFrame.title = this.name || "Artifact";
   }
@@ -537,11 +597,12 @@ export class ArtifactViewer extends LitElement {
     }
   }
 
+  #unrendered(label: string) {
+    return this.#alone(this.#note("error", label, "Its source is under Source."));
+  }
+
   #svg(name: string) {
-    if (this.#broken)
-      return this.#alone(
-        this.#note("error", "This SVG can't be shown as an image.", "Its source is under Source."),
-      );
+    if (this.#broken) return this.#unrendered("This SVG can't be shown as an image.");
     return this.#alone(
       html`<img
         class="media image svg"
@@ -608,7 +669,9 @@ export class ArtifactViewer extends LitElement {
     if (content === "") return this.#alone(this.#note("empty", "This artifact is empty."));
     switch (this.#previewed) {
       case "page":
-        return this.#alone(this.#pageFrame);
+        return this.#pageFrame
+          ? this.#alone(this.#pageFrame)
+          : this.#unrendered("This page can't be shown.");
       case "svg":
         return this.#svg(name);
     }

@@ -21,12 +21,13 @@ wraps long lines in its text, source, and JSON, which every consumer sees.
 - An HTML page shows in a sandboxed frame under a policy of its own. It can't reach the host's page
   or storage, load anything from outside the file, open a window, or submit a form. Inline styles
   apply, and `data:` and `blob:` images, fonts, and media show. A link to a place in the page works,
-  and any other does nothing. It is drawn on white in a dark host too. application/xhtml+xml still
-  shows its source.
+  and a plain click on any other does nothing; a person can still open one in a new tab. It is drawn
+  on white in a dark host too. A page that can't be sealed says it can't be shown.
+  application/xhtml+xml still shows its source.
 - Run scripts shows for a page that holds scripts of its own, which are off until it is pressed. It
   loads the page anew with its inline scripts allowed, and becomes Stop scripts. New content,
   Source, and a reconnection start with scripts off. A running page can still send data out by
-  WebRTC, which Chrome gives no way to turn off.
+  WebRTC, or in the name of a host it connects to early, which Chrome gives no way to turn off.
 - `libraries` lists https addresses, such as `https://cdnjs.cloudflare.com/ajax/libs/`, that a page
   may load scripts, styles, and fonts from once Run scripts is pressed; none by default. Nothing
   else opens to a listed site, neither images nor requests, and a malformed entry is skipped. A page

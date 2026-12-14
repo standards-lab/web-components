@@ -1382,6 +1382,55 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
     });
   }
 
+  test("the policy leads the page where a parsed document's own names give way to its elements', as in Firefox", async () => {
+    const reachable = `<img src="${away}/img"><style>html { background: url("${away}/background"); }</style>`;
+    await unguarded.evaluate(`(() => {
+      const parse = DOMParser.prototype.parseFromString;
+      window.restoreParser = () => { DOMParser.prototype.parseFromString = parse; };
+      DOMParser.prototype.parseFromString = function (...given) {
+        const parsed = parse.apply(this, given);
+        for (const element of parsed.querySelectorAll("form[name], img[name], iframe[name]"))
+          Object.defineProperty(parsed, element.getAttribute("name"), { value: element });
+        return parsed;
+      };
+    })()`);
+    try {
+      for (const taken of [
+        `<form name="head"></form>`,
+        `<img name="head">`,
+        `<form name="documentElement">${reachable}</form>`,
+        `<iframe name="querySelectorAll"></iframe>`,
+        `<img name="firstElementChild"><form name="createElement"></form><img name="body">`,
+      ]) {
+        for (const run of [false, true]) {
+          await show(`${reachable}${taken}${ran}`, {}, { on: unguarded, run });
+          assert.deepEqual(heard, [], `${taken}, scripts ${run ? "on" : "off"}`);
+          assert.equal(
+            await inside("document.head.children[1].content", unguarded),
+            run ? `${POLICY}; script-src 'unsafe-inline'` : POLICY,
+            taken,
+          );
+        }
+      }
+    } finally {
+      await unguarded.evaluate("restoreParser()");
+    }
+  });
+
+  test("a form whose fields take its own names still renders, its handler offering Run scripts", async () => {
+    const fields = ["getAttributeNames", "getAttribute", "localName", "remove"]
+      .map((name) => `<input name="${name}">`)
+      .join("");
+    const view = await show(`<form onclick="1">${fields}</form>`);
+    assert.deepEqual([view.button, view.frame?.sandbox], ["Run scripts", ""]);
+    assert.equal(await inside(`document.querySelectorAll("input").length`), 4);
+  });
+
+  test("a page with nothing to hold back is given as it is written", async () => {
+    await show("<pre>\n\nafter a blank line</pre>");
+    assert.equal(await inside(`document.querySelector("pre").textContent`), "\nafter a blank line");
+  });
+
   const loads: Record<string, (url: string) => string> = {
     image: (url) => `<img src="${url}">`,
     srcset: (url) => `<img srcset="${url} 1x">`,
@@ -1433,11 +1482,43 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
     assert.deepEqual([...new Set(heard)].sort(), Object.keys(loads).sort());
   });
 
-  test("a page keeps no link element, which could open a connection the policy doesn't govern", async () => {
-    await show(
-      `<link rel="preconnect" href="${away}"><body><link rel="dns-prefetch" href="${away}">`,
-    );
-    assert.equal(await inside(`document.querySelectorAll("link").length`), 0);
+  const remade = (markup: string) =>
+    `<form><math><mtext></form><form><mglyph><style></math>${markup}`;
+
+  for (const [what, page] of [
+    ["in the page", (link) => `${link}<body>${link}`],
+    ["in a nested page", (link) => `<iframe srcdoc='${link}'></iframe>`],
+    [
+      "in a page nested twice",
+      (link) =>
+        `<iframe srcdoc="<iframe srcdoc='${link.replaceAll('"', "&amp;quot;")}'></iframe>"></iframe>`,
+    ],
+    ["that is text until the page is written out and read again", (link) => remade(link)],
+  ] as [string, (link: string) => string][]) {
+    test(`a page keeps no link element ${what}, which could open a connection the policy doesn't govern`, async () => {
+      await show(`<a href="/">x</a>${page(`<link rel="preconnect" href="${away}">`)}`);
+      const left = await inside(`(() => {
+        const within = (root) => [...root.querySelectorAll("*")].flatMap((element) =>
+          element.srcdoc
+            ? within(new DOMParser().parseFromString(element.srcdoc, "text/html"))
+            : element.localName);
+        return within(document);
+      })()`);
+      assert.ok(left.includes("a"));
+      assert.ok(!left.includes("link"), left.join());
+    });
+  }
+
+  test("a page that never reads the same twice says it can't be shown, its source still there", async () => {
+    const link = `<a href="/">x</a>`;
+    let content = link;
+    for (let i = 0; i < 12; i++) content = link + remade(content);
+    const view = await show(content);
+    assert.deepEqual([view.frame, view.button], [null, null]);
+    assert.deepEqual([view.views, view.notes], [SWITCH, ["This page can't be shown."]]);
+    await page.evaluate(`pick("Source")`);
+    assert.equal((await seen()).source, content);
+    assert.notEqual((await show("<p>next</p>")).frame, null);
   });
 
   const leaves: Record<string, (url: string) => string> = {
@@ -1505,6 +1586,22 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
       (url) =>
         `<img ${cover} usemap="#m" src="data:image/svg+xml,${encodeURIComponent(svg('width="9" height="9"'))}">` +
         `<map name="m"><area shape="default" href="${url}"></map>`,
+    ],
+    [
+      "an SVG link whose address is animated",
+      (url) =>
+        `<svg ${cover} viewBox="0 0 9 9"><a href="#x"><animate attributeName="href" values="${url}" ` +
+        `dur="1s" repeatCount="indefinite"/><rect width="9" height="9"/></a></svg>`,
+    ],
+    [
+      "an SVG link whose target is animated",
+      (url) =>
+        `<svg ${cover} viewBox="0 0 9 9"><a href="${url}"><set attributeName="target" to="_self"/>` +
+        `<rect width="9" height="9"/></a></svg>`,
+    ],
+    [
+      "a link that is text until the page is written out and read again",
+      (url) => `<a href="/"></a>${remade(`<a ${cover} href="${url}">x</a>`)}`,
     ],
     ["a ping from a link in the page", (url) => `<a ${cover} ping="${url}" href="#x">x</a>`],
     ["a form's button", (url) => `<form action="${url}"><button ${cover}>x</button></form>`],
