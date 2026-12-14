@@ -8,7 +8,7 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 
 This minor release lets the chat thread show images and clips by URL, and the artifacts a call
 saved. A consumer that gives images and clips as data and sets no `artifacts` sees the elements as
-before.
+before, except that a thread at its end now stays there as an image loads above the last item.
 
 ### Added
 
@@ -44,6 +44,8 @@ before.
 
 - A page whose Content-Security-Policy limits images or media allows `'self'` in `img-src` and
   `media-src` for URLs, and needs `data:` only while it gives the thread data.
+- `sl-chat-thread` at its end stays there as an image given as data loads, in any item. Before, only
+  an image in the last item was followed, and one above it left the thread short of its end.
 - `InputAudioPart`'s `data` is optional in the type, since a clip by URL has none. TypeScript code
   that reads `data` from a part checks for it first.
 - The repository's tooling takes eslint 10.17.0, eslint-plugin-import-x 4.20.1, prettier 3.10.3, and
