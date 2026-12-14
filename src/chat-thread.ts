@@ -2,26 +2,13 @@
 // inside one frame that scrolls when its consumer constrains its block size. The items are a
 // structural subset of Open Responses (spec 2026-04-24): messages, reasoning, function calls, and
 // their outputs, by the spec's JSON field names, so a response's output or a conversation's
-// history fits as it is; a sub-agent's result is an item of the thread's own, shaped as they are.
-// A function call's output takes two fields of the thread's own: its outcome, a label its host
-// sets, such as "Ran", "Denied", or "Refused", shown on the output's line; and its artifacts, the
-// files the call saved, each a button under the line that sends `artifact` with the item's id and
-// the artifact's name and version, shown whether or not the output is.
-// Its `actions` map an item's id to the actions a message offers, buttons at the end of its header
-// row, each press sent as `action` with the item's id and the action's name; its `captions` map an
-// item's id to a caption under each of its images, and its `clipCaptions` to one under each of its
-// audio clips; it holds no app state.
-// An image part, in a message or a function output, shows only from a base64 data URL of a PNG,
-// JPEG, GIF, or WebP image or from a URL of the page's own origin, within the thread's width and
-// 24rem tall, its aspect kept.
-// An audio part, in either, is go-ai's Open Responses client extension, `go-ai:input_audio`, and
-// shows, as the browser's native player within the thread's width, only a WAV or MP3 clip, from its
-// bytes in base64, which play from a data URL, or from a URL of the page's own origin, in a field
-// of the thread's own. An image or a clip whose URL fails to load says so in its place.
-// A page whose Content-Security-Policy limits images or media allows `'self'` in `img-src` and
-// `media-src` for the URLs, and `data:` only while it gives the thread data.
-// Content slotted as `after` follows the items inside the frame. The thread's code blocks' long
-// lines follow the reader's code-lines preference.
+// history fits as it is. The thread adds a sub-agent's result as an item, an outcome and the
+// artifacts saved as fields of a function call's output, and a URL as a field of
+// `go-ai:input_audio`, go-ai's Open Responses client extension.
+// It shows images and audio clips, with captions, from base64 data or from a URL of the page's own
+// origin. A press of a message's action sends `action`, and of an output's artifact `artifact`.
+// Content slotted as `after` follows the items inside the frame, and the code blocks' long lines
+// follow the reader's code-lines preference. The thread holds no app state.
 // See docs/internals.md
 
 import {
@@ -366,11 +353,11 @@ function natural(image: HTMLImageElement): string {
  * The `artifacts` of a function call's output show as a list under its line, a button for each,
  * with the artifact's name, its version, such as "version 2", its media type, and its size. They
  * show while the output is folded and while it is open, and with `verbose` unset, when the output's
- * line is hidden, in the output's place in the conversation, so a reader who hides the calls still
- * gets the files. A press sends `artifact`, bubbling and composed, with the item's id, undefined
- * when it has none, and the artifact's name and version. A long name wraps, the rest then on lines
- * of its own, the media type broken only after a separator. An artifact whose name, media type, or
- * size isn't non-empty text, or whose version isn't a whole number, zero or more, is skipped.
+ * line is hidden, in the output's place in the conversation. A press sends `artifact`, bubbling and
+ * composed, with the item's id, undefined when it has none, and the artifact's name and version. A
+ * long name wraps, the rest then on lines of their own, the media type broken only after a
+ * separator. An artifact whose name, media type, or size isn't non-empty text, or whose version
+ * isn't a whole number, zero or more, is skipped.
  *
  * An `input_image` part, in a message or among a function output's parts, shows as an image in its
  * place among the text, named "Image", or in an output "Image from" its call's name; it shows only
@@ -421,10 +408,10 @@ function natural(image: HTMLImageElement): string {
  * details the reader opens in it or an image that loads, and the slotted children added or grown,
  * are followed the same way: while the reader is at the frame's end, its end stays in view, and a
  * reader who scrolled up keeps their place. An image that loads in an item above the last is
- * followed so too, and for a reader who scrolled up the browser's scroll anchoring holds what they
- * read. Nothing else that grows above the last item is followed: a details the reader opens there
- * behaves natively, the summary clicked staying where it was and its content opening below it, and
- * leaves the reader short of the end. The scroll is instant, never smooth, under any motion
+ * followed so too, and a reader who scrolled up keeps their place by the browser's scroll
+ * anchoring. Nothing else that grows above the last item is followed: a details the reader opens
+ * there behaves natively, the summary clicked staying where it was and its content opening below
+ * it, and leaves the reader short of the end. The scroll is instant, never smooth, under any motion
  * preference. The thread follows only in its own frame: unconstrained, it is as tall as its content
  * and its consumer's scroll moves it, which the thread never scrolls, so a consumer that wants it
  * followed holds it to a height.

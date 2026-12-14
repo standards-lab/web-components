@@ -20,8 +20,7 @@ const media: Record<string, () => Blob> = {
   "/media/clip.wav": () => new Blob([Buffer.from(wavBase64(12), "base64")], { type: "audio/wav" }),
 };
 
-/** Serves the media a page gives by URL: /media/chart.png, 160 x 90, and /media/clip.wav, 12 s. */
-export const handler: Handler = async (request, response) => {
+const handler: Handler = async (request, response) => {
   const blob = media[request.url!.split("?")[0]]?.();
   if (!blob) return false;
   response
@@ -30,5 +29,8 @@ export const handler: Handler = async (request, response) => {
   return true;
 };
 
-/** The serve options for the repository: the root, its deps, and the media. */
+/**
+ * The serve options for the repository: the root, its deps, and the media a page gives by URL,
+ * /media/chart.png, 160 x 90, and /media/clip.wav, 12 s.
+ */
 export const served: ServeOptions = { root, deps, handler };
