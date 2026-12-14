@@ -4,6 +4,53 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-12-14
+
+This minor release lets the chat thread show images and clips by URL, and the artifacts a call
+saved. A consumer that gives images and clips as data and sets no `artifacts` sees the elements as
+before, except that a thread at its end now stays there as an image loads above the last item.
+
+### Added
+
+- `sl-chat-thread` shows an image and a clip from a URL of the page's own origin, beside the base64
+  data it takes. An `input_image` part's `image_url` may be one, and a `go-ai:input_audio` part
+  takes one in `audio_url`, a field the thread adds, which plays in place of `data`; its `format` is
+  still required. The URL may be relative or absolute. Resolved against the document's base, it must
+  be an http or https URL of the page's own origin with no credentials, and the thread skips any
+  other, such as another origin's or a `blob:` or `javascript:` URL, as it skips an unknown part.
+- An image or a clip whose URL fails to load, such as a file the server no longer has, shows "Image
+  can't be shown" or "Clip can't be played" in its place, as text, with its caption kept. The thread
+  asks for it again when the URL changes or the item shows anew. A failure moves nothing on the
+  page.
+- An image by URL reserves one line until its size arrives. A thread at its end stays there as
+  images load, in the last item or above it, and a reader who scrolled up keeps their place by the
+  browser's scroll anchoring; a browser without it moves them when an image loads above them. An
+  image given as data that comes to be given by URL, in the same part of an item with the same id,
+  stays until the new one loads. A clip given by URL in place of its data loads anew, so one that is
+  playing stops.
+- `sl-chat-thread` shows the artifacts a call saved. A `function_call_output` item takes
+  `artifacts`, a list of `{name, version, href}`, exported as `OutputArtifact`, where `version`
+  counts from 1 and `href` is a URL of the page's own origin, by the rule an image's follows. Each
+  shows as a link, such as "report.md v2", and an output's links share a line under its own, whether
+  the output is folded or open. With `verbose` unset, the output is hidden and its artifacts show
+  alone in its place. A plain press sends `artifact`, whose detail, `ArtifactDetail`, is the item's
+  id and the artifact's name and version. A host that shows the artifact itself cancels the event;
+  otherwise the browser follows the link. A press with a modifier key or the middle button is the
+  browser's own and sends nothing. A malformed artifact is skipped.
+- The specimen shows an image and a clip by URL, the same two failed, and saved artifacts folded,
+  opened, alone with `verbose` unset, with 200-character names, and skipped.
+
+### Changed
+
+- A page whose Content-Security-Policy limits images or media allows `'self'` in `img-src` and
+  `media-src` for URLs, and needs `data:` only while it gives the thread data.
+- `sl-chat-thread` at its end stays there as an image given as data loads, in any item. Before, only
+  an image in the last item was followed, and one above it left the thread short of its end.
+- `InputAudioPart`'s `data` is optional in the type, since a clip by URL has none. TypeScript code
+  that reads `data` from a part checks for it first.
+- The repository's tooling takes eslint 10.17.0, eslint-plugin-import-x 4.20.1, prettier 3.10.3, and
+  jdx/mise-action v5.6.1.
+
 ## [0.11.0] - 2026-12-11
 
 This minor release adds audio clips to the chat thread and a size limit per media type to the
@@ -389,6 +436,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.12.0]: https://github.com/standards-lab/web-components/releases/tag/v0.12.0
 [0.11.0]: https://github.com/standards-lab/web-components/releases/tag/v0.11.0
 [0.10.0]: https://github.com/standards-lab/web-components/releases/tag/v0.10.0
 [0.9.0]: https://github.com/standards-lab/web-components/releases/tag/v0.9.0

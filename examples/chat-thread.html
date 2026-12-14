@@ -451,7 +451,7 @@
           }),
         },
         {
-          label: "Images that aren't data URLs of PNG, JPEG, GIF, or WebP, skipped: an http URL, an SVG, and a text data URL",
+          label: "Images the thread skips: another origin's URL, an SVG's data URL, and a text data URL",
           build: thread({
             items: [
               {
@@ -523,6 +523,88 @@
                 { ...clip, data: "not base64" },
               ]),
             ],
+          }),
+        },
+      );
+      const served = (name) => [
+        { type: "input_image", image_url: `/media/${name}.png` },
+        { type: "go-ai:input_audio", audio_url: `/media/${name}.wav`, format: "wav" },
+      ];
+      const byURL = (id, text, ...parts) => [
+        shown(`msg_${id}_1`, "user", text, parts),
+        shown(`msg_${id}_2`, "assistant", "Here they are again.", parts),
+        {
+          type: "function_call_output",
+          id: `out_${id}`,
+          call_id: `call_${id}`,
+          output: [{ type: "input_text", text: "chart.png and harbor.wav" }, ...parts],
+        },
+      ];
+      const told = (id, caption) => new Map(["msg", "out"].map((kind) => [kind === "msg" ? `msg_${id}_1` : `out_${id}`, caption]));
+      const artifact = (name, version) => ({ name, version, href: `/media/chart.png?artifact=${encodeURIComponent(name)}&version=${version}` });
+      const saving = (id, ...artifacts) => [
+        { type: "function_call", id: `fc_${id}`, status: "completed", call_id: `call_${id}`, name: "save_artifact", arguments: JSON.stringify({ names: artifacts.map(({ name }) => name) }) },
+        { type: "function_call_output", id: `fo_${id}`, call_id: `call_${id}`, output: `{"saved":${artifacts.length}}`, outcome: "Ran", artifacts },
+      ];
+      const saved = [
+        user("Write the run's report, then chart its timings."),
+        ...saving("art_1", artifact("report.md", 2)),
+        ...saving("art_2", artifact("timings.png", 1), artifact("timings.csv", 1), artifact("errors.log", 1)),
+        assistant("msg_art_1", "The report and its chart are saved."),
+      ];
+      const longNamed = saving(
+        "art_3",
+        artifact("a-long-report-name-".repeat(11).slice(0, 197) + ".md", 2),
+        artifact("x".repeat(195) + ".docx", 1),
+        artifact("quarterly berth schedule ".repeat(9).slice(0, 195) + ".docx", 14),
+        artifact("run_01J9X4R7Q2M8ZK3T5V6W_".repeat(9).slice(0, 195) + ".json", 3),
+        artifact("report.2026.12.14.".repeat(12).slice(0, 196) + ".pdf", 1),
+      );
+      states.push(
+        {
+          label: "An image and a clip by URL in a user's message, the reply, and a function output, opened, the first and the last captioned",
+          build: opened({
+            verbose: true,
+            captions: told("url", notSent),
+            clipCaptions: told("url", notHeard),
+            items: byURL("url", "Does the recording match the chart?", ...served("chart").slice(0, 1), ...served("clip").slice(1)),
+          }),
+        },
+        {
+          label: "An image and a clip whose URLs fail, said in their place, in the same three, the first and the last captioned",
+          build: opened({
+            verbose: true,
+            captions: told("gone", notSent),
+            clipCaptions: told("gone", notHeard),
+            items: byURL("gone", "And these, whose files are gone?", ...served("gone")),
+          }),
+        },
+        {
+          label: "Saved artifacts under their outputs' lines, folded: one, and three on one line; verbose on",
+          build: thread({ items: saved, verbose: true }),
+        },
+        {
+          label: "Saved artifacts under their outputs, opened; verbose on",
+          build: opened({ items: saved, verbose: true }),
+        },
+        {
+          label: "Saved artifacts alone, the calls and their outputs hidden; verbose off",
+          build: thread({ items: saved }),
+        },
+        {
+          label: "Five artifacts with 200-character names, one unbroken, wrapping; verbose on",
+          build: thread({ items: longNamed, verbose: true }),
+        },
+        {
+          label: "Artifacts the thread skips: one with no name, one at version 0, and one whose URL is another origin's; verbose on",
+          build: thread({
+            verbose: true,
+            items: saving(
+              "art_4",
+              artifact("", 1),
+              artifact("report.md", 0),
+              { ...artifact("report.md", 2), href: "https://example.com/report.md" },
+            ),
           }),
         },
       );

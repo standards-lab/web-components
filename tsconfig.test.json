@@ -5,6 +5,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "lib": ["es2024"],
+    "allowJs": true,
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "types": ["node"],
