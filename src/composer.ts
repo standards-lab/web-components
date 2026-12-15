@@ -134,17 +134,17 @@ function queryAfter(
   text: string,
   caret: number,
 ): Query | undefined {
-  const after = text.length - caret;
+  const grown = text.length - before.length;
   const starts = startsCommand(e, caret);
-  if (starts && !query?.live) return { end: caret, live: true, crossed: after !== before.length };
+  if (starts && !query?.live) return { end: caret, live: true, crossed: caret !== grown };
   const replaced = !starts && !!e.data && text.slice(0, caret) === e.data;
   const restored = e.inputType.startsWith("history") && query?.crossed;
   if (!query || !text.startsWith(SLASH) || replaced || restored) return undefined;
-  const draft = before.length - query.end;
-  const inDraft = after < draft && caret - (e.data?.length ?? 0) > query.end;
-  if (inDraft) return query;
-  const end = text.length - Math.min(draft, after);
-  return end > 0 ? { ...query, end, crossed: query.crossed || after < draft } : undefined;
+  const shifted = query.end + grown;
+  const reaches = caret > shifted;
+  if (reaches && caret - (e.data?.length ?? 0) > query.end) return query;
+  const end = Math.max(caret, shifted);
+  return end > 0 ? { ...query, end, crossed: query.crossed || reaches } : undefined;
 }
 
 function rowsOf(value: unknown): number {
@@ -358,10 +358,9 @@ export class Composer extends LitElement {
     const open = !this.listed;
     this.#field?.focus();
     if (open) {
-      const slashed = this.#text.startsWith(SLASH);
-      const end = this.#query?.end ?? (slashed ? this.#text.length : 0);
-      const live = end > 0 && narrowed(this.#offered, this.#text.slice(1, end)).length > 0;
-      this.#query = end > 0 ? { crossed: false, ...this.#query, end, live } : undefined;
+      const query = this.#query ?? { end: this.#text.length, live: false, crossed: false };
+      const live = narrowed(this.#offered, this.#text.slice(1, query.end)).length > 0;
+      this.#query = this.#text.startsWith(SLASH) ? { ...query, live } : undefined;
       this.current = undefined;
     }
     this.listed = open;

@@ -1563,11 +1563,11 @@ describe("composer", { timeout: 60_000 }, () => {
     await home();
     await keys(typed);
   };
-  const seen = async () => {
+  const shownList = async () => {
     const { open, rows, value } = await listed();
     return { open, rows, value };
   };
-  const picked = async () => {
+  const pickCurrent = async () => {
     await enter();
     const { value, chosen } = await listed();
     return { value, chosen };
@@ -1579,24 +1579,28 @@ describe("composer", { timeout: 60_000 }, () => {
     assert.equal((await listed()).open, false);
     await left(2);
     await keys("o");
-    assert.deepEqual(await seen(), { open: true, rows: ["report", "Audit"], value: "/report" });
-    assert.deepEqual(await picked(), { value: "", chosen: ["c"] });
+    assert.deepEqual(await shownList(), {
+      open: true,
+      rows: ["report", "Audit"],
+      value: "/report",
+    });
+    assert.deepEqual(await pickCurrent(), { value: "", chosen: ["c"] });
 
     await keys("/relxease");
     await left(4);
     await backspace();
-    assert.deepEqual(await seen(), {
+    assert.deepEqual(await shownList(), {
       open: true,
       rows: ["release", "pre-release"],
       value: "/release",
     });
-    assert.deepEqual(await picked(), { value: "", chosen: ["b"] });
+    assert.deepEqual(await pickCurrent(), { value: "", chosen: ["b"] });
 
     await keys("/repot");
     await left(2);
     await backspace();
     assert.deepEqual(
-      await seen(),
+      await shownList(),
       { open: false, rows: [], value: "/reot" },
       "not up to the caret",
     );
@@ -1604,21 +1608,21 @@ describe("composer", { timeout: 60_000 }, () => {
 
   test("a / typed before a draft leaves the draft whole: it isn't matched, and a pick keeps it, wherever the caret is in the /…", async () => {
     await typedBefore("the week", "/rep");
-    assert.deepEqual(await seen(), {
+    assert.deepEqual(await shownList(), {
       open: true,
       rows: ["report", "Audit"],
       value: "/repthe week",
     });
-    assert.deepEqual(await picked(), { value: "the week", chosen: ["c"] });
+    assert.deepEqual(await pickCurrent(), { value: "the week", chosen: ["c"] });
 
     await typedBefore("the week", "/rprt");
     await left(3);
     await keys("e");
-    assert.deepEqual((await seen()).open, false);
+    assert.equal((await shownList()).open, false);
     await right(1);
     await keys("o");
-    assert.deepEqual((await seen()).rows, ["report", "Audit"]);
-    assert.deepEqual(await picked(), { value: "the week", chosen: ["c"] });
+    assert.deepEqual((await shownList()).rows, ["report", "Audit"]);
+    assert.deepEqual(await pickCurrent(), { value: "the week", chosen: ["c"] });
   });
 
   test("typing or deleting in the draft after a /… closes the list and stays in the draft, and typing in the /… again opens it", async () => {
@@ -1626,13 +1630,13 @@ describe("composer", { timeout: 60_000 }, () => {
       await typedBefore("the week", "/re");
       await end();
       await edit();
-      const { open, value } = await seen();
+      const { open, value } = await shownList();
       assert.equal(open, false);
       await home();
       await right(3);
       await keys("p");
-      assert.deepEqual((await seen()).rows, ["report", "Audit"]);
-      assert.equal((await picked()).value, value.slice(3));
+      assert.deepEqual((await shownList()).rows, ["report", "Audit"]);
+      assert.equal((await pickCurrent()).value, value.slice(3));
     }
   });
 
@@ -1649,16 +1653,20 @@ describe("composer", { timeout: 60_000 }, () => {
   test("an edit from the /… into the draft leaves the rest of the draft, and what it inserts is matched", async () => {
     await typedBefore("the week", "/re");
     await remove();
-    assert.deepEqual((await seen()).value, "/rehe week");
-    assert.deepEqual((await seen()).open, true);
-    assert.deepEqual(await picked(), { value: "he week", chosen: ["b"] });
+    assert.equal((await shownList()).value, "/rehe week");
+    assert.equal((await shownList()).open, true);
+    assert.deepEqual(await pickCurrent(), { value: "he week", chosen: ["b"] });
 
     await typedBefore("the week", "/rex");
     await left(1);
     await right(5, SHIFT);
-    await keys("p");
-    assert.deepEqual(await seen(), { open: true, rows: ["report", "Audit"], value: "/repweek" });
-    assert.deepEqual(await picked(), { value: "week", chosen: ["c"] });
+    await type("port");
+    assert.deepEqual(await shownList(), {
+      open: true,
+      rows: ["report", "Audit"],
+      value: "/reportweek",
+    });
+    assert.deepEqual(await pickCurrent(), { value: "week", chosen: ["c"] });
   });
 
   test("undoing an edit from the /… into the draft closes the list, and nothing picks or clears the draft", async () => {
@@ -1666,11 +1674,11 @@ describe("composer", { timeout: 60_000 }, () => {
     await left(1);
     await right(3, SHIFT);
     await backspace();
-    assert.equal((await seen()).open, true);
+    assert.equal((await shownList()).open, true);
     await command("undo");
-    assert.deepEqual(await seen(), { open: false, rows: [], value: "/report" });
+    assert.deepEqual(await shownList(), { open: false, rows: [], value: "/report" });
     await command("redo");
-    assert.deepEqual(await seen(), { open: false, rows: [], value: "/rrt" });
+    assert.deepEqual(await shownList(), { open: false, rows: [], value: "/rrt" });
 
     await typedBefore("port", "/re");
     await left(1);
@@ -1678,71 +1686,83 @@ describe("composer", { timeout: 60_000 }, () => {
     await remove();
     await left(1);
     await backspace();
-    assert.equal((await seen()).value, "/eort");
+    assert.equal((await shownList()).value, "/eort");
     await command("undo");
     await command("undo");
-    assert.deepEqual(await seen(), { open: false, rows: [], value: "/report" });
+    assert.deepEqual(await shownList(), { open: false, rows: [], value: "/report" });
 
     await offer({ value: "/report" });
     await home();
     await right(3, SHIFT);
     await keys("/");
-    assert.equal((await seen()).open, true);
+    assert.equal((await shownList()).open, true);
     await command("undo");
-    assert.deepEqual(await seen(), { open: false, rows: [], value: "/report" });
+    assert.deepEqual(await shownList(), { open: false, rows: [], value: "/report" });
   });
 
   test("an undo inside the /… keeps it, with the draft after it whole", async () => {
     await typedBefore("the week", "/rep");
     await left(1);
     await backspace();
-    assert.deepEqual((await seen()).value, "/rpthe week");
+    assert.equal((await shownList()).value, "/rpthe week");
     await command("undo");
-    assert.deepEqual(await seen(), {
+    assert.deepEqual(await shownList(), {
       open: true,
       rows: ["report", "Audit"],
       value: "/repthe week",
     });
-    assert.deepEqual(await picked(), { value: "the week", chosen: ["c"] });
+    assert.deepEqual(await pickCurrent(), { value: "the week", chosen: ["c"] });
+
+    await typedBefore("the week", "/report");
+    await left(4, SHIFT);
+    await backspace();
+    assert.equal((await shownList()).value, "/rethe week");
+    await command("undo");
+    assert.equal((await shownList()).value, "/reportthe week");
+    assert.deepEqual(
+      await pickCurrent(),
+      { value: "the week", chosen: ["c"] },
+      "several characters",
+    );
   });
 
   test("deleting the typed / ends it, though the draft after it starts with one, as pasting over it and setting the text do", async () => {
     await typedBefore("/re", "/");
-    assert.equal((await seen()).open, true);
+    assert.equal((await shownList()).open, true);
     await backspace();
-    assert.deepEqual(await seen(), { open: false, rows: [], value: "/re" });
+    assert.deepEqual(await shownList(), { open: false, rows: [], value: "/re" });
     await click(".offer");
-    assert.equal((await picked()).value, "", "the control matches the whole text");
+    assert.equal((await pickCurrent()).value, "", "the control matches the whole text");
 
     await offer();
     await keys("/re");
     await left(3, SHIFT);
     await command("cut");
     await keys("/");
-    assert.equal((await seen()).open, true);
+    assert.equal((await shownList()).open, true);
     await left(1, SHIFT);
     await command("paste");
-    assert.deepEqual(await seen(), { open: false, rows: [], value: "/re" });
+    assert.deepEqual(await shownList(), { open: false, rows: [], value: "/re" });
 
     await typedBefore("the week", "/re");
     await page.evaluate(`void (document.querySelector("sl-composer").value = "/report")`);
     await listed();
     await end();
     await backspace();
-    assert.deepEqual(await seen(), { open: false, rows: [], value: "/repor" });
+    assert.deepEqual(await shownList(), { open: false, rows: [], value: "/repor" });
   });
 
   test("after Escape, the command control still leaves the draft a / was typed before", async () => {
     await typedBefore("report", "/");
     await escape();
     await click(".offer");
-    assert.equal((await seen()).rows.length, 4);
-    assert.deepEqual(await picked(), { value: "report", chosen: ["a"] });
+    assert.equal((await shownList()).rows.length, 4);
+    assert.deepEqual(await pickCurrent(), { value: "report", chosen: ["a"] });
 
     await typedBefore("report", "/zz");
     await click(".offer");
-    assert.equal((await seen()).rows.length, 4, "no match lists every command");
-    assert.deepEqual(await picked(), { value: "/zzreport", chosen: ["a"] });
+    assert.equal((await shownList()).rows.length, 4, "no match lists every command");
+    assert.deepEqual(await pickCurrent(), { value: "/zzreport", chosen: ["a"] });
   });
 
   test("a click on a row picks it, and focus never leaves the field", async () => {

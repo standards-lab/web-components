@@ -243,10 +243,11 @@ each sheet is laid out as it is.
   once the list is closed, don't send the message or stop the answer.
 - Whether a / was typed first is read from the input event, its type and its data, since the text
   alone can't tell it from one that was pasted, set, or left by a deletion.
-- The composer keeps where the typed `/…` ends, not the caret, and moves it with each edit. The text
-  after the caret once an edit is done is text the edit left alone, so when that is shorter than the
-  draft, the edit reached into the draft. The end outlives Escape, so the command control opened
-  after it still leaves the draft.
+- The composer keeps where the typed `/…` ends, not the caret, and moves it with each edit by what
+  the edit added or removed. An edit leaves the text after the caret alone, so a caret past the
+  moved end tells that the edit reached into the draft, and the end goes to the caret, or stays
+  where it was when the edit also began in the draft. The end outlives Escape, so the command
+  control opened after it still leaves the draft.
 - An undo or redo doesn't say what it restored. Once an edit has crossed from the `/` text into the
   draft, either one drops the `/` text's end, so a restored draft is never taken for typed text.
 - A textarea may not take the role `combobox`, nor `aria-expanded`, so the field names its list by
