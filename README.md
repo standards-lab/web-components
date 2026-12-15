@@ -14,7 +14,7 @@ Each release is a tag, `v<version>`, of
 [standards-lab/web-components](https://github.com/standards-lab/web-components), whose tree is the
 package as `pnpm pack` builds it: `package.json`, this README, the LICENSE, and `dist/`, the build.
 The build lives only in the tag's tree, so the tag installs with no build step, and its manifest
-has no scripts. It depends on lit 3.3.3 and marked 18.4.1, and takes the foundation as a peer at
+has no scripts. It depends on lit 3.3.3 and marked 18.4.2, and takes the foundation as a peer at
 `^0.6.0` and the icons at `^0.1.0`: a consumer declares each beside the components, so the page
 and the components share one copy of each, and a restyle of the foundation's sheets by package
 name reaches the components' shadow roots too. Install all three by their tags:
