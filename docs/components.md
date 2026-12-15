@@ -404,6 +404,20 @@ shown, such as malformed XML, has a note saying so, and its source is under Sour
   name isn't non-empty text, whose version isn't a whole number of 1 or more, or whose `href` isn't
   such a URL, is skipped.
 
+  A `compaction` item, `{type, id?, summary?, tokens_before?, tokens_after?}`, which the thread adds
+  to Open Responses, marks the place in the conversation before which the model reads a summary in
+  place of the messages, while the thread still shows them all. It shows in either mode as a line
+  across the thread, "Earlier messages summarized". `tokens_before` and `tokens_after` are the
+  host's estimates of the tokens the model read before and after, each a whole number of 0 or more.
+  With both, the line shows them in the compact form of the browser's locale, "96k → 18k tokens",
+  which assistive technology reads as "96k to 18k tokens"; with one or neither, it shows none. A
+  narrow line breaks between the values and never inside one. `summary` is Markdown, rendered as a
+  reply's is, so text a model wrote brings no HTML of its own, and it sits behind the line in a
+  native details, closed at first, that stays as the reader left it while the item keeps its `id`.
+  With no summary, or a blank one, the line stands alone, with nothing to expand. An item whose `id`
+  or `summary` isn't text where given, or whose estimate isn't such a number where given, is
+  skipped.
+
   The module exports its item types, `OutputArtifact`, `ItemAction`, `ActionDetail`, and
   `ArtifactDetail`. The thread holds no application state and binds no key. The module imports
   `./markdown.js`, so its page maps marked too.

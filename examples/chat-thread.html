@@ -608,6 +608,72 @@
           }),
         },
       );
+      const compaction = (fields) => ({ type: "compaction", tokens_before: 96_400, tokens_after: 18_200, ...fields });
+      const around = (...compactions) => [
+        user("Which berths are free this week?"),
+        assistant("msg_cmp_1", "Berth 7 is free from Thursday."),
+        ...compactions,
+        user("Book berth 7 for Friday."),
+        assistant("msg_cmp_2", "Berth 7 is booked for Friday."),
+      ];
+      const turn = (number, asked, answered) => [user(asked), assistant(`msg_turn_${number}`, answered)];
+      const brief = [
+        "## What was settled",
+        "",
+        "- `berth-4` is booked through Friday",
+        "- `berth-7` is free from **Thursday**",
+        "",
+        "The person wants a berth for a week, and prefers the north quay.",
+      ].join("\n");
+      const lengthy = Array.from({ length: 300 }, (_, line) =>
+        line % 10 === 0 ? `## Day ${line / 10 + 1}` : `- Berth ${line % 10}: booked until ${8 + (line % 10)}:00, then free`,
+      ).join("\n");
+      const word = "x".repeat(200);
+      states.push(
+        {
+          label: "Compactions: the line with its estimates, with none, and with no summary",
+          build: thread({
+            items: around(
+              compaction({ id: "cmp_1", summary: brief }),
+              compaction({ id: "cmp_2", summary: brief, tokens_before: undefined, tokens_after: undefined }),
+              compaction({ id: "cmp_3" }),
+              compaction({ id: "cmp_4", tokens_before: undefined, tokens_after: undefined }),
+            ),
+          }),
+        },
+        {
+          label: "A compaction's summary, opened",
+          build: opened({ items: around(compaction({ id: "cmp_5", summary: brief })) }),
+        },
+        {
+          label: "A compaction's summary of 300 lines, opened",
+          build: opened({ items: around(compaction({ id: "cmp_6", summary: lengthy })) }),
+        },
+        {
+          label: "A 200-character word in a compaction's summary, opened, and in a message",
+          build: opened({
+            items: [
+              user(`Check ${word}`),
+              compaction({ id: "cmp_7", summary: `The token read ${word}, unbroken.\n\n- ${word}` }),
+              assistant("msg_cmp_3", `The token is ${word}.`),
+            ],
+          }),
+        },
+        {
+          label: "Three compactions in one thread",
+          build: thread({
+            items: [
+              ...turn(1, "Which berths are free this week?", "Berth 7 is free from Thursday."),
+              compaction({ id: "cmp_8", summary: brief }),
+              ...turn(2, "Book berth 7 for Friday.", "Berth 7 is booked for Friday."),
+              compaction({ id: "cmp_9", summary: brief, tokens_before: 128_000, tokens_after: 9_640 }),
+              ...turn(3, "And berth 4?", "Berth 4 is booked through Friday."),
+              compaction({ id: "cmp_10", summary: brief, tokens_before: 1_204_000, tokens_after: 31_000 }),
+              user("Hold it from Saturday."),
+            ],
+          }),
+        },
+      );
       specimens(states, {
         label: "Focused by Tab: the scrolling frame",
         build: thread({ items: long, className: "held" }),
@@ -629,7 +695,7 @@
   <body>
     <main class="unframed">
       <h1>Chat thread</h1>
-      <p><code>sl-chat-thread</code>, a conversation's items in order, in each of its states, with verbose off and on, with item actions as words and as glyphs, and with images and audio clips and their captions.</p>
+      <p><code>sl-chat-thread</code>, a conversation's items in order, in each of its states, with verbose off and on, with item actions as words and as glyphs, with images and audio clips and their captions, with saved artifacts, and with compactions.</p>
 
       <section id="states">
         <h2>States</h2>

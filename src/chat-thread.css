@@ -2,7 +2,8 @@
  * The chat thread's shadow-root sheet: the utilities' scrolling frame around the bare list of items
  * and the slotted children after it, each message's place and label row, its actions at the row's
  * end, glyph buttons and quiet text buttons kept together, a verbose item's and a sub-agent
- * result's line, a function output's outcome held to its line and its saved artifacts' links, an
+ * result's line, a compaction's line across the thread and its summary set in from the messages, a
+ * function output's outcome held to its line and its saved artifacts' links, an
  * image held to the thread's width and 24rem tall and a clip's player to the width, each over its
  * caption's reserved line, the room a URL that loads or fails takes, a refusal's and a result
  * error's mark, and the streaming indicator's dot, which the motion sheet's pulse runs.
@@ -81,8 +82,13 @@ summary,
   overflow-wrap: anywhere;
 }
 .summary-text::before,
-.outcome::before {
+.outcome::before,
+.estimates::before {
   content: "·\a0" / "";
+  color: var(--fg-3);
+}
+.reduced::before {
+  content: "→\a0" / "to\a0";
   color: var(--fg-3);
 }
 .role,
@@ -91,7 +97,8 @@ summary,
 }
 .kind,
 .status,
-.outcome {
+.outcome,
+.estimates {
   display: inline-block;
 }
 .function_call_output .outcome {
@@ -192,6 +199,24 @@ details[open] + .artifacts {
 }
 .result > .content > * + * {
   margin-block-start: var(--space-s);
+}
+.compaction > .line,
+.compaction summary {
+  overflow-x: clip;
+}
+.compaction > .line::after,
+.compaction summary::after {
+  content: "";
+  display: inline-block;
+  inline-size: 100%;
+  margin-inline: var(--space-xs) calc(-100% - var(--space-xs));
+  border-block-start: var(--line-s) solid var(--border);
+  vertical-align: middle;
+}
+.compaction .content {
+  padding-inline-start: var(--space-s);
+  border-inline-start: var(--line-m) solid var(--border-2);
+  color: var(--fg-2);
 }
 .empty-thread {
   padding: var(--space-xs) var(--space-s);
