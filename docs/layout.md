@@ -260,6 +260,15 @@ layout each one promises.
   width, its name cut with an ellipsis, and the chips wrap between them. A refusal's name is an
   inline block held to the line and cut the same way, and its reason flows after it, each media
   type and size whole.
+- The list of commands is a manual popover, so no scrolling or clipping ancestor cuts it, anchored
+  to the field's row: its block end to the row's top, its sides to the row's. It covers the strip of
+  chips, so a short viewport keeps that room for rows. Every row is two lines tall, with a
+  description or without, and the list is five and a half, the half showing that it scrolls.
+- The list's other bound is the height from the visual viewport's top to the row, measured as the
+  list opens, on each change, and as either viewport resizes or scrolls: an on-screen keyboard
+  shrinks the visual viewport alone, and CSS has no length for it.
+- A row's name and source share its first line; where both don't fit, the source gives way faster
+  than the name, and each is cut with an ellipsis.
 
 ## Call decisions
 

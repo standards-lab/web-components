@@ -2,6 +2,10 @@
 // stop control replaces while the app is busy. It binds no key: Enter, Shift+Enter, and Escape
 // belong to the app, so the field does only what a native textarea does, and an app that sends on
 // a key calls send(), the one implementation of the send rules, which the send control calls too.
+// Given `commands`, it offers them in a list over what is above the field, opened by a / typed as
+// the first character or by a control beside the field. Only while the list is open does the
+// composer handle keys, the arrows, Enter, Tab, and Escape, and no listener on the element hears
+// the ones it used. The command picked shows as a removable chip and is sent with the text.
 // While `accept` names a media type, it takes files of those types as attachments, through an
 // attach control's file picker or pasted into the field, shown as a strip of named chips above the
 // field, each removable, and sent with the text; a file of another type, past `maxFiles`, or larger
@@ -9,7 +13,7 @@
 // with its reason shown beside the strip.
 // See docs/internals.md
 
-import { html, LitElement, nothing, type PropertyDeclarations } from "lit";
+import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -21,6 +25,7 @@ import glyphButton from "@standards-lab/web-foundation/glyph-button.css" with { 
 import utilities from "@standards-lab/web-foundation/utilities.css" with { type: "css" };
 import { define, emit } from "@standards-lab/web-foundation/dom.js";
 import { formatBytes } from "@standards-lab/web-foundation/format.js";
+import commandPalette from "@standards-lab/web-icons/octicon/command-palette-16";
 import paperclip from "@standards-lab/web-icons/octicon/paperclip-16";
 import x from "@standards-lab/web-icons/octicon/x-16";
 import styles from "./composer.css" with { type: "css" };
@@ -28,16 +33,31 @@ import styles from "./composer.css" with { type: "css" };
 /** The tag the element defines. */
 export const tagName = "sl-composer";
 
-/** `send`'s detail: the field's text, as typed, and the attached files, in order. */
+/** A command the composer offers: its short name, and where it comes from and what it does. */
+export interface Command {
+  /** What tells it apart from the others; a later command with the same id isn't offered. */
+  id: string;
+  name: string;
+  source?: string;
+  description?: string;
+}
+
+/** `send`'s detail: the text as typed, the attached files in order, and the one chosen command. */
 export interface SendDetail {
   text: string;
   files: File[];
+  chosen: Command[];
 }
+
+/** `commands-open`'s detail: empty. */
+export type CommandsOpenDetail = Record<string, never>;
 
 /** `stop`'s detail: empty. */
 export type StopDetail = Record<string, never>;
 
 const MAX_ROWS = 8;
+
+const SLASH = "/";
 
 type Refusal = { file: File } & (
   { reason: "type" | "count" } | { reason: "size"; largest: number }
@@ -69,6 +89,40 @@ function largestOf(sizes: unknown, otherwise: unknown, file: File): number {
     .filter(([pattern]) => matches(pattern, file));
   const entry = matching.find(([pattern]) => !pattern.endsWith("/*")) ?? matching[0];
   return limit(entry ? entry[1] : otherwise, false);
+}
+
+function isCommand(value: unknown): value is Command {
+  const { id, name, source, description } = (value ?? {}) as Record<string, unknown>;
+  return (
+    [id, name].every((text) => typeof text === "string" && text.trim() !== "") &&
+    [source, description].every((text) => text === undefined || typeof text === "string")
+  );
+}
+
+function commandsOf(value: unknown): Command[] {
+  const commands = new Map<string, Command>();
+  for (const command of Array.isArray(value) ? value.filter(isCommand) : []) {
+    if (!commands.has(command.id)) commands.set(command.id, command);
+  }
+  return [...commands.values()];
+}
+
+function matching(commands: readonly Command[], query: string): Command[] {
+  const sought = query.toLowerCase();
+  const has = (text: string | undefined) => (text ?? "").toLowerCase().includes(sought);
+  return [
+    ...commands.filter(({ name }) => has(name)),
+    ...commands.filter(({ name, description }) => !has(name) && has(description)),
+  ];
+}
+
+function startsCommand(e: InputEvent, caret: number): boolean {
+  return (
+    e.inputType.startsWith("insert") &&
+    !["insertFromPaste", "insertFromDrop"].includes(e.inputType) &&
+    (e.data ?? "").startsWith(SLASH) &&
+    caret === e.data?.length
+  );
 }
 
 function rowsOf(value: unknown): number {
@@ -116,10 +170,35 @@ function rowsOf(value: unknown): number {
  * never make text sendable alone. `files` is the attached files, which the app reads or sets, such
  * as to restore them with a draft.
  *
+ * Commands are offered while `commands`, a list of `Command`s, holds one; an entry with no id or
+ * name is left out. With none, the default, the composer shows as without commands. A control, a
+ * glyph button named "Choose a command", before the field, and a / typed as the field's first
+ * character each open a list of them over what is above the field, moving nothing, as wide as the
+ * composer, about five rows tall, scrolling inside, and never taller than what is visible above the
+ * field, so a host keeps room there. A row shows the command's name, its `source` at the row's end,
+ * and its `description`, each cut to one line. The text from the / to the caret narrows the list,
+ * ignoring case, to the commands whose names hold it, then those whose descriptions do; with none
+ * the list closes and the text stays, as does text that was pasted or set. Opened by the control
+ * over other text, the list holds every command, and typing anything but a first / closes it.
+ * `commands-open` goes out each time the list opens, so the app can read its commands again;
+ * setting `commands` while the list is open keeps the current row while its command is there.
+ *
+ * While the list is open, focus stays in the field, the up and down arrows move the current row,
+ * Enter or Tab picks it, as a click on any row does, and Escape closes the list. Those keys, and
+ * the repeats of one held down, reach no listener on the composer or above it, but for a capturing
+ * one above it. A key pressed with a modifier or while an input method composes is left alone, as
+ * is every key while the list is closed. A pick removes the / and what follows it to the caret and
+ * shows the command as a chip before the files', in place of any before it. `chosen` is the chosen
+ * command as a list of at most one, which the app reads or sets. A chosen command can be sent with
+ * no text, and while busy one can be picked for the next message. `send` carries it, and sending
+ * clears it. The list is a listbox the field controls, its current row the field's active
+ * descendant, and a status region tells the count of commands and the pick.
+ *
  * Focus never rests on a disabled control: when the button turns disabled while it holds focus,
  * as stop activated with the field empty becomes send once the app clears busy, focus moves to the
  * field, where the reader writes next. Removing a chip moves focus to the next chip's remove
- * control, or the previous one's when it was the last, or the field when it was the only one.
+ * control, or the previous one's when it was the last, or the field when it was the only one, and
+ * removing the command's chip moves it to the field.
  */
 export class Composer extends LitElement {
   static styles = [reset, elements, utilities, glyphButton, styles];
@@ -137,6 +216,11 @@ export class Composer extends LitElement {
     maxFileSize: { type: Number, attribute: "max-file-size" },
     maxFileSizes: { attribute: false },
     files: { attribute: false },
+    commands: { attribute: false },
+    chosen: { attribute: false },
+    listed: { state: true },
+    current: { state: true },
+    told: { state: true },
     refusals: { state: true },
     held: { state: true },
   } satisfies PropertyDeclarations;
@@ -165,10 +249,23 @@ export class Composer extends LitElement {
   declare maxFileSizes: Readonly<Record<string, number>> | undefined;
   /** The attached files, in order; attaching and removing update it, and setting it sets them. */
   declare files: readonly File[];
+  /** The commands offered, in order; none by default. */
+  declare commands: readonly Command[];
+  /** The chosen command, a list of at most one; picking, removing, and setting it update it. */
+  declare chosen: readonly Command[];
+  declare private listed: boolean;
+  declare private current: string | undefined;
+  declare private told: string;
   declare private refusals: readonly Refusal[];
   declare private held: number | undefined;
   #told = 0;
   #telling: Promise<void> = Promise.resolve();
+  #offered: Command[] = [];
+  #found: Command[] = [];
+  #text = "";
+  #typed = 0;
+  #opened: AbortController | undefined;
+  #used: string | undefined;
 
   constructor() {
     super();
@@ -184,8 +281,21 @@ export class Composer extends LitElement {
     this.maxFileSize = undefined;
     this.maxFileSizes = undefined;
     this.files = [];
+    this.commands = [];
+    this.chosen = [];
+    this.listed = false;
+    this.current = undefined;
+    this.told = "";
     this.refusals = [];
     this.held = undefined;
+    this.addEventListener("keydown", this.#keydown, { capture: true });
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.listed = false;
+    this.#opened?.abort();
+    this.#opened = undefined;
   }
 
   get #field(): HTMLTextAreaElement | null {
@@ -193,15 +303,133 @@ export class Composer extends LitElement {
   }
 
   get #sendable(): boolean {
-    return !this.disabled && !this.busy && (this.value ?? "").trim() !== "";
+    const filled = (this.value ?? "").trim() !== "" || commandsOf(this.chosen).length > 0;
+    return !this.disabled && !this.busy && filled;
   }
 
   get #attaching(): boolean {
     return !this.disabled && typesOf(this.accept).length > 0;
   }
 
-  #input(e: Event): void {
-    this.value = (e.target as HTMLTextAreaElement).value;
+  #input(e: InputEvent): void {
+    const field = e.target as HTMLTextAreaElement;
+    const caret = field.selectionEnd;
+    this.value = this.#text = field.value;
+    if (!this.value.startsWith(SLASH)) this.#typed = 0;
+    else if (this.#typed || startsCommand(e, caret)) this.#typed = Math.max(caret, 1);
+    this.current = undefined;
+    this.listed = this.#typed > 0;
+  }
+
+  #toggle(): void {
+    const open = !this.listed;
+    this.#field?.focus();
+    if (open) {
+      const typed = this.#text.startsWith(SLASH) ? this.#text.length : 0;
+      const matched = matching(this.#offered, this.#text.slice(1)).length > 0;
+      this.#typed = matched ? typed : 0;
+      this.current = undefined;
+    }
+    this.listed = open;
+  }
+
+  #close(): void {
+    this.#typed = 0;
+    this.listed = false;
+  }
+
+  #choose(command: Command | undefined): void {
+    if (!command) return;
+    const field = this.#field;
+    const typed = this.#typed;
+    this.#close();
+    this.chosen = [command];
+    this.told = `${command.name} chosen`;
+    field?.focus();
+    if (!typed) return;
+    this.value = this.#text = this.#text.slice(typed);
+    void this.updateComplete.then(() => field?.setSelectionRange(0, 0));
+  }
+
+  async #unchoose(): Promise<void> {
+    this.chosen = [];
+    this.told = "";
+    await this.updateComplete;
+    this.#field?.focus();
+  }
+
+  #move(step: number): void {
+    const { length } = this.#found;
+    const at = this.#found.findIndex(({ id }) => id === this.current);
+    this.current = this.#found[(at + step + length) % length]?.id;
+  }
+
+  #keydown(e: KeyboardEvent): void {
+    if (e.composedPath()[0] !== this.#field || e.isComposing || e.keyCode === 229) return;
+    if (!e.repeat) this.#used = undefined;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (!this.listed && this.#used !== e.key) return;
+    switch (e.key) {
+      case "ArrowDown":
+      case "ArrowUp":
+        this.#move(e.key === "ArrowDown" ? 1 : -1);
+        break;
+      case "Enter":
+      case "Tab":
+        this.#used = e.key;
+        if (!e.repeat) this.#choose(this.#found.find(({ id }) => id === this.current));
+        break;
+      case "Escape":
+        this.#used = e.key;
+        if (!e.repeat) this.#close();
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+
+  #keepFocus(e: MouseEvent): void {
+    e.preventDefault();
+  }
+
+  #fit(): boolean {
+    const list = this.renderRoot.querySelector<HTMLElement>(".commands");
+    const row = this.renderRoot.querySelector(".composer");
+    if (!list || !row) return false;
+    const above = row.getBoundingClientRect().top - (visualViewport?.offsetTop ?? 0);
+    const room = `${Math.max(above, 0)}px`;
+    if (list.style.getPropertyValue("--room") === room) return false;
+    list.style.setProperty("--room", room);
+    return true;
+  }
+
+  #reveal(): void {
+    const list = this.renderRoot.querySelector<HTMLElement>(".commands");
+    const current = list?.querySelector<HTMLElement>("[aria-selected=true]");
+    if (!list || !current) return;
+    const { offsetTop: top, offsetHeight: height } = current;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (top + height > list.scrollTop + list.clientHeight) {
+      list.scrollTop = Math.min(top, top + height - list.clientHeight);
+    }
+  }
+
+  #show(): void {
+    const list = this.renderRoot.querySelector<HTMLElement>(".commands");
+    const hint = this.renderRoot.querySelector<HTMLElement>("#commands-hint");
+    if (hint?.matches(":popover-open")) hint.hidePopover();
+    list?.showPopover();
+    this.#opened = new AbortController();
+    const { signal } = this.#opened;
+    const fit = () => {
+      if (this.#fit()) this.#reveal();
+    };
+    visualViewport?.addEventListener("resize", fit, { signal });
+    visualViewport?.addEventListener("scroll", fit, { signal });
+    window.addEventListener("resize", fit, { signal });
+    window.addEventListener("scroll", fit, { signal, capture: true, passive: true });
   }
 
   #attach(files: File[]): void {
@@ -268,22 +496,26 @@ export class Composer extends LitElement {
     files.splice(index, 1);
     this.files = files;
     await this.updateComplete;
-    const removes = this.renderRoot.querySelectorAll<HTMLButtonElement>(".remove");
+    const removes = this.renderRoot.querySelectorAll<HTMLButtonElement>(".file > .remove");
     (removes[Math.min(index, removes.length - 1)] ?? this.#field)?.focus();
   }
 
   /**
-   * Does what activating send does: clears the field and the attachments, sends `send` with the
-   * text and the files, refocuses.
+   * Does what activating send does: clears the field, the attachments, and the chosen command,
+   * sends `send` with the text, the files, and the command, refocuses.
    */
   send(): void {
     if (!this.#sendable) return;
     const text = this.value;
     const files = [...(this.files ?? [])];
+    const chosen = commandsOf(this.chosen).slice(0, 1);
+    this.#close();
     this.value = "";
     this.files = [];
+    this.chosen = [];
+    this.told = "";
     this.#tell([]);
-    emit<SendDetail>(this, "send", { text, files });
+    emit<SendDetail>(this, "send", { text, files, chosen });
     this.#field?.focus();
   }
 
@@ -291,7 +523,42 @@ export class Composer extends LitElement {
     if (this.busy && !this.disabled) emit<StopDetail>(this, "stop", {});
   }
 
-  protected override updated() {
+  protected override willUpdate(changed: PropertyValues): void {
+    if (changed.has("chosen")) {
+      const chosen = commandsOf(this.chosen).slice(0, 1);
+      if (chosen.length !== this.chosen?.length) this.chosen = chosen;
+    }
+    if ((this.value ?? "") !== this.#text) {
+      this.#text = this.value ?? "";
+      this.#close();
+    }
+    if (changed.has("commands")) {
+      this.#offered = commandsOf(this.commands);
+      if (this.#typed && this.shadowRoot?.activeElement === this.#field) this.listed = true;
+    }
+    if (!this.listed) return;
+    this.told = "";
+    this.#found = matching(this.#offered, this.#text.slice(1, this.#typed || 1));
+    if (this.disabled || this.#found.length === 0) this.listed = false;
+    else if (!this.#found.some(({ id }) => id === this.current)) this.current = this.#found[0].id;
+  }
+
+  protected override updated(changed: PropertyValues) {
+    if (this.listed && !this.#opened) {
+      this.#show();
+      this.#fit();
+      this.#reveal();
+      emit<CommandsOpenDetail>(this, "commands-open", {});
+    } else if (!this.listed && this.#opened) {
+      this.renderRoot.querySelector<HTMLElement>(".commands")?.hidePopover();
+      this.#opened.abort();
+      this.#opened = undefined;
+    } else if (
+      this.listed &&
+      (this.#fit() || ["value", "current", "commands"].some((name) => changed.has(name)))
+    ) {
+      this.#reveal();
+    }
     const button = this.renderRoot.querySelector<HTMLButtonElement>(".action");
     if (button?.disabled && this.shadowRoot?.activeElement === button) this.#field?.focus();
   }
@@ -312,32 +579,55 @@ export class Composer extends LitElement {
     }
   }
 
-  #attachments() {
+  #strip() {
+    const [command] = commandsOf(this.chosen);
+    const files = typesOf(this.accept).length === 0 ? [] : (this.files ?? []);
+    if (!command && files.length === 0) return nothing;
+    const label = !command ? "Attachments" : files.length ? "Command and attachments" : "Command";
+    return html`<ul class="attachments list-bare" aria-label=${label}>
+      ${
+        command
+          ? html`<li class="attachment command">
+            <span
+              class="name text-truncate"
+              title=${command.source ? `${command.name}, ${command.source}` : command.name}
+              >${SLASH}${command.name}</span
+            >
+            <button
+              type="button"
+              class="glyph-button remove"
+              aria-label="Remove ${command.name}"
+              ?disabled=${this.disabled}
+              @click=${this.#unchoose}
+            >
+              ${unsafeHTML(x)}
+            </button>
+          </li>`
+          : nothing
+      }
+      ${repeat(
+        files,
+        (file) => file,
+        (file, index) => html`<li class="attachment file">
+          <span class="name text-truncate" title=${file.name}>${file.name}</span>
+          <button
+            type="button"
+            class="glyph-button remove"
+            aria-label="Remove ${file.name}"
+            ?disabled=${this.disabled}
+            @click=${() => this.#remove(index)}
+          >
+            ${unsafeHTML(x)}
+          </button>
+        </li>`,
+      )}
+    </ul>`;
+  }
+
+  #refusals() {
     if (typesOf(this.accept).length === 0) return nothing;
-    const files = this.files ?? [];
     const refusals = this.refusals ?? [];
-    return html`${
-      files.length
-        ? html`<ul class="attachments list-bare" aria-label="Attachments">
-          ${repeat(
-            files,
-            (file) => file,
-            (file, index) => html`<li class="attachment">
-              <span class="name text-truncate" title=${file.name}>${file.name}</span>
-              <button
-                type="button"
-                class="glyph-button remove"
-                aria-label="Remove ${file.name}"
-                ?disabled=${this.disabled}
-                @click=${() => this.#remove(index)}
-              >
-                ${unsafeHTML(x)}
-              </button>
-            </li>`,
-          )}
-        </ul>`
-        : nothing
-    }<div
+    return html`<div
       class="refusals"
       role="status"
       style=${styleMap({ "min-block-size": this.held === undefined ? undefined : `${this.held}px` })}
@@ -353,6 +643,82 @@ export class Composer extends LitElement {
         </ul>`
         : nothing
     }</div>`;
+  }
+
+  #row(command: Command) {
+    const { id, name, source, description } = command;
+    const current = id === this.current;
+    return html`<div
+      class="row"
+      role="option"
+      id=${this.#rowId(id)}
+      aria-selected=${current ? "true" : "false"}
+      aria-label=${source ? `${name}, ${source}` : name}
+      aria-description=${description || nothing}
+      @click=${() => this.#choose(command)}
+    >
+      <span class="head">
+        <span class="name text-truncate" title=${name}>${name}</span>
+        ${
+          source
+            ? html`<span class="source text-truncate text-quiet-s" title=${source}>${source}</span>`
+            : nothing
+        }
+      </span>
+      ${
+        description
+          ? html`<span class="text-truncate text-quiet-s" title=${description}>${description}</span>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  #rowId(id: string | undefined): string {
+    return `command-${this.#offered.findIndex((command) => command.id === id)}`;
+  }
+
+  #list() {
+    if (this.#offered.length === 0) return nothing;
+    const found = this.listed ? this.#found : [];
+    const count = `${found.length} ${found.length === 1 ? "command" : "commands"}`;
+    return html`<div
+        class="commands"
+        id="commands"
+        role="listbox"
+        aria-label="Commands"
+        popover="manual"
+        tabindex="-1"
+        @mousedown=${this.#keepFocus}
+      >
+        ${repeat(
+          found,
+          ({ id }) => id,
+          (command) => this.#row(command),
+        )}
+      </div>
+      <p class="visually-hidden told" role="status">${this.listed ? count : this.told}</p>`;
+  }
+
+  #commandControl() {
+    if (this.#offered.length === 0) return nothing;
+    return html`<button
+        type="button"
+        class="glyph-button offer"
+        aria-label="Choose a command"
+        aria-haspopup="listbox"
+        aria-expanded=${this.listed ? "true" : "false"}
+        aria-controls="commands"
+        interestfor="commands-hint"
+        aria-description=""
+        ?disabled=${this.disabled}
+        @mousedown=${this.#keepFocus}
+        @click=${this.#toggle}
+      >
+        ${unsafeHTML(commandPalette)}
+      </button>
+      <div id="commands-hint" class="glyph-hint" popover="hint" aria-hidden="true">
+        Choose a command
+      </div>`;
   }
 
   #attachControl() {
@@ -383,15 +749,16 @@ export class Composer extends LitElement {
   render() {
     const busy = this.busy;
     const described = (this.description ?? "") !== "";
+    const offers = this.#offered.length > 0;
     return html`<label class="visually-hidden" for="field">${this.label}</label>
       ${
         described
           ? html`<span class="visually-hidden" id="description">${this.description}</span>`
           : nothing
       }
-      ${this.#attachments()}
+      ${this.#strip()}${this.#refusals()}
       <div class="composer">
-        ${this.#attachControl()}
+        ${this.#attachControl()}${this.#commandControl()}
         <textarea
           id="field"
           rows="1"
@@ -399,9 +766,14 @@ export class Composer extends LitElement {
           .value=${live(this.value ?? "")}
           placeholder=${this.placeholder ?? ""}
           aria-describedby=${described ? "description" : nothing}
+          aria-autocomplete=${offers ? "list" : nothing}
+          aria-haspopup=${offers ? "listbox" : nothing}
+          aria-controls=${offers ? "commands" : nothing}
+          aria-activedescendant=${this.listed ? this.#rowId(this.current) : nothing}
           ?disabled=${this.disabled}
           @input=${this.#input}
           @paste=${this.#paste}
+          @blur=${() => (this.listed = false)}
         ></textarea>
         <button
           type="button"
@@ -412,7 +784,8 @@ export class Composer extends LitElement {
           <span aria-hidden=${busy ? "true" : nothing}>Send</span>
           <span aria-hidden=${busy ? nothing : "true"}>Stop</span>
         </button>
-      </div>`;
+      </div>
+      ${this.#list()}`;
   }
 }
 

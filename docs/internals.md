@@ -236,6 +236,19 @@ each sheet is laid out as it is.
   announcement. A refusal that follows a shown one empties the region for a frame, held at its
   height, then fills it, so a screen reader announces the refusal even when its text repeats, and
   nothing below moves. `updateComplete` waits for the fill.
+- The list's keys are handled in a capturing listener the constructor puts on the host, so it runs
+  before any listener a page adds there, and it stops the event. A bubbling listener in the shadow
+  root would come after a page's capturing one.
+- The key that picks or closes is remembered until its next fresh press, so its repeats, which come
+  once the list is closed, don't send the message or stop the answer.
+- Whether a / was typed first is read from the input event, its type and its data, since the text
+  alone can't tell it from one that was pasted, set, or left by a deletion.
+- A textarea may not take the role `combobox`, nor `aria-expanded`, so the field names its list by
+  `aria-controls` and its current row by `aria-activedescendant`, and the status tells the count.
+- A press on the command control or a row prevents the mousedown's default, so the field keeps
+  focus; the list closes when the field loses it.
+- A row's id counts the commands offered, not the rows shown, so narrowing the list to another
+  first row changes `aria-activedescendant`, and a screen reader says the new row.
 
 ## Document list
 

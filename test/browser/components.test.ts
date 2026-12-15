@@ -1647,8 +1647,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        38,
-        `${profile}: seventeen states twice, the three fits, and the focus state`,
+        46,
+        `${profile}: twenty-one states twice, the three fits, and the focus state`,
       );
       assert.equal(
         shown.filter(({ scrolls }) => scrolls).length,

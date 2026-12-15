@@ -18,6 +18,7 @@
           "@lit/reactive-element/": "/deps/@lit/reactive-element/",
           "marked": "/deps/marked/lib/marked.esm.js",
           "@standards-lab/web-foundation/": "/deps/@standards-lab/web-foundation/dist/",
+          "@standards-lab/web-icons/octicon/command-palette-16": "/deps/@standards-lab/web-icons/dist/octicon/command-palette-16.js",
           "@standards-lab/web-icons/octicon/paperclip-16": "/deps/@standards-lab/web-icons/dist/octicon/paperclip-16.js",
           "@standards-lab/web-icons/octicon/x-16": "/deps/@standards-lab/web-icons/dist/octicon/x-16.js"
         }
@@ -64,6 +65,24 @@
         return element;
       };
       const longName = (i) => `${i}-${"run-01J9X4R7Q2M8ZK3T5V6W-stage-timing-chart-".repeat(5).slice(0, 195)}.png`;
+      const longCommand = {
+        id: "long",
+        name: "summarize-every-stage-of-a-run-and-compare-it-with-the-last-one-",
+        source: "shared-team-commands-for-release-engineering-and-its-run-reports",
+        description: "Reads each stage's timing and artifacts, then writes what changed. ".repeat(16).slice(0, 1024),
+      };
+      const commands = [
+        { id: "review", name: "review", source: "checks", description: "Reads the change and lists what to fix" },
+        longCommand,
+        { id: "release-notes", name: "release-notes", source: "writing", description: "Drafts the notes from the merged work" },
+        { id: "status", name: "status" },
+        ...Array.from({ length: 96 }, (_, i) => ({
+          id: `run-${i + 1}`,
+          name: `run-report-${i + 1}`,
+          source: "reports",
+          description: `Summarizes run ${i + 1}, stage by stage`,
+        })),
+      ];
       specimens(
         [
           { label: "Empty: send disabled", build: composer({}) },
@@ -125,6 +144,22 @@
             ),
           },
           { label: "Disabled with an attachment", build: attached([["timing-chart.png"]], { disabled: true }) },
+          {
+            label: "A hundred commands offered: the command control after the attach control; it or a first / opens the list",
+            build: composer({ accept: images, commands }),
+          },
+          {
+            label: "A command chosen with nothing typed: its chip above the field, send enabled",
+            build: composer({ accept: images, commands, chosen: [commands[0]] }),
+          },
+          {
+            label: "A command with a 64-character name beside four attachments with 200-character names",
+            build: attached(Array.from({ length: 4 }, (_, i) => [longName(i)]), { commands, chosen: [longCommand] }),
+          },
+          {
+            label: "Disabled with a command chosen",
+            build: composer({ commands, chosen: [commands[0]], disabled: true }),
+          },
         ],
         { label: "Focused by Tab: the field", build: composer({ value: short }) },
       );
@@ -144,7 +179,7 @@
   <body>
     <main class="unframed">
       <h1>Composer</h1>
-      <p><code>sl-composer</code>, a multi-line text field and its send control, in each of its states, with image and audio attachments and their refusals.</p>
+      <p><code>sl-composer</code>, a multi-line text field and its send control, in each of its states, with image and audio attachments and their refusals, and with commands to choose from.</p>
 
       <section id="states">
         <h2>States</h2>

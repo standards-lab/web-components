@@ -104,6 +104,22 @@ const scrolledTo =
     })()`);
   };
 
+const commandsListed =
+  (section: string): Step =>
+  async (page) => {
+    await page.cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await page.evaluate(`(async () => {
+      const figure = [...document.querySelectorAll("${section} figure")].find((state) =>
+        state.querySelector("figcaption").textContent.startsWith("A hundred commands"));
+      document.querySelector("[data-focus-start]")?.removeAttribute("data-focus-start");
+      figure.scrollIntoView({ block: "end" });
+      const composer = figure.querySelector("sl-composer");
+      composer.shadowRoot.querySelector(".offer").click();
+      await composer.updateComplete;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    })()`);
+  };
+
 const focused = (
   page: string,
   states: [name: string, caption: string, figure: string, codeLines?: string][],
@@ -214,20 +230,41 @@ const focusedStates: Record<string, DescribedState[]> = {
       "Three compactions in one thread",
     ],
   ]),
-  composer: focused("composer", [
-    ["min-rows", "the composer at min-rows 2, empty and typed", "min-rows 2, empty"],
-    [
-      "attachments-long",
-      "the composer's ten attachments with 200-character names",
-      "Ten attachments",
-    ],
-    ["refusals", "the composer's refused files, each with its reason", "Refused:"],
-    [
-      "refusals-by-type",
-      "the composer's files refused for size, by the general limit and by audio's own",
-      "Refused for size",
-    ],
-  ]),
+  composer: [
+    ...focused("composer", [
+      ["min-rows", "the composer at min-rows 2, empty and typed", "min-rows 2, empty"],
+      [
+        "attachments-long",
+        "the composer's ten attachments with 200-character names",
+        "Ten attachments",
+      ],
+      ["refusals", "the composer's refused files, each with its reason", "Refused:"],
+      [
+        "refusals-by-type",
+        "the composer's files refused for size, by the general limit and by audio's own",
+        "Refused for size",
+      ],
+      [
+        "command-chosen",
+        "the composer's chosen command beside four attachments with long names",
+        "A command with a 64-character name",
+      ],
+    ]),
+    {
+      name: "composer-commands",
+      caption: "the composer's list of a hundred commands, open, at 1280px",
+      viewport: docked,
+      full: false,
+      open: commandsListed("#states"),
+    },
+    {
+      name: "composer-commands-narrow",
+      caption: "the composer's list of a hundred commands, open, at 390px",
+      viewport: narrow,
+      full: false,
+      open: commandsListed("#narrow"),
+    },
+  ],
   "call-decisions": focused("call-decisions", [
     ["conditions", "the call decisions' conditions", "A call with a condition"],
   ]),

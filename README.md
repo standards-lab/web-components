@@ -75,8 +75,8 @@ the foundation's `page.css`:
   and audio clips, saved artifacts, compactions, and its `after` slot's children; its code blocks
   follow the reader's code-lines preference.
 - `./composer.js`: `sl-composer`, a multi-line text field at least `min-rows` lines tall, its send
-  control, and, while `accept` names a type, its attached files as chips, with a size limit per
-  media type.
+  control, its attached files as chips while `accept` names a type, and the command chosen from
+  `commands`.
 - `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a decision for, each
   shown with its conditions as chips and allowed once, always allowed, or denied with a note, and
   the control that sends them.

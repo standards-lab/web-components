@@ -449,6 +449,34 @@ shown, such as malformed XML, has a note saying so, and its source is under Sour
   composer sendable without text. The app reads or sets the attached files through `files`. With no
   `accept`, the default, the composer shows and sends as it does without attachments, with `files`
   empty.
+
+  Given `commands`, a list of `Command`s, `{id, name, source?, description?}`, the composer offers
+  them. A `/` typed as the field's first character, or the command control, a glyph button named
+  "Choose a command" before the field, opens them in a list. The list lies over what is above the
+  field and moves nothing. It is as wide as the composer, shows about five rows, scrolls inside, and
+  is never taller than what is visible above the field, so a host keeps room there. Each row shows
+  the name, the source at the row's end, and the description, each cut to one line. What follows the
+  `/`, up to the caret, narrows the list to the names that hold it, then the descriptions, ignoring
+  case. With no match the list closes and the text stays, so a message that starts with a path, such
+  as `/etc/hosts`, is ordinary text. A pasted or set text opens nothing. An entry with no `id` or
+  `name`, or with an earlier one's `id`, is left out.
+
+  Focus stays in the field. The up and down arrows move the current row, Enter or Tab picks it, as a
+  click on any row does, and Escape closes the list alone. Those keys, with the repeats of one held
+  down, reach no listener on the composer, so an app's own Enter and Escape there don't act on them;
+  only a capturing listener above the composer hears them. A key pressed with a modifier, or while an
+  input method composes, is left alone, as is every key while the list is closed.
+
+  A pick clears the `/` and what follows it and shows the command as a chip before the files', with a
+  remove control that returns focus to the field; a second pick replaces it. A command can be picked
+  while `busy`. `chosen` is the choice as a list of at most one, which the app reads or sets. A
+  chosen command can be sent with no text. `send`'s detail carries it, `{text, files, chosen}`, and
+  sending clears it. `commands-open` is dispatched each time the list opens, so an app can read its
+  commands again. It may set `commands` while the list is open, and the current row stays while its
+  command is there. With no `commands`, the default, the composer shows no control or list.
+
+  The module exports `Command` and its events' detail types. It imports the `command-palette-16`,
+  `paperclip-16`, and `x-16` icons, so its page maps all three.
 - `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a person's decision for.
   Each call is a group named by its tool. Its optional `conditions`, short labels such as "Network
   on", follow in order as chips in a row that wraps between them. Each chip stays on one line and

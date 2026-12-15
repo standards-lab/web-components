@@ -6,6 +6,7 @@ import type { Browser, Page } from "@standards-lab/web-tooling/browser.js";
 import { serve } from "@standards-lab/web-tooling/server.js";
 import type { Server } from "@standards-lab/web-tooling/server.js";
 
+import commandPalette from "@standards-lab/web-icons/octicon/command-palette-16";
 import paperclip from "@standards-lab/web-icons/octicon/paperclip-16";
 
 import { glyphButton } from "./support/glyph-button.ts";
@@ -201,7 +202,7 @@ describe("composer", { timeout: 60_000 }, () => {
     assert.deepEqual(after.heard, [
       {
         type: "send",
-        detail: { text: "Which stages ran?", files: [] },
+        detail: { text: "Which stages ran?", files: [], chosen: [] },
         bubbles: true,
         composed: true,
       },
@@ -217,7 +218,7 @@ describe("composer", { timeout: 60_000 }, () => {
     const after = await clickAction();
     assert.deepEqual(
       after.heard.map(({ detail }) => detail),
-      [{ text: "  first line\nsecond line  ", files: [] }],
+      [{ text: "  first line\nsecond line  ", files: [], chosen: [] }],
     );
   });
 
@@ -253,7 +254,7 @@ describe("composer", { timeout: 60_000 }, () => {
     assert.deepEqual(after.heard, [
       {
         type: "send",
-        detail: { text: "  Which stages ran?\n", files: [] },
+        detail: { text: "  Which stages ran?\n", files: [], chosen: [] },
         bubbles: true,
         composed: true,
       },
@@ -1149,5 +1150,735 @@ describe("composer", { timeout: 60_000 }, () => {
       return new Set(chips.map((chip) => Math.round(chip.getBoundingClientRect().top))).size;
     })()`);
     assert.ok(rows > 1 && rows < 10, `ten short chips in ${rows} rows`);
+  });
+
+  interface Command {
+    id: string;
+    name: string;
+    source?: string;
+    description?: string;
+  }
+
+  interface Listed {
+    open: boolean;
+    rows: string[];
+    current: string | null;
+    active: string | null;
+    told: string | null;
+    value: string;
+    chosen: string[];
+    chips: string[];
+    focused: string | null;
+    expanded: string | null;
+    heard: string[];
+  }
+
+  const COMMANDS: Command[] = [
+    { id: "a", name: "Audit", source: "checks", description: "Looks for a leak, then reports" },
+    { id: "b", name: "release", description: "Tags the version" },
+    { id: "c", name: "report", source: "writing", description: "Writes the week's summary" },
+    { id: "d", name: "pre-release", source: "checks" },
+  ];
+  const many = (count: number): Command[] =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `id ${i}`,
+      name: `command-${i}`,
+      source: "examples",
+      description: `Does thing ${i}`,
+    }));
+  const listed = (): Promise<Listed> =>
+    page.evaluate(`(async () => {
+      const composer = document.querySelector("sl-composer");
+      await composer.updateComplete;
+      await composer.updateComplete;
+      const root = composer.shadowRoot;
+      const field = root.querySelector("textarea");
+      const list = root.querySelector("[role=listbox]");
+      const id = field.getAttribute("aria-activedescendant");
+      const name = (row) => row?.querySelector(".name").textContent ?? null;
+      return {
+        open: list?.matches(":popover-open") ?? false,
+        rows: [...(list?.querySelectorAll("[role=option]") ?? [])].map(name),
+        current: name(list?.querySelector("[aria-selected=true]")),
+        active: id === null ? null : name(root.getElementById(id)),
+        told: root.querySelector(".told")?.textContent ?? null,
+        value: composer.value,
+        chosen: composer.chosen.map(({ id }) => id),
+        chips: [...root.querySelectorAll(".attachment")].map((chip) => chip.querySelector(".name").textContent),
+        focused: root.activeElement?.getAttribute("aria-label") ?? root.activeElement?.localName ?? null,
+        expanded: root.querySelector(".offer")?.getAttribute("aria-expanded") ?? null,
+        heard: window.pressed ?? [],
+      };
+    })()`);
+  const listen = () =>
+    page.evaluate(`(() => {
+      window.pressed = [];
+      const composer = document.querySelector("sl-composer");
+      for (const capture of [true, false]) {
+        composer.addEventListener("keydown", (event) => window.pressed.push(event.key), { capture });
+      }
+      composer.addEventListener("keydown", (event) => {
+        if (event.isComposing || event.keyCode === 229) return;
+        if (!(event.composedPath()[0] instanceof HTMLTextAreaElement)) return;
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        composer.send();
+      });
+    })()`);
+  const enter = () => press("Enter", { keyCode: 13, text: "\r" });
+  const tab = () => press("Tab", { keyCode: 9 });
+  const escape = () => press("Escape", { keyCode: 27 });
+  const down = () => press("ArrowDown", { keyCode: 40 });
+  const up = () => press("ArrowUp", { keyCode: 38 });
+  const backspace = () => press("Backspace", { keyCode: 8 });
+  const hold = (key: string, keyCode: number) =>
+    page.cdp("Input.dispatchKeyEvent", {
+      type: "rawKeyDown",
+      key,
+      code: key,
+      windowsVirtualKeyCode: keyCode,
+      autoRepeat: true,
+    });
+  const click = async (selector: string) => {
+    const { x, y }: { x: number; y: number } = await page.evaluate(`(() => {
+      const { left, top, width, height } = document.querySelector("sl-composer").shadowRoot
+        .querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+      return { x: left + width / 2, y: top + height / 2 };
+    })()`);
+    for (const event of ["mousePressed", "mouseReleased"]) {
+      await page.cdp("Input.dispatchMouseEvent", {
+        type: event,
+        x,
+        y,
+        button: "left",
+        clickCount: 1,
+      });
+    }
+  };
+  const low = () =>
+    page.evaluate(`void (document.querySelector("sl-composer").style.marginBlockStart = "24rem")`);
+  const offer = async (fields: Record<string, unknown> = {}) => {
+    await mount({ commands: COMMANDS, ...fields });
+    await low();
+    await listen();
+    await focusField();
+  };
+
+  test("with no commands, or only malformed ones, the composer has no command control, list, status, or ARIA for one, and / is text", async () => {
+    for (const commands of [
+      undefined,
+      [],
+      null,
+      "x",
+      [null, {}, { id: "a" }, { id: "", name: "x" }],
+    ]) {
+      await mount(commands === undefined ? {} : { commands });
+      await focusField();
+      await type("/");
+      const shown: { parts: string[]; attributes: string[]; value: string } =
+        await page.evaluate(`(() => {
+          const composer = document.querySelector("sl-composer");
+          const root = composer.shadowRoot;
+          return {
+            parts: [...root.querySelectorAll("*")].map((el) => el.localName),
+            attributes: root.querySelector("textarea").getAttributeNames(),
+            value: composer.value,
+          };
+        })()`);
+      assert.deepEqual(shown, {
+        parts: ["label", "div", "textarea", "button", "span", "span"],
+        attributes: ["id", "rows", "style", "placeholder"],
+        value: "/",
+      });
+    }
+  });
+
+  test("a / typed as the first character opens the list, its first row current, and sends commands-open once", async () => {
+    await offer();
+    await page.evaluate(`(() => {
+      window.opens = [];
+      document.addEventListener("commands-open", (event) =>
+        window.opens.push([event.detail, event.bubbles, event.composed]), { once: true });
+    })()`);
+    assert.equal((await listed()).open, false);
+    await type("/");
+    const shown = await listed();
+    assert.deepEqual(
+      [shown.open, shown.rows, shown.current, shown.active, shown.focused, shown.told],
+      [
+        true,
+        ["Audit", "release", "report", "pre-release"],
+        "Audit",
+        "Audit",
+        "textarea",
+        "4 commands",
+      ],
+    );
+    await type("re");
+    assert.deepEqual((await read()).sent, ["commands-open"]);
+    assert.deepEqual(await page.evaluate("window.opens"), [[{}, true, true]]);
+  });
+
+  test("a / that isn't typed first, or a text set or pasted, opens nothing", async () => {
+    await offer();
+    await type("a");
+    await type("/");
+    assert.equal((await listed()).open, false);
+    await mount({ commands: COMMANDS, value: "/re" });
+    await focusField();
+    await type("l");
+    assert.equal((await listed()).open, false, "a text the app set");
+    await mount({ commands: COMMANDS });
+    await focusField();
+    await page.evaluate(`document.execCommand("insertText", false, "")`);
+    await page.evaluate(`(() => {
+      const field = document.querySelector("sl-composer").shadowRoot.querySelector("textarea");
+      field.value = "/re";
+      field.dispatchEvent(new InputEvent("input", { inputType: "insertFromPaste", data: "/re" }));
+    })()`);
+    const pasted = await listed();
+    assert.deepEqual([pasted.open, pasted.value], [false, "/re"]);
+  });
+
+  test("what follows / matches names before descriptions, ignoring case; with no match the list closes, the text stays, and a match opens it again", async () => {
+    await offer();
+    await type("/RE");
+    assert.deepEqual((await listed()).rows, ["release", "report", "pre-release", "Audit"]);
+    await type("p");
+    const narrowed = await listed();
+    assert.deepEqual([narrowed.rows, narrowed.told], [["report", "Audit"], "2 commands"]);
+    await type("ort");
+    await type("s");
+    assert.deepEqual((await listed()).rows, ["Audit"]);
+    assert.equal((await listed()).told, "1 command");
+    await type("x");
+    const none = await listed();
+    assert.deepEqual(
+      [none.open, none.active, none.told, none.value],
+      [false, null, "", "/REportsx"],
+    );
+    await backspace();
+    assert.equal((await listed()).open, true);
+  });
+
+  test("a message that starts with a path is sent as text", async () => {
+    await offer();
+    for (const letter of "/etc/hosts") await type(letter);
+    assert.equal((await listed()).open, false);
+    await enter();
+    const { heard } = await read();
+    assert.deepEqual(heard.at(-1)?.detail, { text: "/etc/hosts", files: [], chosen: [] });
+  });
+
+  test("the arrows move the current row, round both ends, and no listener on the composer hears them", async () => {
+    await offer();
+    await type("/");
+    const seen = [];
+    for (const move of [down, down, up, up, up, down]) {
+      await move();
+      const { current, active } = await listed();
+      assert.equal(active, current);
+      seen.push(current);
+    }
+    assert.deepEqual(seen, ["release", "report", "release", "Audit", "pre-release", "Audit"]);
+    assert.deepEqual((await listed()).heard, []);
+  });
+
+  for (const [key, act] of [
+    ["Enter", enter],
+    ["Tab", tab],
+  ] as const) {
+    test(`${key} picks the current row: the typed text clears, the chip shows, focus stays, and the app's keys hear nothing until the next press`, async () => {
+      await offer();
+      await type("/rel");
+      await act();
+      await hold(key, key === "Enter" ? 13 : 9);
+      const shown = await listed();
+      assert.deepEqual(
+        [shown.open, shown.value, shown.chosen, shown.chips, shown.focused, shown.told],
+        [false, "", ["b"], ["/release"], "textarea", "release chosen"],
+      );
+      assert.deepEqual(shown.heard, []);
+      assert.ok(!(await read()).sent.includes("send"));
+      await enter();
+      assert.deepEqual((await listed()).heard, ["Enter", "Enter"]);
+      assert.ok((await read()).sent.includes("send"));
+    });
+  }
+
+  test("Escape closes the list alone, a held one included, the text stays, and typing on doesn't open it", async () => {
+    await offer({ busy: true });
+    await type("/re");
+    await escape();
+    await hold("Escape", 27);
+    const shown = await listed();
+    assert.deepEqual([shown.open, shown.value, shown.heard], [false, "/re", []]);
+    await type("l");
+    assert.equal((await listed()).open, false);
+    await escape();
+    assert.deepEqual((await listed()).heard, ["Escape", "Escape"], "the next is the app's");
+  });
+
+  test("Escape with the list open leaves a dialog around the composer open", async () => {
+    await offer();
+    await page.evaluate(`(() => {
+      const dialog = document.createElement("dialog");
+      dialog.append(document.querySelector("sl-composer"));
+      document.querySelector("main").append(dialog);
+      dialog.showModal();
+      window.focusField();
+    })()`);
+    await type("/");
+    assert.equal((await listed()).open, true);
+    await escape();
+    assert.equal((await listed()).open, false);
+    assert.equal(await page.evaluate(`document.querySelector("dialog").open`), true);
+  });
+
+  test("a key pressed with a modifier, or while an input method composes, is left to the field and the app", async () => {
+    await offer();
+    await type("/");
+    for (const modifiers of [1, 2, 4]) {
+      await press("Enter", { keyCode: 13, modifiers });
+    }
+    assert.deepEqual((await listed()).chosen, []);
+    await page.evaluate("void (window.pressed.length = 0)");
+    for (const init of ["isComposing: true", "keyCode: 229"]) {
+      for (const key of ["Enter", "Tab", "Escape", "ArrowDown"]) {
+        const prevented: boolean = await page.evaluate(`(() => {
+          const event = new KeyboardEvent("keydown", {
+            key: "${key}", ${init}, bubbles: true, composed: true, cancelable: true });
+          document.querySelector("sl-composer").shadowRoot.querySelector("textarea").dispatchEvent(event);
+          return event.defaultPrevented;
+        })()`);
+        assert.equal(prevented, false, `${key}, ${init}`);
+      }
+    }
+    const shown = await listed();
+    assert.deepEqual([shown.open, shown.current, shown.chosen], [true, "Audit", []]);
+    assert.equal(shown.heard.length, 16);
+    await page.cdp("Input.imeSetComposition", { text: "rep", selectionStart: 3, selectionEnd: 3 });
+    const composing = await listed();
+    assert.deepEqual([composing.rows, composing.value], [["report", "Audit"], "/rep"]);
+    await type("rep");
+    await enter();
+    const picked = await listed();
+    assert.deepEqual([picked.value, picked.chosen], ["", ["c"]]);
+  });
+
+  test("with the list closed the composer leaves every key to the app and the field", async () => {
+    await offer();
+    const acts = [down, up, escape, enter, tab];
+    for (const act of acts) {
+      await focusField();
+      await act();
+    }
+    assert.deepEqual(
+      (await listed()).heard,
+      ["ArrowDown", "ArrowUp", "Escape", "Enter", "Tab"].flatMap((key) => [key, key]),
+    );
+  });
+
+  test("the command control is a glyph button named Choose a command, after Attach files, that opens every command and closes the list", async () => {
+    await offer({ accept: IMAGES });
+    const glyph = await glyphButton(
+      page,
+      `document.querySelector("sl-composer").shadowRoot.querySelector(".offer")`,
+      commandPalette,
+    );
+    assert.deepEqual(
+      [glyph.classed, glyph.matches, glyph.hidden, glyph.drawn, glyph.hint],
+      [true, true, "true", true, "Choose a command"],
+    );
+    const order: string[] = await page.evaluate(
+      `[...document.querySelector("sl-composer").shadowRoot.querySelectorAll(".composer > :is(button, textarea)")].map((el) => el.getAttribute("aria-label") ?? el.localName)`,
+    );
+    assert.deepEqual(order, ["Attach files", "Choose a command", "textarea", "button"]);
+    await click(".offer");
+    const open = await listed();
+    assert.deepEqual(
+      [open.open, open.rows.length, open.focused, open.expanded],
+      [true, 4, "textarea", "true"],
+    );
+    await click(".offer");
+    const closed = await listed();
+    assert.deepEqual([closed.open, closed.focused, closed.expanded], [false, "textarea", "false"]);
+  });
+
+  test("pressed by Enter, the command control opens the list, and that Enter held picks and types nothing", async () => {
+    await offer();
+    await press("Tab", { keyCode: 9, modifiers: 8 });
+    assert.equal((await listed()).focused, "Choose a command");
+    await enter();
+    await hold("Enter", 13);
+    const shown = await listed();
+    assert.deepEqual(
+      [shown.open, shown.focused, shown.value, shown.chosen],
+      [true, "textarea", "", []],
+    );
+  });
+
+  test("opened by the control over a draft, a pick leaves the draft, and typing goes on with it and closes the list", async () => {
+    await offer({ value: "to the team" });
+    await click(".offer");
+    await enter();
+    const picked = await listed();
+    assert.deepEqual([picked.value, picked.chosen], ["to the team", ["a"]]);
+    await click(".offer");
+    await type("!");
+    const typed = await listed();
+    assert.equal(typed.open, false);
+    assert.equal(typed.value.length, "to the team!".length);
+  });
+
+  test("a / typed before a draft matches up to the caret, and a pick clears only that", async () => {
+    await offer({ value: "the week" });
+    await page.evaluate(
+      `document.querySelector("sl-composer").shadowRoot.querySelector("textarea").setSelectionRange(0, 0)`,
+    );
+    await type("/");
+    await type("rep");
+    assert.deepEqual((await listed()).rows, ["report", "Audit"]);
+    await enter();
+    const shown = await listed();
+    assert.deepEqual([shown.value, shown.chosen], ["the week", ["c"]]);
+  });
+
+  test("a click on a row picks it, and focus never leaves the field", async () => {
+    await offer();
+    await page.evaluate(`(() => {
+      window.blurs = 0;
+      document.querySelector("sl-composer").shadowRoot.querySelector("textarea")
+        .addEventListener("blur", () => window.blurs++);
+    })()`);
+    await type("/");
+    await listed();
+    await click("[role=option]:nth-child(3)");
+    const shown = await listed();
+    assert.deepEqual([shown.open, shown.value, shown.chosen], [false, "", ["c"]]);
+    assert.equal(await page.evaluate("window.blurs"), 0);
+  });
+
+  test("the list closes when focus leaves the field, the composer is disabled, or its text is set", async () => {
+    for (const change of [
+      `composer.shadowRoot.querySelector("textarea").blur()`,
+      `composer.disabled = true`,
+      `composer.value = "set"`,
+      `composer.commands = []`,
+      `composer.remove(), document.querySelector("main").append(composer)`,
+    ]) {
+      await offer();
+      await type("/");
+      assert.equal((await listed()).open, true);
+      await page.evaluate(
+        `(() => { const composer = document.querySelector("sl-composer"); ${change}; })()`,
+      );
+      assert.equal((await listed()).open, false, change);
+    }
+  });
+
+  test("commands replaced while the list is open keep the current row while its command is there, else the first", async () => {
+    await offer();
+    await type("/");
+    await down();
+    await down();
+    const replace = (commands: Command[]) =>
+      page.evaluate(
+        `void (document.querySelector("sl-composer").commands = ${JSON.stringify(commands)})`,
+      );
+    await replace([{ id: "z", name: "zip" }, ...COMMANDS].reverse());
+    const kept = await listed();
+    assert.deepEqual([kept.open, kept.current, kept.active], [true, "report", "report"]);
+    assert.equal(kept.rows.length, 5);
+    await replace([COMMANDS[3], COMMANDS[0]]);
+    assert.equal((await listed()).current, "pre-release");
+    await type("new");
+    assert.equal((await listed()).open, false);
+    await replace([{ id: "n", name: "newest" }]);
+    assert.deepEqual((await listed()).rows, ["newest"], "a match that arrives opens the list");
+  });
+
+  test("a command whose id an earlier one has, or with no id or name, isn't offered", async () => {
+    await offer({
+      commands: [COMMANDS[0], { id: "a", name: "again" }, { name: "x" }, { id: "y" }, COMMANDS[1]],
+    });
+    await type("/");
+    assert.deepEqual((await listed()).rows, ["Audit", "release"]);
+  });
+
+  test("a second pick replaces the chip, which stands before the files', and removing it returns focus to the field", async () => {
+    await offer({ accept: IMAGES });
+    await pick([["chart.png", "image/png"]]);
+    for (const name of ["/audit", "/release"]) {
+      await type(name);
+      await tab();
+    }
+    const shown = await listed();
+    assert.deepEqual([shown.chosen, shown.chips], [["b"], ["/release", "chart.png"]]);
+    const strip = await attachments();
+    assert.equal(strip.strip, "Command and attachments");
+    assert.deepEqual(
+      strip.chips.map(({ remove }) => remove),
+      ["Remove release", "Remove chart.png"],
+    );
+    await page.evaluate(
+      `document.querySelector("sl-composer").shadowRoot.querySelector(".command .remove").click()`,
+    );
+    const removed = await listed();
+    assert.deepEqual(
+      [removed.chosen, removed.chips, removed.focused],
+      [[], ["chart.png"], "textarea"],
+    );
+  });
+
+  test("the app sets the choice, held to one, with no commands offered, and reads it", async () => {
+    await mount({ chosen: COMMANDS.slice(0, 2) });
+    const shown = await listed();
+    assert.deepEqual([shown.chosen, shown.chips], [["a"], ["/Audit"]]);
+    assert.equal((await attachments()).strip, "Command");
+    for (const value of ["null", "[]", "[{}]"]) {
+      await page.evaluate(`void (document.querySelector("sl-composer").chosen = ${value})`);
+      const none = await listed();
+      assert.deepEqual([none.chosen, none.chips], [[], []], value);
+    }
+  });
+
+  test("a chosen command is sent with no text, and send clears it first, so a listener that restores it keeps it", async () => {
+    await mount({ chosen: [COMMANDS[1]] });
+    assert.equal((await read()).actionDisabled, false);
+    const sent = await clickAction();
+    assert.deepEqual(
+      sent.heard.map(({ detail }) => detail),
+      [{ text: "", files: [], chosen: [COMMANDS[1]] }],
+    );
+    const after = await listed();
+    assert.deepEqual([after.chosen, after.chips, sent.actionDisabled], [[], [], true]);
+    await mount({ chosen: [COMMANDS[1]], value: "now" });
+    await page.evaluate(`(() => {
+      const composer = document.querySelector("sl-composer");
+      composer.addEventListener("send", (event) => (composer.chosen = event.detail.chosen), { once: true });
+      composer.send();
+    })()`);
+    assert.deepEqual((await listed()).chips, ["/release"]);
+  });
+
+  test("busy, a command is picked for the next message and nothing is sent; disabled, the control and the chip's remove are disabled", async () => {
+    await offer({ busy: true });
+    await type("/rel");
+    await enter();
+    assert.deepEqual((await listed()).chosen, ["b"]);
+    await callSend();
+    assert.ok(!(await read()).sent.includes("send"));
+    await mount({ commands: COMMANDS, chosen: [COMMANDS[0]], disabled: true });
+    const off: boolean[] = await page.evaluate(
+      `[...document.querySelector("sl-composer").shadowRoot.querySelectorAll("button")].map((button) => button.disabled)`,
+    );
+    assert.deepEqual(off, [true, true, true]);
+    assert.deepEqual((await callSend()).sent, []);
+  });
+
+  test("the accessibility tree gives the field its list and current row, and each row its name, source, and description", async () => {
+    await offer();
+    await type("/");
+    await down();
+    await down();
+    await listed();
+    const field: Record<string, string> = await page.evaluate(`(() => {
+      const field = document.querySelector("sl-composer").shadowRoot.querySelector("textarea");
+      return Object.fromEntries(field.getAttributeNames().filter((name) => name.startsWith("aria-") || name === "role")
+        .map((name) => [name, field.getAttribute(name)]));
+    })()`);
+    assert.deepEqual(field, {
+      "aria-autocomplete": "list",
+      "aria-haspopup": "listbox",
+      "aria-controls": "commands",
+      "aria-activedescendant": "command-2",
+    });
+    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
+    const seen = nodes.filter(({ ignored }) => !ignored);
+    assert.deepEqual(
+      seen
+        .filter(({ role }) => role?.value === "option")
+        .map(({ name, description }) => [name?.value, description?.value]),
+      [
+        ["Audit, checks", "Looks for a leak, then reports"],
+        ["release", "Tags the version"],
+        ["report, writing", "Writes the week's summary"],
+        ["pre-release, checks", undefined],
+      ],
+    );
+    assert.deepEqual(
+      seen.filter(({ role }) => role?.value === "listbox").map(({ name }) => name?.value),
+      ["Commands"],
+    );
+    assert.equal(seen.filter(({ role }) => role?.value === "status").length, 1);
+  });
+
+  interface Geometry {
+    moved: boolean;
+    sides: number[];
+    gap: number;
+    top: number;
+    rows: number;
+    scrolls: boolean;
+    currentInside: boolean;
+    sideways: number;
+    overlaps: number;
+    cut: boolean[];
+    oneLine: boolean;
+  }
+  const geometry = (): Promise<Geometry> =>
+    page.evaluate(`(async () => {
+      const composer = document.querySelector("sl-composer");
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const root = composer.shadowRoot;
+      const host = composer.getBoundingClientRect();
+      const row = root.querySelector(".composer").getBoundingClientRect();
+      const list = root.querySelector(".commands");
+      const box = list.getBoundingClientRect();
+      const current = list.querySelector("[aria-selected=true]").getBoundingClientRect();
+      const first = list.querySelector("[role=option]");
+      const name = first.querySelector(".name");
+      const texts = [...first.querySelectorAll(".text-truncate")];
+      return {
+        moved: JSON.stringify(host) !== window.before,
+        sides: [box.left - host.left, host.right - box.right],
+        gap: row.top - box.bottom,
+        top: box.top - visualViewport.offsetTop,
+        rows: box.height / current.height,
+        scrolls: list.scrollHeight > list.clientHeight,
+        currentInside: current.top >= box.top - 0.5 && current.bottom <= box.bottom + 0.5,
+        sideways: Math.max(list.scrollWidth - list.clientWidth, composer.scrollWidth - composer.clientWidth,
+          document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        overlaps: name.getBoundingClientRect().right - (first.querySelector(".source")?.getBoundingClientRect().left ?? Infinity),
+        cut: texts.map((text) => text.scrollWidth > text.clientWidth),
+        oneLine: texts.every((text) => text.getClientRects().length === 1 && text.getBoundingClientRect().height < 30),
+      };
+    })()`);
+  const LONG: Command[] = [
+    {
+      id: "long",
+      name: "n".repeat(64),
+      source: "s".repeat(64),
+      description: "word ".repeat(205).slice(0, 1024),
+    },
+    ...many(99),
+  ];
+  const viewport = (width: number, height: number) =>
+    page.cdp("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+  const atFoot = () =>
+    page.evaluate(`(async () => {
+      const composer = document.querySelector("sl-composer");
+      composer.style.cssText = "position: fixed; inset-inline: 8px; inset-block-end: 8px";
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      window.before = JSON.stringify(composer.getBoundingClientRect());
+    })()`);
+
+  for (const [width, height, short] of [
+    [390, 844, false],
+    [1280, 800, false],
+    [390, 260, true],
+    [390, 150, true],
+  ] as const) {
+    test(`at ${width} by ${height}, the list is as wide as the composer, over what is above the field, moving nothing, ${short ? "capped by the room there" : "about five rows tall"}, and keeps the current row in view`, async () => {
+      try {
+        await viewport(width, height);
+        await offer({ commands: LONG });
+        await atFoot();
+        await type("/");
+        await listed();
+        const first = await geometry();
+        assert.equal(first.moved, false);
+        assert.ok(
+          first.sides.every((side) => Math.abs(side) < 0.5),
+          `sides ${first.sides}`,
+        );
+        assert.ok(first.gap > 0 && first.gap < 10, `gap ${first.gap}`);
+        assert.ok(first.top >= 0, `top ${first.top}`);
+        assert.ok(short ? first.rows < 5 : first.rows > 5 && first.rows < 6, `rows ${first.rows}`);
+        assert.ok(first.scrolls);
+        assert.ok(first.sideways <= 0, `sideways ${first.sideways}`);
+        assert.ok(first.overlaps <= 0, `the name runs ${first.overlaps} into the source`);
+        assert.equal(first.cut.at(-1), true, "the description is cut");
+        assert.ok(first.oneLine);
+        for (const [move, times] of [
+          [down, 8],
+          [up, 3],
+          [up, 6],
+          [down, 1],
+        ] as const) {
+          for (let i = 0; i < times; i++) await move();
+          await listed();
+          assert.ok((await geometry()).currentInside, "the current row is in view");
+        }
+      } finally {
+        await page.cdp("Emulation.clearDeviceMetricsOverride");
+      }
+    });
+  }
+
+  test("the list stays where a reader scrolled it while the page around it scrolls", async () => {
+    await offer({ commands: many(100) });
+    await atFoot();
+    await type("/");
+    await listed();
+    const at: number = await page.evaluate(`(async () => {
+      const list = document.querySelector("sl-composer").shadowRoot.querySelector(".commands");
+      const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      list.scrollTop = 900;
+      await frame();
+      const thread = document.querySelector("main").appendChild(document.createElement("div"));
+      thread.style.cssText = "block-size: 100px; overflow: auto";
+      thread.innerHTML = "<p style='block-size: 400px'></p>";
+      thread.scrollTop = 200;
+      await frame();
+      return list.scrollTop;
+    })()`);
+    assert.equal(at, 900);
+  });
+
+  test("a viewport that shrinks under an open list, as a keyboard rising does, shrinks the list to the room left", async () => {
+    try {
+      await viewport(390, 844);
+      await offer({ commands: many(100) });
+      await atFoot();
+      await type("/");
+      await listed();
+      const tall = await geometry();
+      await viewport(390, 200);
+      const small = await geometry();
+      assert.ok(small.rows < tall.rows && small.top >= 0, `${small.rows} rows, top ${small.top}`);
+      assert.ok(small.currentInside);
+    } finally {
+      await page.cdp("Emulation.clearDeviceMetricsOverride");
+    }
+  });
+
+  test("the list is capped by the visual viewport where the layout viewport reaches above it", async () => {
+    await offer({ commands: many(100) });
+    await atFoot();
+    await page.evaluate(`(() => {
+      const { top } = document.querySelector("sl-composer").getBoundingClientRect();
+      window.shift = top - 120;
+      Object.defineProperty(visualViewport, "offsetTop", { configurable: true, get: () => window.shift });
+    })()`);
+    try {
+      await type("/");
+      await listed();
+      const capped = await geometry();
+      assert.ok(capped.top >= 0 && capped.rows < 5, `${capped.rows} rows, top ${capped.top}`);
+      await page.evaluate(
+        `window.shift = 0, visualViewport.dispatchEvent(new Event("resize")), undefined`,
+      );
+      assert.ok((await geometry()).rows > 5, "its resize fits the list again");
+    } finally {
+      await page.evaluate("void delete visualViewport.offsetTop");
+    }
   });
 });
