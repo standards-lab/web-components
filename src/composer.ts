@@ -59,7 +59,9 @@ const MAX_ROWS = 8;
 
 const SLASH = "/";
 
-type Query = { end: number; live: boolean; crossed: boolean };
+type Query = { end: number; live: boolean };
+
+type Selected = { start: number; end: number };
 
 type Refusal = { file: File } & (
   { reason: "type" | "count" } | { reason: "size"; largest: number }
@@ -118,33 +120,39 @@ function narrowed(commands: readonly Command[], query: string): Command[] {
   ];
 }
 
-function startsCommand(e: InputEvent, caret: number): boolean {
+function startsCommand(e: InputEvent, text: string, caret: number): boolean {
   return (
     e.inputType.startsWith("insert") &&
     !["insertFromPaste", "insertFromDrop"].includes(e.inputType) &&
-    (e.data ?? "").startsWith(SLASH) &&
-    caret === e.data?.length
+    text.startsWith(SLASH) &&
+    text.slice(0, caret) === e.data
   );
 }
 
 function queryAfter(
   e: InputEvent,
   query: Query | undefined,
+  selected: Selected | undefined,
   before: string,
   text: string,
   caret: number,
 ): Query | undefined {
+  const starts = startsCommand(e, text, caret);
+  if (starts && !query?.live) return { end: caret, live: true };
+  const untold = /^history|Drag$|Drop$/.test(e.inputType);
+  if (!query || !selected || untold || !text.startsWith(SLASH)) return undefined;
   const grown = text.length - before.length;
-  const starts = startsCommand(e, caret);
-  if (starts && !query?.live) return { end: caret, live: true, crossed: caret !== grown };
-  const replaced = !starts && !!e.data && text.slice(0, caret) === e.data;
-  const restored = e.inputType.startsWith("history") && query?.crossed;
-  if (!query || !text.startsWith(SLASH) || replaced || restored) return undefined;
   const shifted = query.end + grown;
-  const reaches = caret > shifted;
-  if (reaches && caret - (e.data?.length ?? 0) > query.end) return query;
-  const end = Math.max(caret, shifted);
-  return end > 0 ? { ...query, end, crossed: query.crossed || reaches } : undefined;
+  if (e.isComposing || e.inputType.includes("Composition")) {
+    const inside = selected.end <= query.end && text.endsWith(before.slice(query.end));
+    return inside ? { ...query, end: shifted } : undefined;
+  }
+  const from = Math.min(selected.start, caret);
+  const to = Math.max(selected.end, from - grown);
+  const inserted = text.slice(from, to + grown);
+  const told = text === before.slice(0, from) + inserted + before.slice(to);
+  if (!told || (from === 0 && !starts)) return undefined;
+  return from > query.end ? query : { ...query, end: Math.max(from + inserted.length, shifted) };
 }
 
 function rowsOf(value: unknown): number {
@@ -203,11 +211,12 @@ function rowsOf(value: unknown): number {
  * narrows the list, ignoring case, to the commands whose names hold it, then those whose
  * descriptions do; with none the list closes and the text stays, as does text that was pasted or
  * set. A draft the / was typed in front of is no part of that, and typing in it closes the list. An
- * edit that reaches from the / text into the draft leaves the rest of the draft as the draft, and
- * undoing one closes the list. Opened by the control over other text, the list holds every command,
- * and typing anything but a first / closes it. `commands-open` goes out each time the list opens,
- * so the app can read its commands again; setting `commands` while the list is open keeps the
- * current row while its command is there.
+ * edit that reaches from the / text into the draft leaves the rest of the draft as the draft. A
+ * pick never removes any of a draft: after an undo, a redo, or another edit whose place in the text
+ * isn't certain, the list closes and what was typed after the / counts as a draft. Opened by the
+ * control over a draft, the list holds every command, and typing anything but a first / closes it.
+ * `commands-open` goes out each time the list opens, so the app can read its commands again;
+ * setting `commands` while the list is open keeps the current row while its command is there.
  *
  * While the list is open, focus stays in the field, the up and down arrows move the current row,
  * Enter or Tab picks it, as a click on any row does, and Escape closes the list. Those keys, and
@@ -290,6 +299,7 @@ export class Composer extends LitElement {
   #found: Command[] = [];
   #text = "";
   #query: Query | undefined;
+  #selected: Selected | undefined;
   #opened: AbortController | undefined;
   #used: string | undefined;
 
@@ -345,10 +355,16 @@ export class Composer extends LitElement {
     return this.#typed > 0 && caret <= this.#typed;
   }
 
+  #beforeInput(e: InputEvent): void {
+    const { selectionStart: start, selectionEnd: end } = e.target as HTMLTextAreaElement;
+    this.#selected = { start, end };
+  }
+
   #input(e: InputEvent): void {
     const field = e.target as HTMLTextAreaElement;
     const caret = field.selectionEnd;
-    this.#query = queryAfter(e, this.#query, this.#text, field.value, caret);
+    this.#query = queryAfter(e, this.#query, this.#selected, this.#text, field.value, caret);
+    this.#selected = undefined;
     this.value = this.#text = field.value;
     this.current = undefined;
     this.listed = this.#querying(caret);
@@ -358,9 +374,9 @@ export class Composer extends LitElement {
     const open = !this.listed;
     this.#field?.focus();
     if (open) {
-      const query = this.#query ?? { end: this.#text.length, live: false, crossed: false };
-      const live = narrowed(this.#offered, this.#text.slice(1, query.end)).length > 0;
-      this.#query = this.#text.startsWith(SLASH) ? { ...query, live } : undefined;
+      const { end } = this.#query ?? { end: 0 };
+      const live = narrowed(this.#offered, this.#text.slice(1, end)).length > 0;
+      this.#query = end > 0 ? { end, live } : undefined;
       this.current = undefined;
     }
     this.listed = open;
@@ -811,6 +827,7 @@ export class Composer extends LitElement {
           aria-controls=${offers ? "commands" : nothing}
           aria-activedescendant=${this.listed ? this.#rowId(this.current) : nothing}
           ?disabled=${this.disabled}
+          @beforeinput=${this.#beforeInput}
           @input=${this.#input}
           @paste=${this.#paste}
           @blur=${() => (this.listed = false)}

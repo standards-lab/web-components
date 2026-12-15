@@ -1236,8 +1236,9 @@ describe("composer", { timeout: 60_000 }, () => {
   const down = () => press("ArrowDown", { keyCode: 40 });
   const up = () => press("ArrowUp", { keyCode: 38 });
   const backspace = () => press("Backspace", { keyCode: 8 });
-  const command = (name: "cut" | "paste" | "undo" | "redo") =>
-    page.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", commands: [name] });
+  const command = (
+    name: "cut" | "paste" | "undo" | "redo" | "deleteWordBackward" | "deleteWordForward",
+  ) => page.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", commands: [name] });
   const keys = async (text: string) => {
     for (const key of text) await press(key, { code: "", text: key });
   };
@@ -1342,6 +1343,7 @@ describe("composer", { timeout: 60_000 }, () => {
   test("a / that isn't typed first, or a text set or pasted, opens nothing", async () => {
     await offer();
     await type("a");
+    assert.equal((await listed()).open, false);
     await type("/");
     assert.equal((await listed()).open, false);
     await mount({ commands: COMMANDS, value: "/re" });
@@ -1669,7 +1671,17 @@ describe("composer", { timeout: 60_000 }, () => {
     assert.deepEqual(await pickCurrent(), { value: "week", chosen: ["c"] });
   });
 
-  test("undoing an edit from the /… into the draft closes the list, and nothing picks or clears the draft", async () => {
+  test("an undo or redo ends the /…: the list closes, typing on opens nothing, and the command control lists every command and clears nothing", async () => {
+    await typedBefore("port 3", "/re");
+    await right(1);
+    await command("deleteWordForward");
+    assert.equal((await shownList()).value, "/rep 3");
+    await command("undo");
+    assert.deepEqual(await shownList(), { open: false, rows: [], value: "/report 3" });
+    await click(".offer");
+    assert.equal((await shownList()).rows.length, 4);
+    assert.deepEqual(await pickCurrent(), { value: "/report 3", chosen: ["a"] });
+
     await typedBefore("port", "/re");
     await left(1);
     await right(3, SHIFT);
@@ -1680,50 +1692,185 @@ describe("composer", { timeout: 60_000 }, () => {
     await command("redo");
     assert.deepEqual(await shownList(), { open: false, rows: [], value: "/rrt" });
 
-    await typedBefore("port", "/re");
-    await left(1);
-    await right(1);
-    await remove();
-    await left(1);
-    await backspace();
-    assert.equal((await shownList()).value, "/eort");
-    await command("undo");
-    await command("undo");
-    assert.deepEqual(await shownList(), { open: false, rows: [], value: "/report" });
-
-    await offer({ value: "/report" });
-    await home();
-    await right(3, SHIFT);
-    await keys("/");
-    assert.equal((await shownList()).open, true);
-    await command("undo");
-    assert.deepEqual(await shownList(), { open: false, rows: [], value: "/report" });
-  });
-
-  test("an undo inside the /… keeps it, with the draft after it whole", async () => {
     await typedBefore("the week", "/rep");
     await left(1);
     await backspace();
-    assert.equal((await shownList()).value, "/rpthe week");
     await command("undo");
+    assert.deepEqual(await shownList(), { open: false, rows: [], value: "/repthe week" });
+    await keys("o");
+    assert.equal((await shownList()).open, false, "an undo wholly inside the /…");
+    await home();
+    await keys("/");
+    assert.equal((await shownList()).rows.length, 4, "a / typed first opens it again");
+    assert.equal((await pickCurrent()).value, "/reopthe week");
+  });
+
+  const keepsAll = async (value: string, what?: string) => {
+    assert.deepEqual(await shownList(), { open: false, rows: [], value }, what);
+    await click(".offer");
+    assert.deepEqual(await pickCurrent(), { value, chosen: ["a"] }, what);
+  };
+
+  const compose = (text: string, caret: number, replaced?: [number, number]) =>
+    page.cdp("Input.imeSetComposition", {
+      text,
+      selectionStart: caret,
+      selectionEnd: caret,
+      ...(replaced ? { replacementStart: replaced[0], replacementEnd: replaced[1] } : {}),
+    });
+
+  test("composing in the draft after a /… closes the list and takes none of the draft, wherever the input method's caret is", async () => {
+    await typedBefore("the week", "/re");
+    await page.evaluate(
+      `void (document.querySelector("sl-composer").commands = [{ id: "r", name: "rethink" }])`,
+    );
+    await listed();
+    await right(1);
+    await compose("hink", 0);
+    assert.deepEqual(await shownList(), { open: false, rows: [], value: "/rethinkhe week" });
+    await type("hink");
+    assert.equal((await shownList()).open, false);
+    await click(".offer");
+    assert.equal((await pickCurrent()).value, "/rethinkhe week");
+
+    await typedBefore("rest", "/");
+    await right(2);
+    await compose("re", 2);
+    await type("re");
+    await keepsAll("/rerest", "a repeat of the draft's start");
+
+    await typedBefore("port", "/re");
+    await compose("repor", 1, [1, 5]);
+    assert.deepEqual(
+      await shownList(),
+      { open: false, rows: [], value: "/reporrt" },
+      "a word that spans both",
+    );
+
+    await offer({ value: "/x" });
+    await home();
+    await right(1);
+    await compose("re/", 2);
+    assert.deepEqual(await shownList(), { open: false, rows: [], value: "/re/x" }, "a / set");
+  });
+
+  test("composing before the / ends the /…", async () => {
+    await offer();
+    await keys("/re");
+    await home();
+    await compose("x", 1);
+    await type("x");
+    await remove();
+    assert.deepEqual(await shownList(), { open: false, rows: [], value: "xre" });
+  });
+
+  test("an edit the field's events don't place ends the /…, such as one a script makes", async () => {
+    const write = (value: string, told: boolean, inputType = "insertReplacementText") =>
+      page.evaluate(`(() => {
+        const field = document.querySelector("sl-composer").shadowRoot.querySelector("textarea");
+        const event = { inputType: "${inputType}", bubbles: true, composed: true };
+        if (${told}) field.dispatchEvent(new InputEvent("beforeinput", event));
+        field.value = ${JSON.stringify(value)};
+        field.dispatchEvent(new InputEvent("input", event));
+      })()`);
+    await typedBefore("port 3", "/re");
+    await write("/reweek 3", true);
+    await keepsAll("/reweek 3");
+
+    await offer({ value: "rest", commands: [...COMMANDS, { id: "r", name: "rerere" }] });
+    await home();
+    await keys("/re");
+    await write("/rererest", false);
+    await keepsAll("/rererest");
+
+    await typedBefore("port", "/re");
+    await write("/reporrt", true, "insertCompositionText");
+    await keepsAll("/reporrt", "a composed word that spans both");
+
+    await typedBefore("the week", "/re");
+    await write("/repthe week", true, "insertFromDrop");
+    await keepsAll("/repthe week", "a drop");
+
+    await typedBefore("the week", "/rep");
+    await left(1, SHIFT);
+    await write("/rethe week", true, "deleteByDrag");
+    await keepsAll("/rethe week", "a drag");
+  });
+
+  test("composing in the /… matches the whole of it, wherever the input method's caret is, and a pick keeps the draft", async () => {
+    await typedBefore("the week", "/r");
+    await compose("epo", 0);
+    assert.deepEqual((await shownList()).rows, ["report", "Audit"]);
+    await compose("epor", 1);
+    await type("epor");
     assert.deepEqual(await shownList(), {
       open: true,
       rows: ["report", "Audit"],
-      value: "/repthe week",
+      value: "/reporthe week",
     });
     assert.deepEqual(await pickCurrent(), { value: "the week", chosen: ["c"] });
+  });
 
-    await typedBefore("the week", "/report");
-    await left(4, SHIFT);
-    await backspace();
-    assert.equal((await shownList()).value, "/rethe week");
-    await command("undo");
-    assert.equal((await shownList()).value, "/reportthe week");
-    assert.deepEqual(
-      await pickCurrent(),
-      { value: "the week", chosen: ["c"] },
-      "several characters",
-    );
+  test("whatever edits come before it, a pick keeps every character of the draft", async () => {
+    const SEED = 1;
+    const ROUNDS = 100;
+    let state = SEED;
+    const below = (n: number) => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return Math.floor((state / 2 ** 32) * n);
+    };
+    const drafted = (text: string) => text.replace(/[^A-Z]/g, "");
+    const everyWord = [{ id: "w", name: "rrrrreeeeerrreerreererererrer" }];
+    let cleared = 0;
+    for (let round = 0; round < ROUNDS; round++) {
+      await offer({ value: ["REER", "RE REE"][below(2)], commands: everyWord });
+      await home();
+      await keys("/r");
+      const done: string[] = [];
+      let clip = "";
+      for (let steps = 2 + below(8); steps > 0; steps--) {
+        const at: { left: string; taken: string } = await page.evaluate(`(() => {
+          const { value, selectionStart, selectionEnd } =
+            document.querySelector("sl-composer").shadowRoot.querySelector("textarea");
+          return { left: value.slice(0, selectionStart), taken: value.slice(selectionStart, selectionEnd) };
+        })()`);
+        const inDraft = drafted(at.left) !== "";
+        const typed = ["r", "e", "re", "er"][below(4)];
+        const text = inDraft ? typed.toUpperCase() : typed;
+        const edits: [string, () => Promise<unknown>][] = [
+          [`type ${text}`, () => keys(text)],
+          [`compose ${text}`, () => compose(text, below(2)).then(() => type(text))],
+          ["Backspace", backspace],
+          ["Delete", remove],
+          ["delete word back", () => command("deleteWordBackward")],
+          ["delete word on", () => command("deleteWordForward")],
+          ["Left", () => left(1 + below(3))],
+          ["Right", () => right(1 + below(3))],
+          ["select left", () => left(1 + below(4), SHIFT)],
+          ["select right", () => right(1 + below(4), SHIFT)],
+          ["Home /", () => home().then(() => keys("/"))],
+          ["undo", () => command("undo")],
+          ["redo", () => command("redo")],
+        ];
+        if (at.taken) {
+          edits.push(["cut", () => command("cut").then(() => (clip = at.taken))]);
+        }
+        if (clip && (inDraft || drafted(clip) === "")) {
+          edits.push(["paste", () => command("paste")]);
+        }
+        const [name, edit] = edits[below(edits.length)];
+        await edit();
+        done.push(name);
+      }
+      if (!(await listed()).open) await click(".offer");
+      const { value } = await listed();
+      const after = (await pickCurrent()).value;
+      const trail = `seed ${SEED}, round ${round}: ${done.join(", ")}: ${value} left ${after}`;
+      assert.deepEqual((await listed()).chosen, ["w"], trail);
+      assert.equal(drafted(after), drafted(value), trail);
+      if (after !== value) cleared++;
+    }
+    assert.ok(cleared > ROUNDS / 4, `${cleared} picks cleared a /…`);
   });
 
   test("deleting the typed / ends it, though the draft after it starts with one, as pasting over it and setting the text do", async () => {
@@ -1732,7 +1879,8 @@ describe("composer", { timeout: 60_000 }, () => {
     await backspace();
     assert.deepEqual(await shownList(), { open: false, rows: [], value: "/re" });
     await click(".offer");
-    assert.equal((await pickCurrent()).value, "", "the control matches the whole text");
+    assert.equal((await shownList()).rows.length, 4);
+    assert.equal((await pickCurrent()).value, "/re", "the control leaves text it wasn't told of");
 
     await offer();
     await keys("/re");

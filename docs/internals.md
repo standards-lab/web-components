@@ -243,13 +243,15 @@ each sheet is laid out as it is.
   once the list is closed, don't send the message or stop the answer.
 - Whether a / was typed first is read from the input event, its type and its data, since the text
   alone can't tell it from one that was pasted, set, or left by a deletion.
-- The composer keeps where the typed `/…` ends, not the caret, and moves it with each edit by what
-  the edit added or removed. An edit leaves the text after the caret alone, so a caret past the
-  moved end tells that the edit reached into the draft, and the end goes to the caret, or stays
-  where it was when the edit also began in the draft. The end outlives Escape, so the command
-  control opened after it still leaves the draft.
-- An undo or redo doesn't say what it restored. Once an edit has crossed from the `/` text into the
-  draft, either one drops the `/` text's end, so a restored draft is never taken for typed text.
+- The composer keeps where the typed `/…` ends, not the caret, and moves it with each edit. The
+  caret after an edit doesn't tell where the edit fell, so `beforeinput` records the selection before
+  it. The stretch that selection and the change in length give is checked against the two texts, and
+  one that doesn't account for the whole change drops the end. The end outlives Escape, so the
+  command control opened after it still leaves the draft.
+- A composition replaces its own earlier text, which the selection doesn't cover. One keeps the end
+  only when the caret was in the `/` text before it and the draft follows whole after it.
+- An undo, a redo, a drag, and a drop don't say where they fall, so each drops the end. With no end
+  kept, the command control takes nothing in the field for typed `/` text.
 - A textarea may not take the role `combobox`, nor `aria-expanded`, so the field names its list by
   `aria-controls` and its current row by `aria-activedescendant`, and the status tells the count.
 - A press on the command control or a row prevents the mousedown's default, so the field keeps

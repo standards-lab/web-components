@@ -475,12 +475,17 @@ shown, such as malformed XML, has a note saying so, and its source is under Sour
   only a capturing listener above the composer hears them. A key pressed with a modifier, or while an
   input method composes, is left alone, as is every key while the list is closed.
 
-  A `/` typed in front of a draft leaves the draft whole: it doesn't narrow the list, and a pick
-  doesn't clear it. Typing in the draft closes the list, and typing after the `/` again opens it. An
-  edit that reaches from the `/` text into the draft, such as typing over a selection of both, adds
-  what it inserts to the `/` text, and what is left of the draft stays the draft. Undoing such an
-  edit closes the list and clears nothing. Deleting the `/`, pasting over it, or setting `value`
-  also closes the list.
+  A pick never removes any of a draft. A `/` typed in front of one leaves it whole: the draft
+  doesn't narrow the list, and a pick doesn't clear it. Typing in the draft closes the list, and
+  typing after the `/` again opens it. An edit that reaches from the `/` text into the draft, such as
+  typing over a selection of both, adds what it inserts to the `/` text, and what is left of the
+  draft stays the draft.
+
+  When it isn't certain where an edit fell, the list closes, nothing is cleared, and the `/` text
+  counts as a draft from then on. That is so after every undo and redo, a drag or a drop, a
+  composition in the draft, and a change a script makes. Deleting the `/`, pasting over it, or
+  setting `value` does the same. Typing on then opens nothing. The command control lists every
+  command, and a pick leaves the text, the `/` too; a new `/` typed first opens the list again.
 
   A pick clears the `/` and all that was typed after it, and shows the command as a chip before the
   files', with a remove control that returns focus to the field; a second pick replaces it. A
