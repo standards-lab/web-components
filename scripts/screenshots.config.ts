@@ -188,6 +188,31 @@ const focusedStates: Record<string, DescribedState[]> = {
       "the chat thread's five artifacts with 200-character names",
       "Five artifacts with",
     ],
+    [
+      "compactions",
+      "the chat thread's compactions, with and without estimates and summaries",
+      "Compactions: the line",
+    ],
+    [
+      "compaction-open",
+      "the chat thread's compaction, its summary opened",
+      "A compaction's summary, opened",
+    ],
+    [
+      "compaction-long",
+      "the chat thread's compaction, its summary of 300 lines opened",
+      "A compaction's summary of 300 lines",
+    ],
+    [
+      "compaction-word",
+      "the chat thread's 200-character word in a compaction's summary and in a message",
+      "A 200-character word in",
+    ],
+    [
+      "compaction-three",
+      "the chat thread's three compactions in one thread",
+      "Three compactions in one thread",
+    ],
   ]),
   composer: focused("composer", [
     ["min-rows", "the composer at min-rows 2, empty and typed", "min-rows 2, empty"],

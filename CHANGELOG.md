@@ -4,6 +4,32 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0] - 2026-12-15
+
+This minor release lets the chat thread show where a conversation's earlier messages were summarized
+for the model, and what the summary kept. A consumer that gives no `compaction` item sees the thread
+as before.
+
+### Added
+
+- `sl-chat-thread` takes a `compaction` item, `{type, id?, summary?, tokens_before?, tokens_after?}`,
+  exported as `CompactionItem`, at the place in the items before which the model reads a summary in
+  place of the messages. It shows, with `verbose` set or not, as a quiet line across the thread,
+  "Earlier messages summarized".
+- With both `tokens_before` and `tokens_after`, the estimated tokens the model read before and after,
+  the line shows them too, such as "Earlier messages summarized · 96k → 18k tokens". The host gives
+  whole numbers and the thread formats them. A narrow line breaks between the values, never inside
+  one, and assistive technology reads the arrow as "to".
+- The line opens to show the `summary`, Markdown rendered as a reply's is, and is closed at first.
+  An item with no summary, or a blank one, shows the line with nothing to open. A malformed item is
+  skipped.
+- The specimen shows the line with and without estimates and a summary, a summary opened, one of 300
+  lines, one with a 200-character word, and three compactions in one thread.
+
+### Changed
+
+- The package takes marked 18.4.2.
+
 ## [0.13.0] - 2026-12-14
 
 This minor release lets the artifact viewer render HTML and SVG, off unless a page turns it on, and
@@ -482,6 +508,8 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.14.0]: https://github.com/standards-lab/web-components/releases/tag/v0.14.0
+[0.13.0]: https://github.com/standards-lab/web-components/releases/tag/v0.13.0
 [0.12.0]: https://github.com/standards-lab/web-components/releases/tag/v0.12.0
 [0.11.0]: https://github.com/standards-lab/web-components/releases/tag/v0.11.0
 [0.10.0]: https://github.com/standards-lab/web-components/releases/tag/v0.10.0

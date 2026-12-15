@@ -233,6 +233,13 @@ describe("chat thread", { timeout: 60_000 }, () => {
   const shown = (fields: Record<string, unknown>): Promise<View> =>
     page.evaluate(`window.shown(${JSON.stringify(fields)})`);
 
+  const disclosures = async () => {
+    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
+    return nodes
+      .filter((node) => !node.ignored && node.role?.value === "DisclosureTriangle")
+      .map((node) => node.name?.value ?? "");
+  };
+
   const user = (text: string) => ({
     type: "message",
     role: "user",
@@ -869,11 +876,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
         { ...reasoning, id: "rs_3", status: "failed" },
       ],
     });
-    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
-    const names = nodes
-      .filter((node) => !node.ignored && node.role?.value === "DisclosureTriangle")
-      .map((node) => node.name?.value ?? "");
-    assert.deepEqual(names, [
+    assert.deepEqual(await disclosures(), [
       "Reasoning Look up the weather.",
       "Reasoning",
       "Function call get_weather call_1",
@@ -1098,11 +1101,10 @@ describe("chat thread", { timeout: 60_000 }, () => {
 
   test("a sub-agent's result line is named, in the accessibility tree, for its kind, its name, and its status", async () => {
     await shown({ items: [result(), result({ id: "sr_2", status: "failed" })] });
-    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
-    const names = nodes
-      .filter((node) => !node.ignored && node.role?.value === "DisclosureTriangle")
-      .map((node) => node.name?.value ?? "");
-    assert.deepEqual(names, ["Sub-agent harbor-review finished", "Sub-agent harbor-review failed"]);
+    assert.deepEqual(await disclosures(), [
+      "Sub-agent harbor-review finished",
+      "Sub-agent harbor-review failed",
+    ]);
   });
 
   test("a sub-agent's result holds its link, then its content as Markdown, its raw HTML as text", async () => {
@@ -1225,6 +1227,314 @@ describe("chat thread", { timeout: 60_000 }, () => {
       view.view.items.map(({ kind, line }) => [kind, line]),
       [["result", "Sub-agent harbor-review finished"]],
     );
+  });
+
+  const compaction = (fields: Record<string, unknown> = {}) => ({
+    type: "compaction",
+    id: "cmp_1",
+    summary: "The person wants **berth 7**.",
+    tokens_before: 96_400,
+    tokens_after: 18_200,
+    ...fields,
+  });
+
+  test("a compaction is a collapsed line between the messages, in either mode, with its estimates when it has both", async () => {
+    const bare = "Earlier messages summarized";
+    const lines: [fields: Record<string, unknown>, line: string][] = [
+      [{}, `${bare} 96k 18k tokens`],
+      [{ tokens_before: undefined, tokens_after: undefined }, bare],
+      [{ tokens_before: undefined }, bare],
+      [{ tokens_after: undefined }, bare],
+      [{ tokens_before: 1_204_000, tokens_after: 9_640 }, `${bare} 1.2M 9.6k tokens`],
+      [{ tokens_before: 128_000, tokens_after: 950 }, `${bare} 128k 950 tokens`],
+      [{ tokens_before: 999_999, tokens_after: 0 }, `${bare} 1M 0 tokens`],
+    ];
+    for (const verbose of [false, true]) {
+      for (const [fields, line] of lines) {
+        const view = await shown({
+          items: [user("One."), compaction(fields), assistant("msg_1", "Two.")],
+          verbose,
+        });
+        assert.deepEqual(
+          view.items.map((item) => item.kind),
+          ["user", "compaction", "assistant"],
+        );
+        const [, item] = view.items;
+        assert.deepEqual(
+          [item.element, item.open, item.line, item.markdown],
+          ["details", false, line, "<p>The person wants <strong>berth 7</strong>.</p>"],
+          `verbose ${verbose}, ${JSON.stringify(fields)}`,
+        );
+      }
+    }
+  });
+
+  test("a compaction's line is named, in the accessibility tree, in words, its arrow read as to", async () => {
+    await shown({
+      items: [compaction(), compaction({ id: "cmp_2", tokens_after: undefined })],
+    });
+    assert.deepEqual(
+      (await disclosures()).map((name) => name.replace(/\s+/g, " ").trim()),
+      ["Earlier messages summarized 96k to 18k tokens", "Earlier messages summarized"],
+    );
+  });
+
+  test("a compaction's summary opens and closes by pointer, Enter, and Space, and stays as it was when the items re-render", async () => {
+    const items = [user("One."), compaction(), assistant("msg_1", "Two", "in_progress")];
+    await shown({ items });
+    const state = (): Promise<{ open: boolean; visible: boolean; focused: boolean }> =>
+      page.evaluate(`(() => {
+        const root = document.querySelector("sl-chat-thread").shadowRoot;
+        const details = root.querySelector("details");
+        return {
+          open: details.open,
+          visible: root.querySelector("details .markdown").checkVisibility(),
+          focused: root.activeElement === details.querySelector("summary"),
+        };
+      })()`);
+    const press = async (key: string, code: string, text?: string) => {
+      const windowsVirtualKeyCode = { Tab: 9, Enter: 13, Space: 32 }[code];
+      const event = { key, code, windowsVirtualKeyCode };
+      await page.cdp("Input.dispatchKeyEvent", { type: "keyDown", ...event, text });
+      await page.cdp("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+    };
+    const click = async () => {
+      const { x, y } = await page.evaluate(`(() => {
+        const summary = document.querySelector("sl-chat-thread").shadowRoot.querySelector("summary");
+        const { right, top, height } = summary.getBoundingClientRect();
+        return { x: right - 4, y: top + height / 2 };
+      })()`);
+      const at = { x, y, button: "left", clickCount: 1 };
+      await page.cdp("Input.dispatchMouseEvent", { type: "mousePressed", ...at });
+      await page.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", ...at });
+    };
+    const rerender = async (text: string) => {
+      const changed = [
+        user("One."),
+        compaction({ tokens_after: 17_000 }),
+        assistant("msg_1", text, "in_progress"),
+        user("Three."),
+      ];
+      const line: string = await page.evaluate(`(async () => {
+        const thread = document.querySelector("sl-chat-thread");
+        thread.items = ${JSON.stringify(changed)};
+        thread.verbose = !thread.verbose;
+        await thread.updateComplete;
+        return window.read(thread).items[1].line;
+      })()`);
+      assert.equal(line, "Earlier messages summarized 96k 17k tokens");
+    };
+    await page.cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
+    assert.deepEqual(await state(), { open: false, visible: false, focused: false });
+    await page.evaluate(
+      `document.querySelector("sl-chat-thread").shadowRoot.querySelector(".frame").focus()`,
+    );
+    await press("Tab", "Tab");
+    assert.deepEqual(await state(), { open: false, visible: false, focused: true });
+    await press("Enter", "Enter", "\r");
+    assert.deepEqual(await state(), { open: true, visible: true, focused: true });
+    await rerender("Two grows");
+    assert.deepEqual(await state(), { open: true, visible: true, focused: true });
+    await press(" ", "Space", " ");
+    assert.deepEqual(await state(), { open: false, visible: false, focused: true });
+    await rerender("Two grows on");
+    assert.deepEqual(await state(), { open: false, visible: false, focused: true });
+    await click();
+    assert.deepEqual(await state(), { open: true, visible: true, focused: true });
+    await click();
+    assert.deepEqual(await state(), { open: false, visible: false, focused: true });
+    await page.cdp("Emulation.setFocusEmulationEnabled", { enabled: false });
+  });
+
+  test("hostile Markdown in a compaction's summary renders as it does in a reply: raw HTML as text, no script link, no image asked for", async () => {
+    const hostile = [
+      '<img src=x onerror="window.pwned=1"><script>window.pwned=1</script>',
+      "",
+      "[run](javascript:window.pwned=1) and ![chart](https://example.com/a.png)",
+      "",
+      "</details></div><b>out</b>",
+    ].join("\n");
+    const view: {
+      summary: string;
+      reply: string;
+      elements: number;
+      text: string;
+      pwned: number | null;
+    } = await page.evaluate(`(async () => {
+      const thread = document.createElement("sl-chat-thread");
+      thread.items = ${JSON.stringify([
+        compaction({ summary: hostile }),
+        assistant("msg_1", hostile),
+      ])};
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      const root = thread.shadowRoot;
+      root.querySelector("details").open = true;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const [summary, reply] = root.querySelectorAll(".markdown");
+      const written = (element) => element.innerHTML.replace(/<!--[^>]*-->/g, "");
+      return {
+        summary: written(summary),
+        reply: written(reply),
+        elements: summary.querySelectorAll("img, script, b, a[href^='javascript']").length,
+        text: summary.textContent,
+        pwned: window.pwned ?? null,
+      };
+    })()`);
+    assert.equal(view.summary, view.reply);
+    assert.equal(view.elements, 0);
+    assert.match(view.text, /<img src=x onerror="window\.pwned=1"><script>/);
+    assert.match(view.text, /<\/details><\/div><b>out<\/b>/);
+    assert.equal(view.pwned, null);
+  });
+
+  test("a compaction with no summary, or a blank one, is its line alone, with nothing to expand, its words where the others' are", async () => {
+    const view = await shown({
+      items: [
+        compaction({ summary: undefined }),
+        compaction({ id: "cmp_2", summary: "" }),
+        compaction({ id: "cmp_3", summary: " \n ", tokens_before: undefined }),
+        compaction({ id: "cmp_4" }),
+      ],
+    });
+    const bare = "Earlier messages summarized";
+    assert.deepEqual(
+      view.items.map(({ element, open, line, markdown }) => [
+        element,
+        open,
+        line,
+        markdown !== null,
+      ]),
+      [
+        ["p", null, `${bare} 96k 18k tokens`, false],
+        ["p", null, `${bare} 96k 18k tokens`, false],
+        ["p", null, bare, false],
+        ["details", false, `${bare} 96k 18k tokens`, true],
+      ],
+    );
+    assert.equal((await disclosures()).length, 1);
+    const starts: number[] = await page.evaluate(`[...document.querySelector("sl-chat-thread")
+      .shadowRoot.querySelectorAll(".kind")].map((kind) => kind.getBoundingClientRect().left)`);
+    for (const start of starts) assert.ok(Math.abs(start - starts[3]) < 0.5, `${starts}`);
+  });
+
+  test("a compaction whose field isn't what its type says is skipped, with no error, and the others show", async () => {
+    const malformed = [
+      compaction({ id: 7 }),
+      compaction({ summary: ["text"] }),
+      compaction({ summary: null }),
+      compaction({ tokens_before: "96k" }),
+      compaction({ tokens_before: -1 }),
+      compaction({ tokens_after: 1.5 }),
+      compaction({ tokens_after: null }),
+      { ...compaction(), type: "compacted" },
+    ];
+    const view: { errors: string[]; view: View } = await page.evaluate(`(async () => {
+      const errors = [];
+      const onError = (event) => errors.push(String(event.message));
+      window.addEventListener("error", onError);
+      const thread = document.createElement("sl-chat-thread");
+      thread.items = [
+        ...${JSON.stringify(malformed)},
+        { type: "compaction", tokens_before: NaN },
+        ${JSON.stringify(compaction({ id: "cmp_ok" }))},
+      ];
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      window.removeEventListener("error", onError);
+      return { errors, view: window.read(thread) };
+    })()`);
+    assert.deepEqual(view.errors, []);
+    assert.deepEqual(
+      view.view.items.map(({ kind, line }) => [kind, line]),
+      [["compaction", "Earlier messages summarized 96k 18k tokens"]],
+    );
+  });
+
+  test("a compaction's line is one line at 1280px; narrower than its words it moves its estimates to the next row whole, and narrower than those it breaks between the two; nothing scrolls sideways, its summary of 300 lines or a 200-character word open beside a message holding the word", async () => {
+    const word = "x".repeat(200);
+    const lines = Array.from({ length: 300 }, (_, line) => `- Berth ${line}: free`).join("\n");
+    const items = [
+      user(word),
+      compaction({ tokens_before: 128_000 }),
+      compaction({ id: "cmp_2", summary: undefined }),
+      compaction({ id: "cmp_3", summary: lines }),
+      compaction({ id: "cmp_4", summary: `${word}\n\n- \`${word}\`\n\n    ${word}` }),
+      assistant("msg_1", word),
+    ];
+    const at = async (inlineSize: number) => {
+      const view: {
+        sideways: number;
+        outside: string[];
+        broken: string[];
+        rows: number[];
+        starts: number[][];
+        whole: number;
+        estimates: number;
+        long: number;
+      } = await page.evaluate(`(async () => {
+        const thread = document.createElement("sl-chat-thread");
+        thread.style.inlineSize = "${inlineSize}px";
+        thread.items = ${JSON.stringify(items)};
+        document.querySelector("main").replaceChildren(thread);
+        await thread.updateComplete;
+        const root = thread.shadowRoot;
+        for (const details of root.querySelectorAll("details")) details.open = true;
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const frame = root.querySelector(".frame");
+        const box = frame.getBoundingClientRect();
+        const rows = (element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const tops = [...range.getClientRects()].map(({ top }) => Math.round(top));
+          return new Set(tops).size;
+        };
+        const lines = [...root.querySelectorAll("summary, .line")];
+        const [whole, estimates] = [".kind", ".estimates"].map((first) =>
+          Math.min(...lines.map((line) => {
+            const from = line.querySelector(first).getBoundingClientRect().left;
+            return line.querySelector(".estimates").getBoundingClientRect().right - from;
+          })));
+        const inset = thread.getBoundingClientRect().width - lines[0].getBoundingClientRect().width;
+        const marker = root.querySelector(".kind").getBoundingClientRect().left -
+          lines[0].getBoundingClientRect().left;
+        return {
+          sideways: frame.scrollWidth - frame.clientWidth,
+          outside: [...root.querySelectorAll("li, summary, .line, .kind, .estimates, .estimates *, .markdown, .markdown *")]
+            .filter((part) => {
+              const { left, right } = part.getBoundingClientRect();
+              return left < box.left || right > box.right;
+            })
+            .map((part) => part.localName + "." + part.className),
+          broken: [...root.querySelectorAll(".estimates > span")]
+            .filter((value) => rows(value) > 1)
+            .map((value) => value.textContent),
+          rows: lines.map((line) =>
+            Math.round(line.getBoundingClientRect().height / parseFloat(getComputedStyle(line).lineHeight))),
+          starts: lines.map((line) => {
+            const tops = [...line.querySelectorAll(".kind, .estimates > span")].map((part) =>
+              Math.round(part.getBoundingClientRect().top));
+            return tops.map((top) => [...new Set(tops)].indexOf(top));
+          }),
+          whole: whole + marker + inset,
+          estimates: estimates + inset,
+          long: root.querySelectorAll("details")[1].querySelectorAll("li").length,
+        };
+      })()`);
+      assert.ok(view.sideways <= 0, `${inlineSize}: scrolls sideways by ${view.sideways}`);
+      assert.deepEqual(view.outside, [], `${inlineSize}: parts outside the thread`);
+      assert.deepEqual(view.broken, [], `${inlineSize}: values broken`);
+      assert.equal(view.long, 300);
+      return view;
+    };
+    const wide = await at(1280);
+    assert.deepEqual(wide.rows, [1, 1, 1, 1]);
+    await at(390);
+    const moved = await at(wide.whole - 2);
+    assert.deepEqual(moved.starts, Array(4).fill([0, 1, 1]));
+    assert.deepEqual(moved.rows, [2, 2, 2, 2]);
+    const broken = await at(wide.estimates - 2);
+    for (const [, before, after] of broken.starts) assert.equal(after, before + 1);
   });
 
   const followed = async (

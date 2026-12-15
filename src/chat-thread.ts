@@ -2,8 +2,8 @@
 // inside one frame that scrolls when its consumer constrains its block size. The items are a
 // structural subset of Open Responses (spec 2026-04-24): messages, reasoning, function calls, and
 // their outputs, by the spec's JSON field names, so a response's output or a conversation's
-// history fits as it is. The thread adds a sub-agent's result as an item, an outcome and the
-// artifacts saved as fields of a function call's output, and a URL as a field of
+// history fits as it is. The thread adds a sub-agent's result and a compaction as items, an outcome
+// and the artifacts saved as fields of a function call's output, and a URL as a field of
 // `go-ai:input_audio`, go-ai's Open Responses client extension.
 // It shows images and audio clips, with captions, from base64 data or from a URL of the page's own
 // origin. A press of a message's action sends `action`, and of an output's artifact `artifact`.
@@ -172,10 +172,29 @@ export interface SubagentResultItem {
 }
 
 /**
- * An item the thread shows; an item of any other type, or a malformed sub-agent result, is skipped.
+ * A `compaction` item: the place in the conversation before which the model reads a summary in
+ * place of the messages, with the Markdown `summary` and the estimated tokens the model read before
+ * and after it, each a whole number of 0 or more.
+ */
+export interface CompactionItem {
+  type: "compaction";
+  id?: string;
+  summary?: string;
+  tokens_before?: number;
+  tokens_after?: number;
+}
+
+/**
+ * An item the thread shows; an item of any other type, or a malformed sub-agent result or
+ * compaction, is skipped.
  */
 export type ThreadItem =
-  MessageItem | ReasoningItem | FunctionCallItem | FunctionCallOutputItem | SubagentResultItem;
+  | MessageItem
+  | ReasoningItem
+  | FunctionCallItem
+  | FunctionCallOutputItem
+  | SubagentResultItem
+  | CompactionItem;
 
 /**
  * An action an item offers: its `name`, sent in `action`; its visible `label`; its
@@ -289,6 +308,27 @@ function wellFormed(item: SubagentResultItem): boolean {
   );
 }
 
+function estimate(value: unknown): value is number | undefined {
+  return value === undefined || (Number.isSafeInteger(value) && (value as number) >= 0);
+}
+
+function compacted(item: CompactionItem): boolean {
+  return (
+    optional(item.id) &&
+    optional(item.summary) &&
+    estimate(item.tokens_before) &&
+    estimate(item.tokens_after)
+  );
+}
+
+const COMPACT = new Intl.NumberFormat(undefined, { notation: "compact" });
+
+function count(tokens: number): string {
+  return COMPACT.format(tokens).replace("K", "k");
+}
+
+const GUTTER = html`<span class="gutter" aria-hidden="true"></span>`;
+
 function pretty(text: string): string {
   const json = tryFormatJson(text);
   return json.ok ? json.text : text;
@@ -328,14 +368,20 @@ function natural(image: HTMLImageElement): string {
  * "Sub-agent", its name, and its status, and which holds its link, then its error or its content
  * rendered as Markdown; one whose name or status isn't non-empty text, or whose other fields aren't
  * text where given, is skipped; a blank link is none, and a link to a URL the Markdown wouldn't
- * link is its label alone. Item and part types the thread doesn't know are skipped. A word longer
- * than the thread's line breaks to fit, except in a Markdown table, whose cells keep their words
- * whole and which scrolls sideways in its own box when wider than the thread, and in a code block
- * while the root's `data-code-lines` is `scroll`. A code block, a function call's arguments, a
- * function output, or a fenced or indented block in Markdown, wraps its long lines by default, so
- * nothing scrolls sideways at any width; while the root's `data-code-lines` is `scroll`, each line
- * stays whole and the block scrolls sideways in its own box. The thread mirrors the root's
- * attribute onto itself and follows its changes.
+ * link is its label alone. A compaction shows in either mode as a line across the thread, "Earlier
+ * messages summarized", then, when it carries both estimates, its tokens before and after in the
+ * locale's compact form, such as "96k → 18k tokens", which assistive technology reads as "96k to
+ * 18k tokens". The line is the summary of a native details, collapsed, that holds the compaction's
+ * summary rendered as Markdown; with no summary, or a blank one, it stands alone, with nothing to
+ * expand. A compaction whose id or summary isn't text where given, or whose estimate isn't a whole
+ * number of 0 or more where given, is skipped. Item and part types the thread doesn't know are
+ * skipped. A word longer than the thread's line breaks to fit, except in a Markdown table, whose
+ * cells keep their words whole and which scrolls sideways in its own box when wider than the
+ * thread, and in a code block while the root's `data-code-lines` is `scroll`. A code block, a
+ * function call's arguments, a function output, or a fenced or indented block in Markdown, wraps
+ * its long lines by default, so nothing scrolls sideways at any width; while the root's
+ * `data-code-lines` is `scroll`, each line stays whole and the block scrolls sideways in its own
+ * box. The thread mirrors the root's attribute onto itself and follows its changes.
  *
  * `actions` maps a message's id to the actions it offers, each a button at the end of its header
  * row, after its role and status, always shown. An action with an `icon` is a glyph button showing
@@ -706,9 +752,8 @@ export class ChatThread extends LitElement {
     const thought = content.some((part) => part.text?.trim());
     const described = summary ? [html`<span class="summary-text">${summary}</span>`] : [];
     if (summary && !thought) {
-      const gutter = html`<span class="gutter" aria-hidden="true"></span>`;
       const line = this.#line(item, "Reasoning", [], described);
-      return html`<p class="verbose reasoning line text-quiet-s">${gutter}${line}</p>`;
+      return html`<p class="verbose reasoning line text-quiet-s">${GUTTER}${line}</p>`;
     }
     return this.#details(
       item,
@@ -827,6 +872,26 @@ export class ChatThread extends LitElement {
     </details>`;
   }
 
+  #compaction(item: CompactionItem) {
+    const { tokens_before: before, tokens_after: after } = item;
+    const estimates =
+      before !== undefined && after !== undefined
+        ? html` <span class="estimates"
+            ><span class="text-nowrap">${count(before)}</span> <span class="reduced text-nowrap"
+              >${count(after)} tokens</span
+            ></span
+          >`
+        : nothing;
+    const line = html`<span class="kind">Earlier messages summarized</span>${estimates}`;
+    if (!item.summary?.trim()) {
+      return html`<p class="line text-quiet-s">${GUTTER}${line}</p>`;
+    }
+    return html`<details>
+      <summary class="text-quiet-s">${line}</summary>
+      <div class="content markdown">${markdown(item.summary, { codeLines: true })}</div>
+    </details>`;
+  }
+
   render() {
     this.#before = this.#checked;
     this.#checked = new Map();
@@ -860,6 +925,10 @@ export class ChatThread extends LitElement {
         }
         case "subagent_result":
           if (wellFormed(item)) shown.push({ key, kind: "result", view: this.#result(item) });
+          return;
+        case "compaction":
+          if (compacted(item))
+            shown.push({ key, kind: "compaction", view: this.#compaction(item) });
           return;
       }
     });

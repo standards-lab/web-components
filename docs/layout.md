@@ -147,6 +147,16 @@ layout each one promises.
   outcome never breaks inside itself or widens the thread. On a line too narrow for it beside the
   call's id, it moves to the next line whole, as the id does. It aligns to the line's top, which
   keeps its text on the line's baseline though its box clips.
+- A compaction's line is a summary like the others, in the same place, size, and color, and a rule in
+  the frame's border color runs from its words to the thread's edge, so it reads as a divider and not
+  as a message. The rule is an inline block as wide as the line whose negative margin gives it no
+  width of its own: it ends the last row however the words wrap, adds no row, and is clipped at the
+  edge, and the line keeps the native disclosure marker, which a flex summary would lose. With no
+  summary to expand, the line takes the reasoning line's undrawn gutter.
+- A compaction's estimates are an inline block after a middle dot, as an outcome is, so they move to
+  the next row whole, and in a line narrower than they are they break between the two values. An
+  opened summary is set in behind a quotation's neutral rule, in a verbose item's quieter color, so a
+  long one reads apart from the messages at any point of its length.
 - The `after` slot's box takes the list's inline padding and its block-end padding, the list's own
   block-end padding standing as the gap between the last item and the slotted children, the same
   as between items; it is hidden while nothing is slotted, so an empty slot adds nothing to the

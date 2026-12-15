@@ -166,6 +166,9 @@ each sheet is laid out as it is.
 - A sub-agent result is checked before it renders, and one that fails the check
   ([Components](components.md#conversation)) is skipped as an unknown item is. Its status is text
   to show, not an `ItemStatus`, so an app passes its own states through.
+- A compaction is checked the same way. Its estimates go through `Intl.NumberFormat`'s compact
+  notation, whose English thousand is "K"; the thread writes the SI prefix, "k", as the foundation's
+  byte sizes do.
 - A reasoning item's summary parts join into one run; a part with no text yet, as one just begun
   streaming, is no summary. The standalone line puts no whitespace before its kind, which would
   widen it past the summaries' marker.

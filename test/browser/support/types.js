@@ -2,7 +2,7 @@
 // narrows what a consumer may write fails the check's browser type-check.
 
 /** @import { LogEvent } from "../../../dist/event-log.js" */
-/** @import { FunctionCallOutputItem } from "../../../dist/chat-thread.js" */
+/** @import { CompactionItem, FunctionCallOutputItem } from "../../../dist/chat-thread.js" */
 
 /** An event without a time, as CloudEvents allows: a required `time` fails here.
  * @type {LogEvent} */
@@ -24,3 +24,7 @@ export const saved = {
   ],
   artifacts: [{ name: "report.md", version: 2, href: "/artifacts/report.md" }],
 };
+
+/** A compaction with no summary and no estimates: any other required field fails here.
+ * @type {CompactionItem} */
+export const summarized = { type: "compaction" };
