@@ -59,6 +59,8 @@ const MAX_ROWS = 8;
 
 const SLASH = "/";
 
+type Query = { end: number; live: boolean; crossed: boolean };
+
 type Refusal = { file: File } & (
   { reason: "type" | "count" } | { reason: "size"; largest: number }
 );
@@ -125,6 +127,26 @@ function startsCommand(e: InputEvent, caret: number): boolean {
   );
 }
 
+function queryAfter(
+  e: InputEvent,
+  query: Query | undefined,
+  before: string,
+  text: string,
+  caret: number,
+): Query | undefined {
+  const after = text.length - caret;
+  const starts = startsCommand(e, caret);
+  if (starts && !query?.live) return { end: caret, live: true, crossed: after !== before.length };
+  const replaced = !starts && !!e.data && text.slice(0, caret) === e.data;
+  const restored = e.inputType.startsWith("history") && query?.crossed;
+  if (!query || !text.startsWith(SLASH) || replaced || restored) return undefined;
+  const draft = before.length - query.end;
+  const inDraft = after < draft && caret - (e.data?.length ?? 0) > query.end;
+  if (inDraft) return query;
+  const end = text.length - Math.min(draft, after);
+  return end > 0 ? { ...query, end, crossed: query.crossed || after < draft } : undefined;
+}
+
 function rowsOf(value: unknown): number {
   return Number.isInteger(value) && (value as number) >= 1
     ? Math.min(value as number, MAX_ROWS)
@@ -177,23 +199,26 @@ function rowsOf(value: unknown): number {
  * open a list of them over what is above the field, moving nothing, as wide as the composer, about
  * five rows tall, scrolling inside, and never taller than what is visible above the field, so a
  * host keeps room there. A row shows the command's name, its `source` at the row's end, and its
- * `description`, each cut to one line. The text from the / to the caret narrows the list, ignoring
- * case, to the commands whose names hold it, then those whose descriptions do; with none the list
- * closes and the text stays, as does text that was pasted or set. Opened by the control over other
- * text, the list holds every command, and typing anything but a first / closes it. `commands-open`
- * goes out each time the list opens, so the app can read its commands again; setting `commands`
- * while the list is open keeps the current row while its command is there.
+ * `description`, each cut to one line. All that was typed after the /, wherever the caret is in it,
+ * narrows the list, ignoring case, to the commands whose names hold it, then those whose
+ * descriptions do; with none the list closes and the text stays, as does text that was pasted or
+ * set. A draft the / was typed in front of is no part of that, and typing in it closes the list. An
+ * edit that reaches from the / text into the draft leaves the rest of the draft as the draft, and
+ * undoing one closes the list. Opened by the control over other text, the list holds every command,
+ * and typing anything but a first / closes it. `commands-open` goes out each time the list opens,
+ * so the app can read its commands again; setting `commands` while the list is open keeps the
+ * current row while its command is there.
  *
  * While the list is open, focus stays in the field, the up and down arrows move the current row,
  * Enter or Tab picks it, as a click on any row does, and Escape closes the list. Those keys, and
  * the repeats of one held down, reach no listener on the composer or above it, but for a capturing
  * one above it. A key pressed with a modifier or while an input method composes is left alone, as
- * is every key while the list is closed. A pick removes the / and what follows it to the caret and
- * shows the command as a chip before the files', in place of any before it. `chosen` is the chosen
- * command as a list of at most one, which the app reads or sets. A chosen command can be sent with
- * no text, and while busy one can be picked for the next message. `send` carries it, and sending
- * clears it. The list is a listbox the field controls, its current row the field's active
- * descendant, and a status region tells the count of commands and the pick.
+ * is every key while the list is closed. A pick removes the / and all that was typed after it,
+ * leaves a draft that follows, and shows the command as a chip before the files', in place of any
+ * before it. `chosen` is the chosen command as a list of at most one, which the app reads or sets.
+ * A chosen command can be sent with no text, and while busy one can be picked for the next message.
+ * `send` carries it, and sending clears it. The list is a listbox the field controls, its current
+ * row the field's active descendant, and a status region tells the count of commands and the pick.
  *
  * Focus never rests on a disabled control: when the button turns disabled while it holds focus,
  * as stop activated with the field empty becomes send once the app clears busy, focus moves to the
@@ -264,7 +289,7 @@ export class Composer extends LitElement {
   #offered: Command[] = [];
   #found: Command[] = [];
   #text = "";
-  #typed = 0;
+  #query: Query | undefined;
   #opened: AbortController | undefined;
   #used: string | undefined;
 
@@ -312,30 +337,43 @@ export class Composer extends LitElement {
     return !this.disabled && typesOf(this.accept).length > 0;
   }
 
+  get #typed(): number {
+    return this.#query?.live ? this.#query.end : 0;
+  }
+
+  #querying(caret: number): boolean {
+    return this.#typed > 0 && caret <= this.#typed;
+  }
+
   #input(e: InputEvent): void {
     const field = e.target as HTMLTextAreaElement;
     const caret = field.selectionEnd;
+    this.#query = queryAfter(e, this.#query, this.#text, field.value, caret);
     this.value = this.#text = field.value;
-    if (!this.value.startsWith(SLASH)) this.#typed = 0;
-    else if (this.#typed || startsCommand(e, caret)) this.#typed = Math.max(caret, 1);
     this.current = undefined;
-    this.listed = this.#typed > 0;
+    this.listed = this.#querying(caret);
   }
 
   #toggle(): void {
     const open = !this.listed;
     this.#field?.focus();
     if (open) {
-      const typed = this.#text.startsWith(SLASH) ? this.#text.length : 0;
-      const matched = narrowed(this.#offered, this.#text.slice(1)).length > 0;
-      this.#typed = matched ? typed : 0;
+      const slashed = this.#text.startsWith(SLASH);
+      const end = this.#query?.end ?? (slashed ? this.#text.length : 0);
+      const live = end > 0 && narrowed(this.#offered, this.#text.slice(1, end)).length > 0;
+      this.#query = end > 0 ? { crossed: false, ...this.#query, end, live } : undefined;
       this.current = undefined;
     }
     this.listed = open;
   }
 
+  #dismiss(): void {
+    if (this.#query) this.#query = { ...this.#query, live: false };
+    this.listed = false;
+  }
+
   #close(): void {
-    this.#typed = 0;
+    this.#query = undefined;
     this.listed = false;
   }
 
@@ -382,7 +420,7 @@ export class Composer extends LitElement {
         break;
       case "Escape":
         this.#used = e.key;
-        if (!e.repeat) this.#close();
+        if (!e.repeat) this.#dismiss();
         break;
       default:
         return;
@@ -535,7 +573,9 @@ export class Composer extends LitElement {
     }
     if (changed.has("commands")) {
       this.#offered = commandsOf(this.commands);
-      if (this.#typed && this.shadowRoot?.activeElement === this.#field) this.listed = true;
+      const field = this.#field;
+      const focused = field !== null && this.shadowRoot?.activeElement === field;
+      if (focused && this.#querying(field.selectionEnd)) this.listed = true;
     }
     if (!this.listed) return;
     this.announced = "";

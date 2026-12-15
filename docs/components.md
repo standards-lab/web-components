@@ -462,12 +462,12 @@ shown, such as malformed XML, has a note saying so, and its source is under Sour
   "Choose a command" before the field, opens them in a list. The list lies over what is above the
   field and moves nothing. It is as wide as the composer, shows about five rows, scrolls inside, and
   is never taller than what is visible above the field, so a host keeps room there. Each row shows
-  the name, the source at the row's end, and the description, each cut to one line. What follows the
-  `/`, up to the caret, narrows the list to the names that hold it, then the descriptions, ignoring
-  case. With no match the list closes and the text stays, so a message that starts with a path, such
-  as `/etc/hosts`, is ordinary text. A pasted or set text opens nothing. An entry whose `id` or
-  `name` isn't non-empty text, whose `source` or `description` is given and isn't text, or whose
-  `id` an earlier one has, is left out.
+  the name, the source at the row's end, and the description, each cut to one line. All that was
+  typed after the `/`, wherever the caret is in it, narrows the list to the names that hold it, then
+  the descriptions, ignoring case. With no match the list closes and the text stays, so a message
+  that starts with a path, such as `/etc/hosts`, is ordinary text. A pasted or set text opens
+  nothing. An entry whose `id` or `name` isn't non-empty text, whose `source` or `description` is
+  given and isn't text, or whose `id` an earlier one has, is left out.
 
   Focus stays in the field. The up and down arrows move the current row, Enter or Tab picks it, as a
   click on any row does, and Escape closes the list alone. Those keys, with the repeats of one held
@@ -475,15 +475,22 @@ shown, such as malformed XML, has a note saying so, and its source is under Sour
   only a capturing listener above the composer hears them. A key pressed with a modifier, or while an
   input method composes, is left alone, as is every key while the list is closed.
 
-  A pick clears the `/` and what follows it and shows the command as a chip before the files', with
-  a remove control that returns focus to the field; a second pick replaces it. A command can be
-  picked while `busy`. `chosen` is the choice as a list of at most one, which the app reads or sets.
-  A chosen command can be sent with no text. `send`'s detail carries it, `{text, files, chosen}`,
-  and sending clears it. `commands-open` is dispatched each time the list opens, so an app can read
-  its commands again. It may set `commands` while the list is open, and the current row stays while
-  its command is there. With no `commands`, the default, the composer shows no control or list. The
-  control comes with the first command and narrows the field, so an app sets `commands` before it
-  shows the composer where it can.
+  A `/` typed in front of a draft leaves the draft whole: it doesn't narrow the list, and a pick
+  doesn't clear it. Typing in the draft closes the list, and typing after the `/` again opens it. An
+  edit that reaches from the `/` text into the draft, such as typing over a selection of both, adds
+  what it inserts to the `/` text, and what is left of the draft stays the draft. Undoing such an
+  edit closes the list and clears nothing. Deleting the `/`, pasting over it, or setting `value`
+  also closes the list.
+
+  A pick clears the `/` and all that was typed after it, and shows the command as a chip before the
+  files', with a remove control that returns focus to the field; a second pick replaces it. A
+  command can be picked while `busy`. `chosen` is the choice as a list of at most one, which the app
+  reads or sets. A chosen command can be sent with no text. `send`'s detail carries it,
+  `{text, files, chosen}`, and sending clears it. `commands-open` is dispatched each time the list
+  opens, so an app can read its commands again. It may set `commands` while the list is open, and
+  the current row stays while its command is there. With no `commands`, the default, the composer
+  shows no control or list. The control comes with the first command and narrows the field, so an
+  app sets `commands` before it shows the composer where it can.
 
   The module exports `Command` and its events' detail types. It imports the `command-palette-16`,
   `paperclip-16`, and `x-16` icons, so its page maps all three.
