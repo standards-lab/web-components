@@ -508,6 +508,8 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.14.0]: https://github.com/standards-lab/web-components/releases/tag/v0.14.0
+[0.13.0]: https://github.com/standards-lab/web-components/releases/tag/v0.13.0
 [0.12.0]: https://github.com/standards-lab/web-components/releases/tag/v0.12.0
 [0.11.0]: https://github.com/standards-lab/web-components/releases/tag/v0.11.0
 [0.10.0]: https://github.com/standards-lab/web-components/releases/tag/v0.10.0
