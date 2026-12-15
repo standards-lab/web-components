@@ -327,6 +327,8 @@ function count(tokens: number): string {
   return COMPACT.format(tokens).replace("K", "k");
 }
 
+const GUTTER = html`<span class="gutter" aria-hidden="true"></span>`;
+
 function pretty(text: string): string {
   const json = tryFormatJson(text);
   return json.ok ? json.text : text;
@@ -750,9 +752,8 @@ export class ChatThread extends LitElement {
     const thought = content.some((part) => part.text?.trim());
     const described = summary ? [html`<span class="summary-text">${summary}</span>`] : [];
     if (summary && !thought) {
-      const gutter = html`<span class="gutter" aria-hidden="true"></span>`;
       const line = this.#line(item, "Reasoning", [], described);
-      return html`<p class="verbose reasoning line text-quiet-s">${gutter}${line}</p>`;
+      return html`<p class="verbose reasoning line text-quiet-s">${GUTTER}${line}</p>`;
     }
     return this.#details(
       item,
@@ -883,8 +884,7 @@ export class ChatThread extends LitElement {
         : nothing;
     const line = html`<span class="kind">Earlier messages summarized</span>${estimates}`;
     if (!item.summary?.trim()) {
-      const gutter = html`<span class="gutter" aria-hidden="true"></span>`;
-      return html`<p class="line text-quiet-s">${gutter}${line}</p>`;
+      return html`<p class="line text-quiet-s">${GUTTER}${line}</p>`;
     }
     return html`<details>
       <summary class="text-quiet-s">${line}</summary>
