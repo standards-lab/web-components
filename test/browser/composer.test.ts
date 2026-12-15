@@ -31,6 +31,8 @@ interface AXNode {
   role?: { value: string };
   name?: { value: string };
   description?: { value: string };
+  backendDOMNodeId?: number;
+  properties?: { name: string; value: { relatedNodes?: { backendDOMNodeId: number }[] } }[];
 }
 
 interface Box {
@@ -1164,6 +1166,7 @@ describe("composer", { timeout: 60_000 }, () => {
     rows: string[];
     current: string | null;
     active: string | null;
+    activeId: string | null;
     told: string | null;
     value: string;
     chosen: string[];
@@ -1201,6 +1204,7 @@ describe("composer", { timeout: 60_000 }, () => {
         rows: [...(list?.querySelectorAll("[role=option]") ?? [])].map(name),
         current: name(list?.querySelector("[aria-selected=true]")),
         active: id === null ? null : name(root.getElementById(id)),
+        activeId: id,
         told: root.querySelector(".announced")?.textContent ?? null,
         value: composer.value,
         chosen: composer.chosen.map(({ id }) => id),
@@ -1232,6 +1236,8 @@ describe("composer", { timeout: 60_000 }, () => {
   const down = () => press("ArrowDown", { keyCode: 40 });
   const up = () => press("ArrowUp", { keyCode: 38 });
   const backspace = () => press("Backspace", { keyCode: 8 });
+  const command = (name: "cut" | "paste") =>
+    page.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", commands: [name] });
   const hold = (key: string, keyCode: number) =>
     page.cdp("Input.dispatchKeyEvent", {
       type: "rawKeyDown",
@@ -1331,12 +1337,14 @@ describe("composer", { timeout: 60_000 }, () => {
     assert.equal((await listed()).open, false, "a text the app set");
     await mount({ commands: COMMANDS });
     await focusField();
-    await page.evaluate(`document.execCommand("insertText", false, "")`);
-    await page.evaluate(`(() => {
-      const field = document.querySelector("sl-composer").shadowRoot.querySelector("textarea");
-      field.value = "/re";
-      field.dispatchEvent(new InputEvent("input", { inputType: "insertFromPaste", data: "/re" }));
-    })()`);
+    await type("x/re");
+    await page.evaluate(
+      `document.querySelector("sl-composer").shadowRoot.querySelector("textarea").setSelectionRange(1, 4)`,
+    );
+    await command("cut");
+    await backspace();
+    assert.equal((await listed()).value, "");
+    await command("paste");
     const pasted = await listed();
     assert.deepEqual([pasted.open, pasted.value], [false, "/re"]);
   });
@@ -1344,9 +1352,11 @@ describe("composer", { timeout: 60_000 }, () => {
   test("what follows / matches names before descriptions, ignoring case; with no match the list closes, the text stays, and a match opens it again", async () => {
     await offer();
     await type("/RE");
-    assert.deepEqual((await listed()).rows, ["release", "report", "pre-release", "Audit"]);
+    const wide = await listed();
+    assert.deepEqual(wide.rows, ["release", "report", "pre-release", "Audit"]);
     await type("p");
     const narrowed = await listed();
+    assert.notEqual(narrowed.activeId, wide.activeId, "the new first row is another descendant");
     assert.deepEqual([narrowed.rows, narrowed.told], [["report", "Audit"], "2 commands"]);
     await type("ort");
     await type("s");
@@ -1525,11 +1535,14 @@ describe("composer", { timeout: 60_000 }, () => {
     await enter();
     const picked = await listed();
     assert.deepEqual([picked.value, picked.chosen], ["to the team", ["a"]]);
+    await page.evaluate(
+      `document.querySelector("sl-composer").shadowRoot.querySelector("textarea").setSelectionRange(11, 11)`,
+    );
     await click(".offer");
+    assert.equal((await listed()).open, true);
     await type("!");
     const typed = await listed();
-    assert.equal(typed.open, false);
-    assert.equal(typed.value.length, "to the team!".length);
+    assert.deepEqual([typed.open, typed.value], [false, "to the team!"]);
   });
 
   test("a / typed before a draft matches up to the caret, and a pick clears only that", async () => {
@@ -1560,7 +1573,7 @@ describe("composer", { timeout: 60_000 }, () => {
     assert.equal(await page.evaluate("window.blurs"), 0);
   });
 
-  test("the list closes when focus leaves the field, the composer is disabled, or its text is set", async () => {
+  test("the list closes when focus leaves the field, the composer is disabled or moved, its text is set, or its commands go", async () => {
     for (const change of [
       `composer.shadowRoot.querySelector("textarea").blur()`,
       `composer.disabled = true`,
@@ -1574,7 +1587,8 @@ describe("composer", { timeout: 60_000 }, () => {
       await page.evaluate(
         `(() => { const composer = document.querySelector("sl-composer"); ${change}; })()`,
       );
-      assert.equal((await listed()).open, false, change);
+      const { open, active, told } = await listed();
+      assert.deepEqual([open, active, told || null], [false, null, null], change);
     }
   });
 
@@ -1599,9 +1613,17 @@ describe("composer", { timeout: 60_000 }, () => {
     assert.deepEqual((await listed()).rows, ["newest"], "a match that arrives opens the list");
   });
 
-  test("a command whose id an earlier one has, or with no id or name, isn't offered", async () => {
+  test("a command whose id an earlier one has, with no id or name, or with a source or description that isn't text, isn't offered", async () => {
     await offer({
-      commands: [COMMANDS[0], { id: "a", name: "again" }, { name: "x" }, { id: "y" }, COMMANDS[1]],
+      commands: [
+        COMMANDS[0],
+        { id: "a", name: "again" },
+        { name: "x" },
+        { id: "y" },
+        { id: "s", name: "s", source: null },
+        { id: "d", name: "d", description: 7 },
+        COMMANDS[1],
+      ],
     });
     await type("/");
     assert.deepEqual((await listed()).rows, ["Audit", "release"]);
@@ -1683,20 +1705,19 @@ describe("composer", { timeout: 60_000 }, () => {
     await type("/");
     await down();
     await down();
-    await listed();
-    const field: Record<string, string> = await page.evaluate(`(() => {
-      const field = document.querySelector("sl-composer").shadowRoot.querySelector("textarea");
-      return Object.fromEntries(field.getAttributeNames().filter((name) => name.startsWith("aria-") || name === "role")
-        .map((name) => [name, field.getAttribute(name)]));
-    })()`);
-    assert.deepEqual(field, {
-      "aria-autocomplete": "list",
-      "aria-haspopup": "listbox",
-      "aria-controls": "commands",
-      "aria-activedescendant": "command-2",
-    });
+    assert.equal((await listed()).active, "report");
     const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
     const seen = nodes.filter(({ ignored }) => !ignored);
+    const field = seen.find(({ role }) => role?.value === "textbox");
+    const related = (property: string) => {
+      const value = field?.properties?.find(({ name }) => name === property)?.value;
+      const ids = value?.relatedNodes?.map(({ backendDOMNodeId }) => backendDOMNodeId) ?? [];
+      return seen
+        .filter(({ backendDOMNodeId }) => backendDOMNodeId && ids.includes(backendDOMNodeId))
+        .map(({ role, name }) => [role?.value, name?.value]);
+    };
+    assert.deepEqual(related("controls"), [["listbox", "Commands"]]);
+    assert.deepEqual(related("activedescendant"), [["option", "report, writing"]]);
     assert.deepEqual(
       seen
         .filter(({ role }) => role?.value === "option")
@@ -1753,7 +1774,11 @@ describe("composer", { timeout: 60_000 }, () => {
           document.documentElement.scrollWidth - document.documentElement.clientWidth),
         overlaps: name.getBoundingClientRect().right - (first.querySelector(".source")?.getBoundingClientRect().left ?? Infinity),
         cut: texts.map((text) => text.scrollWidth > text.clientWidth),
-        oneLine: texts.every((text) => text.getClientRects().length === 1 && text.getBoundingClientRect().height < 30),
+        oneLine: texts.every((text) => {
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size === 1;
+        }),
       };
     })()`);
   const LONG: Command[] = [
