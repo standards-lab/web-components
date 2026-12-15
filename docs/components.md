@@ -429,33 +429,33 @@ shown, such as malformed XML, has a note saying so, and its source is under Sour
   `ArtifactDetail`. The thread holds no application state and binds no key. The module imports
   `./markdown.js`, so its page maps marked too.
 - `./composer.js`: `sl-composer`, a multi-line text field that grows to eight lines, and its send
-  control. `min-rows` (`minRows`), 1 by default, is the fewest lines the field shows, so a host
-  that sets 2 keeps a two-line placeholder from shrinking to one line as typing begins. A value
-  that isn't a whole number of one or more counts as one, and a value above eight counts as eight.
-  A stop control replaces the send control while `busy`. The composer clears the field and the
-  files, then dispatches `send` with them, and dispatches `stop` when the stop control is activated. Its
+  control. `min-rows` (`minRows`), 1 by default, is the fewest lines the field shows, so a host that
+  sets 2 keeps a two-line placeholder from shrinking to one line as typing begins. A value that
+  isn't a whole number of one or more counts as one, and a value above eight counts as eight. A stop
+  control replaces the send control while `busy`. The composer clears the field and the files, then
+  dispatches `send` with them, and dispatches `stop` when the stop control is activated. Its
   `send()` does what activating send does, so an app that sends on a key calls it; the composer
   binds no key. `label`, "Message" by default, names the field, and the optional `description`
-  describes it, each in a visually hidden element, so a placeholder in glyphs, such as "↵ to send
-  · ⇧↵ for a newline", can be said in words, such as "Enter to send, Shift+Enter for a newline";
+  describes it, each in a visually hidden element, so a placeholder in glyphs, such as "↵ to send ·
+  ⇧↵ for a newline", can be said in words, such as "Enter to send, Shift+Enter for a newline";
   empty, the field has no description. While `accept`, a comma-separated list of media types, where
-  `type/*` matches every subtype, names one, the composer takes files of those types as attachments. An attach control before the field,
-  a paperclip glyph button named "Attach files", opens the native file picker limited to those
-  types, and files pasted into the field attach too. Each attached file is a chip in a strip above
-  the field, with a remove control and its name, cut by an ellipsis when longer than the strip; the
-  chips wrap as a row. A file of another type, larger than `max-file-size` (`maxFileSize`) bytes,
-  or past `max-files` (`maxFiles`) files isn't attached. `maxFileSizes`, a property with no
-  attribute, sets a limit per media type. It is an object that maps a media type or a `type/*`,
-  matched as `accept` matches, to a limit in bytes, such as `{"audio/*": 10485760}`. An exact type
-  wins over a `type/*`, and `maxFileSize` is the limit for a type that no entry matches. A type
-  whose entry isn't a positive number has no limit, not even `maxFileSize`, and a `maxFileSize` that
-  isn't a positive number is no limit either. A refused file's name and the reason, which for a size
-  names the limit that refused the file, show under the strip until the next attachment or send, in
-  a status region that a screen reader announces, a repeated refusal included. `send`'s detail
-  carries the files, `{text, files}`, and sending clears the strip; files alone don't make the
-  composer sendable without text. The app reads or sets the attached files through `files`. With no
-  `accept`, the default, the composer shows and sends as it does without attachments, with `files`
-  empty.
+  `type/*` matches every subtype, names one, the composer takes files of those types as attachments.
+  An attach control before the field, a paperclip glyph button named "Attach files", opens the
+  native file picker limited to those types, and files pasted into the field attach too. Each
+  attached file is a chip in a strip above the field, with a remove control and its name, cut by an
+  ellipsis when longer than the strip; the chips wrap as a row. A file of another type, larger than
+  `max-file-size` (`maxFileSize`) bytes, or past `max-files` (`maxFiles`) files isn't attached.
+  `maxFileSizes`, a property with no attribute, sets a limit per media type. It is an object that
+  maps a media type or a `type/*`, matched as `accept` matches, to a limit in bytes, such as
+  `{"audio/*": 10485760}`. An exact type wins over a `type/*`, and `maxFileSize` is the limit for a
+  type that no entry matches. A type whose entry isn't a positive number has no limit, not even
+  `maxFileSize`, and a `maxFileSize` that isn't a positive number is no limit either. A refused
+  file's name and the reason, which for a size names the limit that refused the file, show under the
+  strip until the next attachment or send, in a status region that a screen reader announces, a
+  repeated refusal included. `send`'s detail carries the files, and sending clears the strip; files
+  alone don't make the composer sendable without text. The app reads or sets the attached files
+  through `files`. With no `accept`, the default, the composer shows and sends as it does without
+  attachments, with `files` empty.
 
   Given `commands`, a list of `Command`s, `{id, name, source?, description?}`, the composer offers
   them. A `/` typed as the field's first character, or the command control, a glyph button named
@@ -465,8 +465,9 @@ shown, such as malformed XML, has a note saying so, and its source is under Sour
   the name, the source at the row's end, and the description, each cut to one line. What follows the
   `/`, up to the caret, narrows the list to the names that hold it, then the descriptions, ignoring
   case. With no match the list closes and the text stays, so a message that starts with a path, such
-  as `/etc/hosts`, is ordinary text. A pasted or set text opens nothing. An entry with no `id` or
-  `name`, or with an earlier one's `id`, is left out.
+  as `/etc/hosts`, is ordinary text. A pasted or set text opens nothing. An entry whose `id` or
+  `name` isn't non-empty text, whose `source` or `description` is given and isn't text, or whose
+  `id` an earlier one has, is left out.
 
   Focus stays in the field. The up and down arrows move the current row, Enter or Tab picks it, as a
   click on any row does, and Escape closes the list alone. Those keys, with the repeats of one held
@@ -474,13 +475,15 @@ shown, such as malformed XML, has a note saying so, and its source is under Sour
   only a capturing listener above the composer hears them. A key pressed with a modifier, or while an
   input method composes, is left alone, as is every key while the list is closed.
 
-  A pick clears the `/` and what follows it and shows the command as a chip before the files', with a
-  remove control that returns focus to the field; a second pick replaces it. A command can be picked
-  while `busy`. `chosen` is the choice as a list of at most one, which the app reads or sets. A
-  chosen command can be sent with no text. `send`'s detail carries it, `{text, files, chosen}`, and
-  sending clears it. `commands-open` is dispatched each time the list opens, so an app can read its
-  commands again. It may set `commands` while the list is open, and the current row stays while its
-  command is there. With no `commands`, the default, the composer shows no control or list.
+  A pick clears the `/` and what follows it and shows the command as a chip before the files', with
+  a remove control that returns focus to the field; a second pick replaces it. A command can be
+  picked while `busy`. `chosen` is the choice as a list of at most one, which the app reads or sets.
+  A chosen command can be sent with no text. `send`'s detail carries it, `{text, files, chosen}`,
+  and sending clears it. `commands-open` is dispatched each time the list opens, so an app can read
+  its commands again. It may set `commands` while the list is open, and the current row stays while
+  its command is there. With no `commands`, the default, the composer shows no control or list. The
+  control comes with the first command and narrows the field, so an app sets `commands` before it
+  shows the composer where it can.
 
   The module exports `Command` and its events' detail types. It imports the `command-palette-16`,
   `paperclip-16`, and `x-16` icons, so its page maps all three.

@@ -107,7 +107,7 @@ function commandsOf(value: unknown): Command[] {
   return [...commands.values()];
 }
 
-function matching(commands: readonly Command[], query: string): Command[] {
+function narrowed(commands: readonly Command[], query: string): Command[] {
   const sought = query.toLowerCase();
   const has = (text: string | undefined) => (text ?? "").toLowerCase().includes(sought);
   return [
@@ -133,17 +133,17 @@ function rowsOf(value: unknown): number {
 
 /**
  * A multi-line text field and a send control. Activating send sends `send` with the field's text
- * and clears the field; send is disabled while the text is empty or whitespace. While `busy`, a
- * stop control takes send's place, in the same footprint, and sends `stop`; the field still takes
- * typing, so the next message can be drafted, but nothing is sent. While `disabled`, nothing can be
- * typed, sent, or stopped. The field grows with its text from `min-rows` (`minRows`) lines, one by
- * default, to eight, then scrolls, and never shrinks below `min-rows`, so a placeholder of that
- * many lines keeps its height as typing begins; a value that isn't a whole number of one or more
- * counts as one, and one above eight as eight.
+ * and clears the field; send is disabled while the text is empty or whitespace and no command is
+ * chosen. While `busy`, a stop control takes send's place, in the same footprint, and sends `stop`;
+ * the field still takes typing, so the next message can be drafted, but nothing is sent. While
+ * `disabled`, nothing can be typed, sent, or stopped. The field grows with its text from `min-rows`
+ * (`minRows`) lines, one by default, to eight, then scrolls, and never shrinks below `min-rows`, so
+ * a placeholder of that many lines keeps its height as typing begins; a value that isn't a whole
+ * number of one or more counts as one, and one above eight as eight.
  *
  * `send()` does what activating send does, so an app that binds a key to sending calls it rather
- * than repeating the rules: it does nothing while the text is empty or whitespace, or the composer
- * is busy or disabled. `value` is the field's text, kept in step with typing, so the app reads a
+ * than repeating the rules: it does nothing while send is disabled, or the composer is busy or
+ * disabled. `value` is the field's text, kept in step with typing, so the app reads a
  * draft or sets one; it sends no event as the text changes. The field is named by `label`, in a
  * label kept for assistive technology and visually hidden, since a composer's place in a chat
  * shows what it is for. An optional `description` gives the field an accessible description, also
@@ -170,18 +170,19 @@ function rowsOf(value: unknown): number {
  * never make text sendable alone. `files` is the attached files, which the app reads or sets, such
  * as to restore them with a draft.
  *
- * Commands are offered while `commands`, a list of `Command`s, holds one; an entry with no id or
- * name is left out. With none, the default, the composer shows as without commands. A control, a
- * glyph button named "Choose a command", before the field, and a / typed as the field's first
- * character each open a list of them over what is above the field, moving nothing, as wide as the
- * composer, about five rows tall, scrolling inside, and never taller than what is visible above the
- * field, so a host keeps room there. A row shows the command's name, its `source` at the row's end,
- * and its `description`, each cut to one line. The text from the / to the caret narrows the list,
- * ignoring case, to the commands whose names hold it, then those whose descriptions do; with none
- * the list closes and the text stays, as does text that was pasted or set. Opened by the control
- * over other text, the list holds every command, and typing anything but a first / closes it.
- * `commands-open` goes out each time the list opens, so the app can read its commands again;
- * setting `commands` while the list is open keeps the current row while its command is there.
+ * Commands are offered while `commands`, a list of `Command`s, holds one; an entry whose `id` or
+ * `name` isn't non-empty text, or whose `source` or `description` is given and isn't text, is left
+ * out. With none, the default, the composer shows as without commands. A control, a glyph button
+ * named "Choose a command", before the field, and a / typed as the field's first character each
+ * open a list of them over what is above the field, moving nothing, as wide as the composer, about
+ * five rows tall, scrolling inside, and never taller than what is visible above the field, so a
+ * host keeps room there. A row shows the command's name, its `source` at the row's end, and its
+ * `description`, each cut to one line. The text from the / to the caret narrows the list, ignoring
+ * case, to the commands whose names hold it, then those whose descriptions do; with none the list
+ * closes and the text stays, as does text that was pasted or set. Opened by the control over other
+ * text, the list holds every command, and typing anything but a first / closes it. `commands-open`
+ * goes out each time the list opens, so the app can read its commands again; setting `commands`
+ * while the list is open keeps the current row while its command is there.
  *
  * While the list is open, focus stays in the field, the up and down arrows move the current row,
  * Enter or Tab picks it, as a click on any row does, and Escape closes the list. Those keys, and
@@ -220,7 +221,7 @@ export class Composer extends LitElement {
     chosen: { attribute: false },
     listed: { state: true },
     current: { state: true },
-    told: { state: true },
+    announced: { state: true },
     refusals: { state: true },
     held: { state: true },
   } satisfies PropertyDeclarations;
@@ -255,7 +256,7 @@ export class Composer extends LitElement {
   declare chosen: readonly Command[];
   declare private listed: boolean;
   declare private current: string | undefined;
-  declare private told: string;
+  declare private announced: string;
   declare private refusals: readonly Refusal[];
   declare private held: number | undefined;
   #told = 0;
@@ -285,7 +286,7 @@ export class Composer extends LitElement {
     this.chosen = [];
     this.listed = false;
     this.current = undefined;
-    this.told = "";
+    this.announced = "";
     this.refusals = [];
     this.held = undefined;
     this.addEventListener("keydown", this.#keydown, { capture: true });
@@ -326,7 +327,7 @@ export class Composer extends LitElement {
     this.#field?.focus();
     if (open) {
       const typed = this.#text.startsWith(SLASH) ? this.#text.length : 0;
-      const matched = matching(this.#offered, this.#text.slice(1)).length > 0;
+      const matched = narrowed(this.#offered, this.#text.slice(1)).length > 0;
       this.#typed = matched ? typed : 0;
       this.current = undefined;
     }
@@ -344,7 +345,7 @@ export class Composer extends LitElement {
     const typed = this.#typed;
     this.#close();
     this.chosen = [command];
-    this.told = `${command.name} chosen`;
+    this.announced = `${command.name} chosen`;
     field?.focus();
     if (!typed) return;
     this.value = this.#text = this.#text.slice(typed);
@@ -353,7 +354,7 @@ export class Composer extends LitElement {
 
   async #unchoose(): Promise<void> {
     this.chosen = [];
-    this.told = "";
+    this.announced = "";
     await this.updateComplete;
     this.#field?.focus();
   }
@@ -513,7 +514,7 @@ export class Composer extends LitElement {
     this.value = "";
     this.files = [];
     this.chosen = [];
-    this.told = "";
+    this.announced = "";
     this.#tell([]);
     emit<SendDetail>(this, "send", { text, files, chosen });
     this.#field?.focus();
@@ -537,8 +538,8 @@ export class Composer extends LitElement {
       if (this.#typed && this.shadowRoot?.activeElement === this.#field) this.listed = true;
     }
     if (!this.listed) return;
-    this.told = "";
-    this.#found = matching(this.#offered, this.#text.slice(1, this.#typed || 1));
+    this.announced = "";
+    this.#found = narrowed(this.#offered, this.#text.slice(1, this.#typed || 1));
     if (this.disabled || this.#found.length === 0) this.listed = false;
     else if (!this.#found.some(({ id }) => id === this.current)) this.current = this.#found[0].id;
   }
@@ -696,7 +697,7 @@ export class Composer extends LitElement {
           (command) => this.#row(command),
         )}
       </div>
-      <p class="visually-hidden told" role="status">${this.listed ? count : this.told}</p>`;
+      <p class="visually-hidden announced" role="status">${this.listed ? count : this.announced}</p>`;
   }
 
   #commandControl() {

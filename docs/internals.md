@@ -237,8 +237,8 @@ each sheet is laid out as it is.
   height, then fills it, so a screen reader announces the refusal even when its text repeats, and
   nothing below moves. `updateComplete` waits for the fill.
 - The list's keys are handled in a capturing listener the constructor puts on the host, so it runs
-  before any listener a page adds there, and it stops the event. A bubbling listener in the shadow
-  root would come after a page's capturing one.
+  before any listener a page adds there once the element is defined, and it stops the event. A
+  bubbling listener in the shadow root would come after a page's capturing one.
 - The key that picks or closes is remembered until its next fresh press, so its repeats, which come
   once the list is closed, don't send the message or stop the answer.
 - Whether a / was typed first is read from the input event, its type and its data, since the text

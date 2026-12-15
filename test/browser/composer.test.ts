@@ -1201,7 +1201,7 @@ describe("composer", { timeout: 60_000 }, () => {
         rows: [...(list?.querySelectorAll("[role=option]") ?? [])].map(name),
         current: name(list?.querySelector("[aria-selected=true]")),
         active: id === null ? null : name(root.getElementById(id)),
-        told: root.querySelector(".told")?.textContent ?? null,
+        told: root.querySelector(".announced")?.textContent ?? null,
         value: composer.value,
         chosen: composer.chosen.map(({ id }) => id),
         chips: [...root.querySelectorAll(".attachment")].map((chip) => chip.querySelector(".name").textContent),

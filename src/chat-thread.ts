@@ -631,7 +631,6 @@ export class ChatThread extends LitElement {
 
   #labels(labels: unknown) {
     const shown = Array.isArray(labels) ? labels.filter(filled) : [];
-    if (!shown.length) return nothing;
     return shown.map((label) => html`<span class="label text-break">${label}</span>`);
   }
 

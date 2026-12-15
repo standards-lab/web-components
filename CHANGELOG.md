@@ -18,7 +18,8 @@ builds a `SendDetail` must give it `chosen`; "Changed" has both.
   before the field, opens them in a list over what is above the field. What follows the `/` narrows
   the list. The arrows move in it, Enter, Tab, or a click picks, and Escape closes it. While it is
   open, those keys reach no listener on the composer, so an app's own Enter and Escape there don't
-  act on them. An entry with no `id` or `name`, or with an earlier one's `id`, is left out.
+  act on them. An entry is left out when its `id` or `name` isn't non-empty text, its `source` or
+  `description` is given and isn't text, or an earlier one has its `id`.
 - The command picked shows as a chip with a remove control. `chosen` holds it, a list of at most
   one, which the app reads or sets. A chosen command can be sent with no text, so an app that gives
   `commands` must accept a `send` whose `text` is empty. Sending clears the choice.
