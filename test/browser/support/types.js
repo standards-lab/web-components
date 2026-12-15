@@ -25,6 +25,6 @@ export const saved = {
   artifacts: [{ name: "report.md", version: 2, href: "/artifacts/report.md" }],
 };
 
-/** A compaction with no summary and no estimates: a field required but its type fails here.
+/** A compaction with no summary and no estimates: any other required field fails here.
  * @type {CompactionItem} */
 export const summarized = { type: "compaction" };

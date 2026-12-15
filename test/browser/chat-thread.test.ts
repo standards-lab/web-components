@@ -233,6 +233,13 @@ describe("chat thread", { timeout: 60_000 }, () => {
   const shown = (fields: Record<string, unknown>): Promise<View> =>
     page.evaluate(`window.shown(${JSON.stringify(fields)})`);
 
+  const disclosures = async () => {
+    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
+    return nodes
+      .filter((node) => !node.ignored && node.role?.value === "DisclosureTriangle")
+      .map((node) => node.name?.value ?? "");
+  };
+
   const user = (text: string) => ({
     type: "message",
     role: "user",
@@ -869,11 +876,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
         { ...reasoning, id: "rs_3", status: "failed" },
       ],
     });
-    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
-    const names = nodes
-      .filter((node) => !node.ignored && node.role?.value === "DisclosureTriangle")
-      .map((node) => node.name?.value ?? "");
-    assert.deepEqual(names, [
+    assert.deepEqual(await disclosures(), [
       "Reasoning Look up the weather.",
       "Reasoning",
       "Function call get_weather call_1",
@@ -1098,11 +1101,10 @@ describe("chat thread", { timeout: 60_000 }, () => {
 
   test("a sub-agent's result line is named, in the accessibility tree, for its kind, its name, and its status", async () => {
     await shown({ items: [result(), result({ id: "sr_2", status: "failed" })] });
-    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
-    const names = nodes
-      .filter((node) => !node.ignored && node.role?.value === "DisclosureTriangle")
-      .map((node) => node.name?.value ?? "");
-    assert.deepEqual(names, ["Sub-agent harbor-review finished", "Sub-agent harbor-review failed"]);
+    assert.deepEqual(await disclosures(), [
+      "Sub-agent harbor-review finished",
+      "Sub-agent harbor-review failed",
+    ]);
   });
 
   test("a sub-agent's result holds its link, then its content as Markdown, its raw HTML as text", async () => {
@@ -1236,13 +1238,6 @@ describe("chat thread", { timeout: 60_000 }, () => {
     ...fields,
   });
 
-  const disclosures = async () => {
-    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
-    return nodes
-      .filter((node) => !node.ignored && node.role?.value === "DisclosureTriangle")
-      .map((node) => node.name?.value ?? "");
-  };
-
   test("a compaction is a collapsed line between the messages, in either mode, with its estimates when it has both", async () => {
     const bare = "Earlier messages summarized";
     const lines: [fields: Record<string, unknown>, line: string][] = [
@@ -1288,7 +1283,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
     const items = [user("One."), compaction(), assistant("msg_1", "Two", "in_progress")];
     await shown({ items });
     const state = (): Promise<{ open: boolean; visible: boolean; focused: boolean }> =>
-      page.evaluate(`(async () => {
+      page.evaluate(`(() => {
         const root = document.querySelector("sl-chat-thread").shadowRoot;
         const details = root.querySelector("details");
         return {
@@ -1456,7 +1451,7 @@ describe("chat thread", { timeout: 60_000 }, () => {
     );
   });
 
-  test("a compaction's line is one line at 1280px and breaks only between its values in a narrow thread, and nothing scrolls sideways, its summary of 300 lines or a 200-character word open beside a message holding the word", async () => {
+  test("a compaction's line is one line at 1280px; narrower than its words it moves its estimates to the next row whole, and narrower than those it breaks between the two; nothing scrolls sideways, its summary of 300 lines or a 200-character word open beside a message holding the word", async () => {
     const word = "x".repeat(200);
     const lines = Array.from({ length: 300 }, (_, line) => `- Berth ${line}: free`).join("\n");
     const items = [
@@ -1467,16 +1462,19 @@ describe("chat thread", { timeout: 60_000 }, () => {
       compaction({ id: "cmp_4", summary: `${word}\n\n- \`${word}\`\n\n    ${word}` }),
       assistant("msg_1", word),
     ];
-    for (const inlineSize of ["1280px", "390px", "12rem"]) {
+    const at = async (inlineSize: number) => {
       const view: {
         sideways: number;
         outside: string[];
         broken: string[];
         rows: number[];
+        starts: number[][];
+        whole: number;
+        estimates: number;
         long: number;
       } = await page.evaluate(`(async () => {
         const thread = document.createElement("sl-chat-thread");
-        thread.style.inlineSize = ${JSON.stringify(inlineSize)};
+        thread.style.inlineSize = "${inlineSize}px";
         thread.items = ${JSON.stringify(items)};
         document.querySelector("main").replaceChildren(thread);
         await thread.updateComplete;
@@ -1491,6 +1489,15 @@ describe("chat thread", { timeout: 60_000 }, () => {
           const tops = [...range.getClientRects()].map(({ top }) => Math.round(top));
           return new Set(tops).size;
         };
+        const lines = [...root.querySelectorAll("summary, .line")];
+        const [whole, estimates] = [".kind", ".estimates"].map((first) =>
+          Math.min(...lines.map((line) => {
+            const from = line.querySelector(first).getBoundingClientRect().left;
+            return line.querySelector(".estimates").getBoundingClientRect().right - from;
+          })));
+        const inset = thread.getBoundingClientRect().width - lines[0].getBoundingClientRect().width;
+        const marker = root.querySelector(".kind").getBoundingClientRect().left -
+          lines[0].getBoundingClientRect().left;
         return {
           sideways: frame.scrollWidth - frame.clientWidth,
           outside: [...root.querySelectorAll("li, summary, .line, .kind, .estimates, .estimates *, .markdown, .markdown *")]
@@ -1502,8 +1509,15 @@ describe("chat thread", { timeout: 60_000 }, () => {
           broken: [...root.querySelectorAll(".estimates > span")]
             .filter((value) => rows(value) > 1)
             .map((value) => value.textContent),
-          rows: [...root.querySelectorAll("summary, .line")].map((line) =>
+          rows: lines.map((line) =>
             Math.round(line.getBoundingClientRect().height / parseFloat(getComputedStyle(line).lineHeight))),
+          starts: lines.map((line) => {
+            const tops = [...line.querySelectorAll(".kind, .estimates > span")].map((part) =>
+              Math.round(part.getBoundingClientRect().top));
+            return tops.map((top) => [...new Set(tops)].indexOf(top));
+          }),
+          whole: whole + marker + inset,
+          estimates: estimates + inset,
           long: root.querySelectorAll("details")[1].querySelectorAll("li").length,
         };
       })()`);
@@ -1511,9 +1525,16 @@ describe("chat thread", { timeout: 60_000 }, () => {
       assert.deepEqual(view.outside, [], `${inlineSize}: parts outside the thread`);
       assert.deepEqual(view.broken, [], `${inlineSize}: values broken`);
       assert.equal(view.long, 300);
-      for (const rows of view.rows)
-        assert.ok(inlineSize === "1280px" ? rows === 1 : rows > 1, `${inlineSize}: ${view.rows}`);
-    }
+      return view;
+    };
+    const wide = await at(1280);
+    assert.deepEqual(wide.rows, [1, 1, 1, 1]);
+    await at(390);
+    const moved = await at(wide.whole - 2);
+    assert.deepEqual(moved.starts, Array(4).fill([0, 1, 1]));
+    assert.deepEqual(moved.rows, [2, 2, 2, 2]);
+    const broken = await at(wide.estimates - 2);
+    for (const [, before, after] of broken.starts) assert.equal(after, before + 1);
   });
 
   const followed = async (

@@ -93,6 +93,9 @@ the behavior and layout each one holds to.
   are an inline block whose box's top counts apart from its text's, so they are measured by height.
 - The dropzone eases its border's color, so the hook case finishes that transition before reading
   it.
+- Where a compaction's line wraps depends on the interface font's width, so its case takes the two
+  narrow widths from the line as measured at 1280px: just short of its words, where the estimates
+  move to the next row whole, and just short of the estimates, where they break between the values.
 - Whether an event log id fits its line depends on the monospace font's width, so the specimen case
   reads each identifier's text and title, not its look. The narrow log case is 12rem wide, narrower
   than a UUID in any monospace font, so every subject and id is cut whatever the font; it leaves the
