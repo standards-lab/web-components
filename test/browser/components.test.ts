@@ -1505,8 +1505,8 @@ describe("components", { timeout: 60_000 }, () => {
               return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
             })
             .map((part) => part.localName + "." + part.className),
-          broken: [...root.querySelectorAll(".id, .name, .kind, .role, .status, .outcome, .action, .markdown code:not(pre code)")]
-            .filter((part) => lines(part) > 1 && !(part.matches(".id, .name") && fills(part)))
+          broken: [...root.querySelectorAll(".id, .name, .kind, .role, .meta > .label, .status, .outcome, .action, .markdown code:not(pre code)")]
+            .filter((part) => lines(part) > 1 && !(part.matches(".id, .name, .label") && fills(part)))
             .map((part) => part.textContent),
           wrapped: [...root.querySelectorAll(".id, .name")]
             .filter((part) => lines(part) > 1)
@@ -1532,8 +1532,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        136,
-        `${profile}: 66 states twice, the three fits, and the focus state`,
+        140,
+        `${profile}: 68 states twice, the three fits, and the focus state`,
       );
       const wrapped = (narrow: boolean) =>
         shown.filter((thread) => thread.narrow === narrow).flatMap((thread) => thread.wrapped);

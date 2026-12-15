@@ -4,6 +4,43 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] - 2026-12-15
+
+This minor release lets the composer offer an app's commands, and the chat thread label a message,
+such as with the command it was sent with. A consumer that gives neither sees both elements as
+before, but **a page that loads `composer.js` must map one more icon**, and TypeScript code that
+builds a `SendDetail` must give it `chosen`; "Changed" has both.
+
+### Added
+
+- `sl-composer` takes `commands`, a list of `{id, name, source?, description?}`, exported as
+  `Command`. A `/` typed as the field's first character, or a glyph button named "Choose a command"
+  before the field, opens them in a list over what is above the field. What follows the `/` narrows
+  the list. The arrows move in it, Enter, Tab, or a click picks, and Escape closes it. While it is
+  open, those keys reach no listener on the composer, so an app's own Enter and Escape there don't
+  act on them. An entry with no `id` or `name`, or with an earlier one's `id`, is left out.
+- The command picked shows as a chip with a remove control. `chosen` holds it, a list of at most
+  one, which the app reads or sets. A chosen command can be sent with no text, so an app that gives
+  `commands` must accept a `send` whose `text` is empty. Sending clears the choice.
+- `sl-composer` sends `commands-open` each time the list opens, so an app can read its commands
+  again. Its detail, exported as `CommandsOpenDetail`, is empty.
+- A `message` item in `sl-chat-thread` takes `labels`, a list of texts shown beside its role, such as
+  "User · /artifact-page". A label is plain text, never markup, and a long one wraps rather than
+  being cut. An entry that isn't non-empty text is skipped.
+- The composer's specimen shows a hundred commands, a chosen one, and one with a 64-character name.
+  The chat thread's shows labels on a message and a reply, two on one message, and one of 129
+  characters.
+
+### Changed
+
+- `composer.js` imports `@standards-lab/web-icons/octicon/command-palette-16`, whether or not the
+  page gives `commands`. A page that lists each icon in its import map adds this one, or the module
+  doesn't load. web-icons 0.1.0, the peer already required, has it.
+- `send`'s detail, `SendDetail`, gains `chosen`, the chosen command as a list of at most one, always
+  present and empty with none. Code that reads `text` and `files` reads them as before. TypeScript
+  code that builds a `SendDetail`, such as a test or a wrapper that sends its own, adds
+  `chosen: []`.
+
 ## [0.14.0] - 2026-12-15
 
 This minor release lets the chat thread show where a conversation's earlier messages were summarized
@@ -508,6 +545,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.15.0]: https://github.com/standards-lab/web-components/releases/tag/v0.15.0
 [0.14.0]: https://github.com/standards-lab/web-components/releases/tag/v0.14.0
 [0.13.0]: https://github.com/standards-lab/web-components/releases/tag/v0.13.0
 [0.12.0]: https://github.com/standards-lab/web-components/releases/tag/v0.12.0

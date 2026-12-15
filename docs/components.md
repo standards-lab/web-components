@@ -356,6 +356,13 @@ shown, such as malformed XML, has a note saying so, and its source is under Sour
   receive images". Each image reserves its caption's line, so a one-line caption set later moves
   nothing.
 
+  A `message` item takes an optional `labels`, a list of texts the thread adds to Open Responses,
+  such as the command a person sent the message with. Each shows beside the role, in order, after a
+  middle dot and before the status: "User · /artifact-page". A label is plain text, never markup. One
+  too long for the rest of the line moves to the next line, and breaks inside only when longer than a
+  line, so it always shows whole. An entry that isn't non-empty text is skipped, as is a `labels`
+  that isn't a list, and a message with none shows as it did.
+
   A `go-ai:input_audio` part, `{type, format, data?, audio_url?}`, shows as an audio clip in the
   same places. Open Responses has no audio input part; this one is an extension from go-ai, the Go
   model client. `audio_url` is the thread's own field: a clip that has one plays it and needs no

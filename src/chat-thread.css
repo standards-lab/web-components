@@ -1,12 +1,12 @@
 /*
  * The chat thread's shadow-root sheet: the utilities' scrolling frame around the bare list of items
- * and the slotted children after it, each message's place and label row, its actions at the row's
- * end, glyph buttons and quiet text buttons kept together, a verbose item's and a sub-agent
- * result's line, a compaction's line across the thread and its summary set in from the messages, a
- * function output's outcome held to its line and its saved artifacts' links, an image held to the
- * thread's width and 24rem tall and a clip's player to the width, each over its caption's reserved
- * line, the room a URL that loads or fails takes, a refusal's and a result error's mark, and the
- * streaming indicator's dot, which the motion sheet's pulse runs.
+ * and the slotted children after it, each message's place and header row, its labels after its role
+ * and its actions at the row's end, glyph buttons and quiet text buttons kept together, a verbose
+ * item's and a sub-agent result's line, a compaction's line across the thread and its summary set
+ * in from the messages, a function output's outcome held to its line and its saved artifacts'
+ * links, an image held to the thread's width and 24rem tall and a clip's player to the width, each
+ * over its caption's reserved line, the room a URL that loads or fails takes, a refusal's and a
+ * result error's mark, and the streaming indicator's dot, which the motion sheet's pulse runs.
  * Unlayered, above the foundation's reset, elements, utilities, glyph-button, and motion sheets; it
  * reads only the baseline tokens.
  * See docs/layout.md
@@ -53,6 +53,9 @@
 .user > .message > .meta {
   justify-content: flex-end;
 }
+.user > .message > .meta:has(> .label) {
+  justify-content: flex-start;
+}
 .actions {
   display: inline-flex;
   flex-wrap: wrap;
@@ -81,6 +84,7 @@ summary,
 .summary-text {
   overflow-wrap: anywhere;
 }
+.meta > .label::before,
 .summary-text::before,
 .outcome::before,
 .estimates::before {

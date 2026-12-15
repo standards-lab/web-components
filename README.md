@@ -20,9 +20,9 @@ and the components share one copy of each, and a restyle of the foundation's she
 name reaches the components' shadow roots too. Install all three by their tags:
 
 ```
-pnpm add github:standards-lab/web-components#v0.14.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
-bun add github:standards-lab/web-components#v0.14.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
-npm install --allow-git=root github:standards-lab/web-components#v0.14.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+pnpm add github:standards-lab/web-components#v0.15.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+bun add github:standards-lab/web-components#v0.15.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+npm install --allow-git=root github:standards-lab/web-components#v0.15.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
 ```
 
 npm 12 refuses git dependencies unless `--allow-git` allows them; `root` allows the ones the
@@ -72,7 +72,7 @@ the foundation's `page.css`:
 - `./search-results.js`: `sl-search-results`, a search's matches under a status line.
 - `./document-list.js`: `sl-document-list`, a page of documents, an `sl-entry` per document.
 - `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, with captioned images
-  and audio clips, saved artifacts, compactions, and its `after` slot's children; its code blocks
+  and audio clips, labels, saved artifacts, compactions, and its `after` slot's children; its code blocks
   follow the reader's code-lines preference.
 - `./composer.js`: `sl-composer`, a multi-line text field at least `min-rows` lines tall, its send
   control, its attached files as chips while `accept` names a type, and the command chosen from

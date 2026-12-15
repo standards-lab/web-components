@@ -166,6 +166,12 @@ const focusedStates: Record<string, DescribedState[]> = {
       "the chat thread's item actions as glyphs beside a long unbroken line",
       "Item actions as glyphs beside",
     ],
+    ["labels", "the chat thread's labels beside the role", "Labels beside the role"],
+    [
+      "label-long",
+      "the chat thread's 129-character label and a short one, with item actions",
+      "A 129-character label",
+    ],
     ["images", "the chat thread's 4000×300 and 300×4000 images", "Images: a 4000×300"],
     [
       "image-caption",

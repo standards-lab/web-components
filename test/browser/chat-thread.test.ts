@@ -2386,6 +2386,158 @@ describe("chat thread", { timeout: 60_000 }, () => {
     }
   });
 
+  interface Header {
+    parts: string[];
+    texts: string[];
+    markup: string;
+    separators: string[];
+    elements: number;
+  }
+
+  const headers = (labels: unknown, status = "completed"): Promise<Header[]> =>
+    page.evaluate(`(async () => {
+      const items = ${JSON.stringify([said("m1", "Make a page."), assistant("m2", "Made.", status)])};
+      const labels = ${JSON.stringify(labels) ?? "undefined"};
+      const thread = Object.assign(document.createElement("sl-chat-thread"), {
+        items: labels === undefined ? items : items.map((item) => ({ ...item, labels })),
+        actions: new Map([["m1", ${JSON.stringify([fork])}]]),
+      });
+      document.querySelector("main").replaceChildren(thread);
+      await thread.updateComplete;
+      return [...thread.shadowRoot.querySelectorAll("article > header")].map((header) => {
+        const labels = [...header.querySelectorAll(".label")];
+        return {
+          parts: [...header.children].map((part) => part.classList[0]),
+          texts: labels.map((label) => label.textContent),
+          markup: header.innerHTML.replace(/<!--[^>]*-->/g, ""),
+          separators: labels.map((label) => getComputedStyle(label, "::before").content),
+          elements: labels.reduce((count, label) => count + label.childElementCount, 0),
+        };
+      });
+    })()`);
+
+  test("a message's labels show in order as plain text, after its role and before its status and actions", async () => {
+    const texts = ["/artifact-page", "<b>bold</b> & <img src=x>"];
+    const [sent, reply] = await headers(texts, "in_progress");
+    assert.deepEqual(sent.parts, ["role", "label", "label", "actions"]);
+    assert.deepEqual(reply.parts, ["role", "label", "label", "status"]);
+    for (const { texts: shown, elements, separators } of [sent, reply]) {
+      assert.deepEqual(shown, texts);
+      assert.equal(elements, 0, "a label's markup makes no element");
+      assert.deepEqual(separators, Array(2).fill('"·\u00a0" / ""'), "the dot isn't read");
+    }
+  });
+
+  test("a message with no labels renders as before, and a label that isn't non-empty text is skipped", async () => {
+    const bare = await headers(undefined);
+    assert.deepEqual(
+      bare.map(({ parts }) => parts),
+      [["role", "actions"], ["role"]],
+    );
+    assert.equal(bare[1].markup, '<span class="role">Assistant</span>');
+    for (const none of [[], null, "/artifact-page", { 0: "/review", length: 1 }, ["", "  ", 7]]) {
+      assert.deepEqual(await headers(none), bare, JSON.stringify(none));
+    }
+    const [mixed] = await headers([
+      "",
+      null,
+      7,
+      ["/nested"],
+      { name: "/review" },
+      "/artifact-page",
+    ]);
+    assert.deepEqual(mixed.texts, ["/artifact-page"]);
+  });
+
+  test("labels set on a shown message update it in place", async () => {
+    const shown: { same: boolean; texts: string[][] } = await page.evaluate(`(async () => {
+      const thread = document.createElement("sl-chat-thread");
+      const item = ${JSON.stringify(said("m1", "Make a page."))};
+      document.querySelector("main").replaceChildren(thread);
+      const texts = [];
+      const articles = new Set();
+      for (const labels of [["/review"], ["/review", "/artifact-page"], undefined]) {
+        thread.items = [{ ...item, labels }];
+        await thread.updateComplete;
+        articles.add(thread.shadowRoot.querySelector("article"));
+        texts.push([...thread.shadowRoot.querySelectorAll(".label")].map((el) => el.textContent));
+      }
+      return { same: articles.size === 1, texts };
+    })()`);
+    assert.deepEqual(shown, {
+      same: true,
+      texts: [["/review"], ["/review", "/artifact-page"], []],
+    });
+  });
+
+  test("a 129-character label shows whole beside item actions at 390px and 1280px: the role on one line, the actions in view, and nothing scrolls sideways", async () => {
+    const label = `${"shared-team-commands-for-release".padEnd(64, "x")}:${"y".repeat(64)}`;
+    assert.equal(label.length, 129);
+    for (const width of ["390px", "1280px"]) {
+      const measured: {
+        sideways: number;
+        outside: string[];
+        cut: boolean;
+        roleRows: number[];
+        covered: string[];
+        short: boolean;
+        aligned: boolean;
+      } = await page.evaluate(`(async () => {
+        const said = ${JSON.stringify([said("m1", "Run it."), said("m2", "Make a page.")])};
+        const labels = [${JSON.stringify([label])}, ["/artifact-page"]];
+        const thread = Object.assign(document.createElement("sl-chat-thread"), {
+          items: said.map((item, index) => ({ ...item, labels: labels[index] })),
+          actions: new Map(said.map(({ id }) => [id, ${JSON.stringify(glyphs)}])),
+        });
+        thread.style.inlineSize = "${width}";
+        document.querySelector("main").replaceChildren(thread);
+        await thread.updateComplete;
+        await document.fonts.ready;
+        const root = thread.shadowRoot;
+        const frame = root.querySelector(".frame");
+        const box = thread.getBoundingClientRect();
+        const rows = (element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+        };
+        const rect = (element) => element.getBoundingClientRect();
+        const [first, second] = root.querySelectorAll("article > header");
+        const long = first.querySelector(".label");
+        const overlaps = (a, b) =>
+          a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+        const parts = [...first.querySelectorAll(".role, .label, button")];
+        return {
+          sideways: frame.scrollWidth - frame.clientWidth,
+          outside: [...root.querySelectorAll("article, header, header *")]
+            .filter((part) => rect(part).left < box.left - 0.5 || rect(part).right > box.right + 0.5)
+            .map((part) => part.localName + "." + part.className),
+          cut: long.scrollWidth > long.clientWidth || getComputedStyle(long).overflow !== "visible",
+          roleRows: [first, second].map((header) => rows(header.querySelector(".role"))),
+          covered: parts
+            .filter((part) => parts.some((other) => other !== part && overlaps(rect(part), rect(other))))
+            .map((part) => part.className),
+          aligned: [first.querySelector(".role"), long].every((part) =>
+            Math.abs(rect(part).left - rect(first.nextElementSibling).left) < 0.5),
+          short: Math.abs(rect(second.querySelector(".label")).top - rect(second.querySelector(".role")).top) < 2,
+        };
+      })()`);
+      assert.deepEqual(
+        measured,
+        {
+          sideways: 0,
+          outside: [],
+          cut: false,
+          roleRows: [1, 1],
+          covered: [],
+          short: true,
+          aligned: true,
+        },
+        width,
+      );
+    }
+  });
+
   test("the thread holds no state of the app's: setting actions sends nothing, and the buttons are native ones in the Tab order", async () => {
     const shown = await offer(offered, { m1: [edit, ...glyphs.slice(1)] });
     assert.deepEqual(
