@@ -397,6 +397,31 @@
           },
         );
       }
+      const longLabel =
+        "shared-team-commands-for-release-engineering-and-its-run-reports:summarize-every-stage-of-a-run-and-compare-it-with-the-last-one-";
+      const labelled = [
+        { ...said("msg_label_1", "Show how long each stage of the last run took."), labels: ["/artifact-page"] },
+        { ...assistant("msg_label_2", "The page is saved. Its chart has **classify** at 1.8 s", "in_progress"), labels: ["Draft"] },
+        { ...said("msg_label_3", "Compare it with the run before."), labels: ["/review", "<b>not markup</b>"] },
+      ];
+      const longLabelled = [
+        { ...said("msg_label_4", "Run it on the latest release."), labels: [longLabel] },
+        assistant("msg_label_5", "Every stage was faster than in the run before."),
+        { ...said("msg_label_6", "Make a page of it."), labels: ["/artifact-page"] },
+        assistant("msg_label_7", "The page is saved."),
+      ];
+      const labelOffers = (items) =>
+        new Map(items.map(({ id, role }) => [id, glyphs(role === "user" ? [edit, fork] : [fork])]));
+      states.push(
+        {
+          label: "Labels beside the role, with item actions: one, one on a streaming reply, and two",
+          build: thread({ items: labelled, actions: labelOffers(labelled) }),
+        },
+        {
+          label: "A 129-character label and a short one, with item actions",
+          build: thread({ items: longLabelled, actions: labelOffers(longLabelled) }),
+        },
+      );
       const picture = (width, height, type = "image/png") => {
         const canvas = make("canvas", { width, height });
         const context = canvas.getContext("2d");
@@ -695,7 +720,7 @@
   <body>
     <main class="unframed">
       <h1>Chat thread</h1>
-      <p><code>sl-chat-thread</code>, a conversation's items in order, in each of its states, with verbose off and on, with item actions as words and as glyphs, with images and audio clips and their captions, with saved artifacts, and with compactions.</p>
+      <p><code>sl-chat-thread</code>, a conversation's items in order, in each of its states, with verbose off and on, with labels, with item actions as words and as glyphs, with images and audio clips and their captions, with saved artifacts, and with compactions.</p>
 
       <section id="states">
         <h2>States</h2>

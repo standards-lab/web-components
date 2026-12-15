@@ -1,10 +1,10 @@
 // The chat thread, Lit with a shadow root: a conversation's items, in order, as an ordered list
 // inside one frame that scrolls when its consumer constrains its block size. The items are a
 // structural subset of Open Responses (spec 2026-04-24): messages, reasoning, function calls, and
-// their outputs, by the spec's JSON field names, so a response's output or a conversation's
-// history fits as it is. The thread adds a sub-agent's result and a compaction as items, an outcome
-// and the artifacts saved as fields of a function call's output, and a URL as a field of
-// `go-ai:input_audio`, go-ai's Open Responses client extension.
+// their outputs, by the spec's JSON field names, so a response's output or a conversation's history
+// fits as it is. The thread adds a sub-agent's result and a compaction as items, labels as a field
+// of a message, an outcome and the artifacts saved as fields of a function call's output, and a URL
+// as a field of `go-ai:input_audio`, go-ai's Open Responses client extension.
 // It shows images and audio clips, with captions, from base64 data or from a URL of the page's own
 // origin. A press of a message's action sends `action`, and of an output's artifact `artifact`.
 // Content slotted as `after` follows the items inside the frame, and the code blocks' long lines
@@ -92,13 +92,17 @@ export interface InputAudioPart {
 export type MessagePart =
   InputTextPart | OutputTextPart | RefusalPart | InputImagePart | InputAudioPart;
 
-/** A `message` item: content parts from the user or the assistant. */
+/** A `message` item: content parts from the user or the assistant, with optional labels of the
+ * thread's own. */
 export interface MessageItem {
   type: "message";
   id?: string;
   role: "user" | "assistant";
   status?: ItemStatus;
   content: readonly MessagePart[];
+  /** Short texts shown beside the role, in order, such as "/artifact-page" for the command the
+   * message was sent with; one that isn't non-empty text is skipped. */
+  labels?: readonly string[];
 }
 
 /** A text part of a reasoning item: `reasoning_text` in its content, `summary_text` in its
@@ -383,6 +387,11 @@ function natural(image: HTMLImageElement): string {
  * `data-code-lines` is `scroll`, each line stays whole and the block scrolls sideways in its own
  * box. The thread mirrors the root's attribute onto itself and follows its changes.
  *
+ * A message's `labels` show beside its role, before its status, each as plain text after a middle
+ * dot. A label too long for the rest of the line moves to the next one whole, and breaks inside
+ * only when it is longer than a line, so it is never cut. One that isn't non-empty text is skipped,
+ * and a message with no labels shows its role alone.
+ *
  * `actions` maps a message's id to the actions it offers, each a button at the end of its header
  * row, after its role and status, always shown. An action with an `icon` is a glyph button showing
  * that icon alone, with no hint; one without is a quiet text button showing its label. Each is
@@ -620,6 +629,11 @@ export class ChatThread extends LitElement {
     return html`<span class="status text-nowrap ${status}">${dot}${label}</span>`;
   }
 
+  #labels(labels: unknown) {
+    const shown = Array.isArray(labels) ? labels.filter(filled) : [];
+    return shown.map((label) => html`<span class="label text-break">${label}</span>`);
+  }
+
   #actions(id: string | undefined) {
     if (!id || !(this.actions instanceof Map)) return nothing;
     const actions: unknown = this.actions.get(id);
@@ -715,7 +729,7 @@ export class ChatThread extends LitElement {
       class="message ${item.role}"
       aria-busy=${item.status === "in_progress" ? "true" : nothing}
     >
-      <header class="meta text-quiet-s"><span class="role">${role}</span>${this.#status(item.status)}${this.#actions(item.id)}</header>
+      <header class="meta text-quiet-s"><span class="role">${role}</span>${this.#labels(item.labels)}${this.#status(item.status)}${this.#actions(item.id)}</header>
       <div class="content">${parts}</div>
     </article>`;
   }

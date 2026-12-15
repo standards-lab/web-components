@@ -3,7 +3,9 @@
  * width and a remove glyph button, wrapping as a row, and the refusals under it, both contained
  * inline so a long name never widens the composer; the row of the attach glyph button, a control's
  * height, the growing field, held to the --min-rows lines its element sets on it, and its send or
- * stop control, the action stacking both its names on the utilities' alternatives.
+ * stop control, the action stacking both its names on the utilities' alternatives; and the list of
+ * commands, a popover anchored over the row, as wide, about five of its two-line rows tall and held
+ * to the --room its element measures above the row, its current row outlined.
  * Unlayered, above the foundation's reset, elements, utilities, and glyph-button sheets; it reads
  * only the baseline tokens.
  * See docs/layout.md
@@ -13,6 +15,7 @@
   display: block;
 }
 .composer {
+  anchor-name: --composer;
   display: flex;
   align-items: end;
   gap: var(--space-2xs);
@@ -30,7 +33,8 @@ textarea {
   flex: none;
   justify-items: center;
 }
-.attach {
+.attach,
+.offer {
   flex: none;
   justify-content: center;
   min-block-size: var(--control-block-size);
@@ -76,4 +80,57 @@ textarea {
   max-inline-size: 100%;
   vertical-align: top;
   font-weight: 600;
+}
+.commands {
+  --row: calc(2lh + 2 * var(--space-3xs));
+  position-anchor: --composer;
+  inset: auto;
+  inset-block-end: anchor(top);
+  inset-inline: anchor(start) anchor(end);
+  inline-size: auto;
+  max-block-size: min(5.5 * var(--row), var(--room, 100vb) - 2 * var(--space-3xs));
+  margin: 0;
+  margin-block-end: var(--space-3xs);
+  padding: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border: var(--line-s) solid var(--border-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-1);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: var(--text-s);
+  line-height: var(--leading-ui);
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  min-block-size: var(--row);
+  padding: var(--space-3xs) var(--space-2xs);
+  cursor: pointer;
+}
+.row:hover {
+  background-color: var(--bg-2);
+}
+.row[aria-selected="true"] {
+  outline: var(--line-m) solid var(--color-primary, var(--blue));
+  outline-offset: calc(-1 * var(--line-m));
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in srgb, var(--color-primary, var(--blue)) var(--tint), transparent);
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-s);
+}
+.head > .name {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  font-weight: 600;
+}
+.source {
+  flex: 0 1.5 auto;
+  min-inline-size: 0;
+  margin-inline-start: auto;
 }

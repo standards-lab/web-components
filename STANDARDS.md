@@ -22,8 +22,8 @@ The architecture pages that apply, in the architecture repository:
   `MISE_ENV=agent` in the Claude settings' `env`.
 - `architecture/standards/web-elemental/principles/stable-layout.md`: nothing shifts layout as data
   arrives, and a value, such as a size, a clock, or a media type, breaks only between its segments.
-- `architecture/standards/web-elemental/principles/app-keys.md`: no component binds a key; only the
-  app binds keys.
+- `architecture/standards/web-elemental/principles/app-keys.md`: no component binds a page shortcut,
+  only the keys its own control needs.
 - `architecture/standards/web-elemental/principles/dialog-focus.md`: `sl-drawer` opens on its
   heading unless it names a slotted control to open on, and `sl-settings` focuses its checked
   radio unless its dialog marks something `autofocus`.

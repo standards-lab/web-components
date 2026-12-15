@@ -3,6 +3,7 @@
 
 /** @import { LogEvent } from "../../../dist/event-log.js" */
 /** @import { CompactionItem, FunctionCallOutputItem } from "../../../dist/chat-thread.js" */
+/** @import { MessageItem } from "../../../dist/chat-thread.js" */
 
 /** An event without a time, as CloudEvents allows: a required `time` fails here.
  * @type {LogEvent} */
@@ -28,3 +29,11 @@ export const saved = {
 /** A compaction with no summary and no estimates: any other required field fails here.
  * @type {CompactionItem} */
 export const summarized = { type: "compaction" };
+
+/** A message with no labels: a required `labels` fails here.
+ * @type {MessageItem} */
+export const unlabelled = { type: "message", role: "user", content: [] };
+
+/** A message whose labels are read-only: a mutable `labels` fails here.
+ * @type {MessageItem} */
+export const labelled = { ...unlabelled, labels: Object.freeze(["/artifact-page"]) };

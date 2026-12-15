@@ -215,8 +215,9 @@ each sheet is laid out as it is.
 
 ## Composer
 
-- `send()` clears the field and the files before `send` goes out, so a listener that sets `value`
-  or `files`, restoring the draft when its send fails, keeps what it set.
+- `send()` clears the field, the files, and the chosen command before `send` goes out, so a listener
+  that sets `value`, `files`, or `chosen`, restoring the draft when its send fails, keeps what it
+  set.
 - `min-rows` sets a custom property on the field that its sheet's `min-block-size` reads, so the
   field still sizes to its content above it. The native `rows` stays 1: under
   `field-sizing: content` it sizes nothing, and a placeholder counts as content, so without the
@@ -236,6 +237,32 @@ each sheet is laid out as it is.
   announcement. A refusal that follows a shown one empties the region for a frame, held at its
   height, then fills it, so a screen reader announces the refusal even when its text repeats, and
   nothing below moves. `updateComplete` waits for the fill.
+- A capturing listener that the constructor puts on the host handles the command list's keys and
+  stops their events. It runs before any listener a page adds to the element once it is defined; a
+  bubbling listener in the shadow root would run after a page's capturing one.
+- The composer remembers the key that picked or closed until the next fresh press, so the repeats of
+  that key, which come once the list is closed, don't send the message or stop the answer.
+- The composer reads whether a `/` was typed first from the input event's type and data, since the
+  text alone can't tell a typed `/` from one that was pasted, set, or left by a deletion.
+- The composer keeps the position where the `/` text ends, and moves it with each edit. The caret
+  after an edit doesn't tell where the edit fell, so `beforeinput` records the selection before it.
+  The recorded selection and the change in length give the stretch that was edited. When replacing
+  that stretch doesn't turn the old text into the new, the composer drops the position, and the `/`
+  text counts as a draft.
+- A composition replaces its own earlier text, which the selection doesn't cover. The composer keeps
+  the position through a composition only when the selection before it was in the `/` text and the
+  whole draft still follows after it.
+- An undo, a redo, a drag, and a drop don't say where they fall, so each drops the position. With no
+  position kept, the command control treats nothing in the field as `/` text.
+- Escape keeps the position, so the command control opened after it still leaves the draft.
+- A textarea may not take the role `combobox`, nor `aria-expanded`, so the field names its list by
+  `aria-controls` and its current row by `aria-activedescendant`, and a status region gives the
+  count of commands.
+- A press on the command control or a row prevents the mousedown's default, so the field keeps
+  focus; the list closes when the field loses it.
+- A row's id comes from its command's place among the commands offered, not the rows shown, so when
+  narrowing the list changes its first row, `aria-activedescendant` changes too, and a screen reader
+  says the new row.
 
 ## Document list
 

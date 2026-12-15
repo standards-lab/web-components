@@ -4,6 +4,49 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] - 2026-12-15
+
+This minor release lets a person choose one of the app's commands in the composer, and lets a
+message in the chat thread show labels, such as the command it was sent with. A consumer that sets
+neither sees both elements as before, but may have to add an icon to its import map or a field to
+its TypeScript, as "Changed" says.
+
+### Added
+
+- `sl-composer` takes `commands`, a list of `{id, name, source?, description?}`, exported as
+  `Command`, and offers them in a list over what is above the field. A `/` typed as the field's
+  first character opens the list, as does a glyph button before the field, named "Choose a command".
+  An entry is left out when its `id` or `name` isn't non-empty text, its `source` or `description`
+  is given and isn't text, or an earlier one has its `id`.
+- Text typed or pasted after the `/` narrows the list to the commands whose name or description
+  holds it. The up and down arrows move in the list, Enter, Tab, or a click picks, and Escape closes
+  it. While it is open, those keys reach no listener on the composer, so an app's own Enter and
+  Escape there don't act on them.
+- A pick clears the `/` and the text typed or pasted after it, and leaves a draft that the `/` was
+  typed in front of. Text cut from that draft and pasted after the `/` is cleared too. An undo or a
+  redo closes the list, and a pick then clears nothing until a new `/` is typed first.
+- The command picked shows as a chip with a remove control. `chosen` holds it, as a list of at most
+  one, which the app reads or sets. Sending clears it. A chosen command can be sent with no text, so
+  an app that gives `commands` must accept a `send` whose `text` is empty.
+- `sl-composer` sends `commands-open` each time the list opens, so an app can read its commands
+  again. Its detail, exported as `CommandsOpenDetail`, is empty.
+- A `message` item in `sl-chat-thread` takes `labels`, a list of texts shown beside its role, such as
+  "User · /artifact-page". A label is plain text, never markup, and a long one wraps rather than
+  being cut. An entry that isn't non-empty text is skipped.
+- The composer's specimen shows a hundred commands, a chosen one, and one with a 64-character name.
+  The chat thread's shows labels on a message and a reply, two on one message, and one of 129
+  characters.
+
+### Changed
+
+- **A page whose import map lists each icon must add
+  `@standards-lab/web-icons/octicon/command-palette-16`**, or `composer.js` doesn't load, whether or
+  not the page sets `commands`. web-icons 0.1.0, the peer already required, has the icon.
+- `send`'s detail, `SendDetail`, gains `chosen`, the chosen command as a list of at most one, which
+  is empty when none is chosen. TypeScript code that builds a `SendDetail`, such as a test or a
+  wrapper that sends its own, must add `chosen: []`. Code that only reads `text` and `files` needs
+  no change.
+
 ## [0.14.0] - 2026-12-15
 
 This minor release lets the chat thread show where a conversation's earlier messages were summarized
@@ -508,6 +551,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.15.0]: https://github.com/standards-lab/web-components/releases/tag/v0.15.0
 [0.14.0]: https://github.com/standards-lab/web-components/releases/tag/v0.14.0
 [0.13.0]: https://github.com/standards-lab/web-components/releases/tag/v0.13.0
 [0.12.0]: https://github.com/standards-lab/web-components/releases/tag/v0.12.0
