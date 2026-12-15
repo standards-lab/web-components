@@ -1360,7 +1360,7 @@ describe("components", { timeout: 60_000 }, () => {
       const shown = (${VIEWERS})("main").map((viewer) => {
         const root = viewer.shadowRoot;
         const box = viewer.getBoundingClientRect();
-        const parts = [...root.querySelectorAll(".header, .name, .type, .frame, .note, .body, .media")];
+        const parts = [...root.querySelectorAll(".header, .name, .type, .controls, .view, .scripts, .frame, .note, .body, .media")];
         const region = root.querySelector(".body");
         return {
           name: viewer.name,
@@ -1400,8 +1400,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        60,
-        `${profile}: twenty-eight states twice, the three fits, and the focus state`,
+        78,
+        `${profile}: thirty-seven states twice, the three fits, and the focus state`,
       );
       for (const {
         name,
@@ -1431,12 +1431,14 @@ describe("components", { timeout: 60_000 }, () => {
         3,
         `${profile}: run.log twice in the states and once focused`,
       );
-      const [json] = shown.filter(({ name, narrow }) => name === "run.json" && narrow);
-      assert.ok(json.sideways, `${profile}: run.json's id line scrolls sideways at 390px`);
+      for (const name of ["run.json", "trace.txt"]) {
+        const [long] = shown.filter((state) => state.name === name && state.narrow);
+        assert.ok(!long.sideways, `${profile}: ${name}'s long lines wrap at 390px`);
+      }
       assert.equal(
         shown.filter(({ noHeader }) => noHeader).length,
-        14,
-        `${profile}: the seven no-header states twice`,
+        16,
+        `${profile}: the eight no-header states twice`,
       );
     }
   });

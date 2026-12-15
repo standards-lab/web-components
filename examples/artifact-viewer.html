@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="frame-src blob:" />
     <title>artifact viewer specimen</title>
     <link rel="stylesheet" href="/deps/@standards-lab/web-foundation/dist/page-full.css" />
     <link rel="stylesheet" href="examples.css" />
@@ -77,6 +78,75 @@
           `stage ${(i % 4) + 1} of 4  run-01J9X4R7Q2M8ZK3T5V6W  ${i % 7 === 0 ? "retry" : "ok"}`,
       ).join("\n");
 
+      const wide = [
+        "16:40:58.112 classify start run-01a13e73-3cb0-7bbc-87f0-910990762f62 model=small retries=2 timeout=30s queue=batch region=eu-west-1 attempt=1 of 3",
+        `16:41:00.004 classify done digest=${"8f3a61c0".repeat(16)}`,
+        "16:41:05.220 summarize done 1 output",
+      ].join("\n");
+
+      const report = [
+        "<!doctype html>",
+        "<title>Run report</title>",
+        "<style>",
+        "  body { margin: 2rem; font-family: system-ui; color: #23303a; }",
+        "  h1 { margin: 0 0 1rem; color: #2b6f8f; }",
+        "  td, th { padding: 0.25rem 1rem 0.25rem 0; text-align: start; }",
+        "  .bar { inline-size: 12rem; block-size: 0.75rem; background: #2b6f8f; }",
+        "</style>",
+        "<h1>Run report</h1>",
+        '<p>Two stages, four outputs. <a href="#stages">To the stages</a>, or <a href="https://example.com/">away</a>.</p>',
+        '<table id="stages">',
+        "  <tr><th>Stage</th><th>Outputs</th></tr>",
+        '  <tr><td>classify</td><td><div class="bar"></div></td></tr>',
+        "  <tr><td>summarize</td><td>1</td></tr>",
+        "</table>",
+      ].join("\n");
+
+      const scripted = [
+        "<!doctype html>",
+        "<title>Counter</title>",
+        "<h1>Counter</h1>",
+        '<p id="state">The scripts are off.</p>',
+        '<button id="add" disabled>Add one</button>',
+        "<script>",
+        '  const [state, add] = [document.querySelector("#state"), document.querySelector("#add")];',
+        "  let count = 0;",
+        '  const show = () => (state.textContent = "The scripts are running: " + count);',
+        "  add.disabled = false;",
+        "  add.onclick = () => (count++, show());",
+        "  show();",
+        "<\/script>",
+      ].join("\n");
+
+      const charted = [
+        "<!doctype html>",
+        "<title>Outputs</title>",
+        "<h1>Outputs by stage</h1>",
+        '<div style="block-size: 260px; max-inline-size: 520px"><canvas id="chart"></canvas></div>',
+        '<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"><\/script>',
+        "<script>",
+        '  new Chart(document.querySelector("#chart"), {',
+        '    type: "bar",',
+        '    data: { labels: ["classify", "summarize", "review"], datasets: [{ label: "Outputs", data: [3, 1, 2] }] },',
+        "    options: { animation: false, maintainAspectRatio: false },",
+        "  });",
+        "<\/script>",
+      ].join("\n");
+
+      const broad = [
+        "<!doctype html>",
+        '<h1 style="inline-size: 1800px; background: linear-gradient(90deg, #cfe3ec, #2b6f8f)">A page 1800px wide</h1>',
+        "<p>It scrolls inside its own frame.</p>",
+      ].join("\n");
+
+      const chart = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="140" font-family="sans-serif" font-size="14">',
+        '  <text x="8" y="24">Outputs by stage</text>',
+        '  <rect x="8" y="44" width="270" height="28" fill="#2b6f8f"/>',
+        '  <rect x="8" y="88" width="90" height="28" fill="#e0a030"/>',
+        "</svg>",
+      ].join("\n");
+
       const viewer = (fields) => () => make("sl-artifact-viewer", fields);
       specimens(
         [
@@ -109,7 +179,45 @@
             build: viewer({ name: "stages.csv", contentType: "text/csv", content: text }),
           },
           {
-            label: "HTML as text: text/html, its markup shown, never run as a page",
+            label: "Long lines: wrapped, or, at code lines Scroll, whole and scrolling sideways",
+            build: viewer({ name: "trace.txt", contentType: "text/plain", content: wide }),
+          },
+          {
+            label: "HTML with preview: rendered in a sealed frame, its links going nowhere but down the page",
+            build: viewer({ name: "run-report.html", contentType: "text/html; charset=utf-8", content: report, preview: true }),
+          },
+          {
+            label: "HTML with scripts, with preview: off until Run scripts",
+            build: viewer({ name: "counter.html", contentType: "text/html", content: scripted, preview: true }),
+          },
+          {
+            label: "HTML with a library from a listed site, with preview and libraries: loaded by Run scripts",
+            build: viewer({
+              name: "outputs.html",
+              contentType: "text/html",
+              content: charted,
+              preview: true,
+              libraries: ["https://cdnjs.cloudflare.com/ajax/libs/"],
+            }),
+          },
+          {
+            label: "HTML wider than the viewer, with preview",
+            build: viewer({ name: "broad.html", contentType: "text/html", content: broad, preview: true }),
+          },
+          {
+            label: "SVG with preview: an image at its natural size, on white",
+            build: viewer({ name: "outputs.svg", contentType: "image/svg+xml", content: chart, preview: true }),
+          },
+          {
+            label: "SVG with preview that can't be shown: a note, its source still there",
+            build: viewer({ name: "broken.svg", contentType: "image/svg+xml", content: chart.replace("</svg>", ""), preview: true }),
+          },
+          {
+            label: "Loading, with preview: the switch holds its place, disabled",
+            build: viewer({ name: "loading.html", contentType: "text/html", state: "loading", preview: true }),
+          },
+          {
+            label: "HTML as text: text/html without preview, its markup shown, never run as a page",
             build: viewer({
               name: "report.html",
               contentType: "text/html; charset=utf-8",
@@ -153,7 +261,7 @@
             }),
           },
           {
-            label: "SVG: image/svg+xml, its source as text, never rendered, from no URL",
+            label: "SVG: image/svg+xml without preview, its source as text, from no URL",
             build: viewer({
               name: "badge.svg",
               contentType: "image/svg+xml",
@@ -197,6 +305,10 @@
           {
             label: "No header: no-header, the content alone, its region still named release-notes.md content",
             build: viewer({ name: "release-notes.md", contentType: "text/markdown; charset=utf-8", content: document_, noHeader: true }),
+          },
+          {
+            label: "No header, with preview: the switch and Run scripts over the page, in one row",
+            build: viewer({ name: "counter.html", contentType: "text/html", content: scripted, preview: true, noHeader: true }),
           },
           {
             label: "No header, loading: its frame named summary.md content",

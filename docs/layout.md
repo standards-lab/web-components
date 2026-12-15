@@ -68,14 +68,21 @@ layout each one promises.
   top in every state.
 - Every view and every state sits in the one frame, and the pre that is the region gives up its own
   border to it. Over the invalid JSON's region, a rule parts the note from the text.
-- A code block or table in the Markdown keeps its whole lines, as the JSON and text views do, and
-  overflows the document's padding; each carries an empty box the padding's width past its inline
-  end, which the region's scroll reaches, so the padding shows after its border at the scroll's
-  end.
+- A code block or table in the Markdown keeps its whole lines and overflows the document's padding;
+  each carries an empty box the padding's width past its inline end, which the region's scroll
+  reaches, so the padding shows after its border at the scroll's end.
+- The switch and the scripts' button share one row, as tall as a one-line select whether or not the
+  button is there, so neither the button's coming nor its going moves the frame. In a viewer too
+  narrow for both, about 300px, the button takes a line of its own. Its two labels share one cell,
+  so it keeps its width.
+- The text and JSON views' pre is the foundation's `.code-lines`, so the region itself is what
+  scrolls sideways at `scroll`, its scrollbar at the viewer's foot rather than the text's end.
+- A page and an SVG are drawn on `Canvas` in the light scheme, the browser's white, whatever the
+  host's scheme, since the foundation has no token for a color that ignores the scheme.
 - A native view's element sits in the frame unscrolled. The PDF's iframe scrolls its own document,
   as tall as a page shows readably, up to most of the viewport (`min(40rem, 80svh)`), and a
-  constrained viewer shrinks it to the frame's share. The image is never upscaled and keeps its
-  aspect; audio and video take the frame's width.
+  constrained viewer shrinks it to the frame's share; an HTML page's is the same. The image is never
+  upscaled and keeps its aspect; audio and video take the frame's width.
 
 ## Upload dropzone
 

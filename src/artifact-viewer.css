@@ -1,7 +1,8 @@
 /*
  * The artifact viewer's shadow-root sheet: a header of the name and content type, on the
- * utilities' head row, over one frame that holds a note, the utilities' scrolling frame as the
- * region, or a native view.
+ * utilities' head row, and, on another, the switch between a preview and its source beside the
+ * scripts' button, over one frame that holds a note, the utilities' scrolling frame as the region,
+ * a page, or a native view.
  * Unlayered, above the foundation's reset, elements, and utilities sheets; it reads only the
  * baseline tokens.
  * See docs/layout.md
@@ -19,6 +20,23 @@
 .name {
   font-size: var(--text-s);
   font-weight: 600;
+}
+.controls {
+  flex: none;
+  align-items: center;
+  min-block-size: var(--control-block-size);
+  margin-block-end: var(--space-2xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-s);
+}
+.views {
+  display: flex;
+  gap: var(--space-s);
+}
+.view {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-3xs);
 }
 .frame {
   flex: 1 1 auto;
@@ -38,7 +56,7 @@
 .document {
   padding: var(--space-xs) var(--space-s);
 }
-.content {
+:host([data-code-lines="scroll"]) .content {
   inline-size: max-content;
 }
 .document :is(pre, table) {
@@ -76,11 +94,17 @@
   min-block-size: 0;
   border-radius: inherit;
 }
-.pdf {
+.pdf,
+.page {
   flex: 1 1 auto;
   inline-size: 100%;
   block-size: min(40rem, 80svh);
   border: 0;
+}
+.page,
+.svg {
+  background-color: Canvas;
+  color-scheme: light;
 }
 .image {
   align-self: start;

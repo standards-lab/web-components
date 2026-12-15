@@ -20,9 +20,9 @@ and the components share one copy of each, and a restyle of the foundation's she
 name reaches the components' shadow roots too. Install all three by their tags:
 
 ```
-pnpm add github:standards-lab/web-components#v0.12.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
-bun add github:standards-lab/web-components#v0.12.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
-npm install --allow-git=root github:standards-lab/web-components#v0.12.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+pnpm add github:standards-lab/web-components#v0.13.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+bun add github:standards-lab/web-components#v0.13.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+npm install --allow-git=root github:standards-lab/web-components#v0.13.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
 ```
 
 npm 12 refuses git dependencies unless `--allow-git` allows them; `root` allows the ones the
@@ -65,7 +65,9 @@ the foundation's `page.css`:
   of plain elements, and `linkable(url)`, whether a URL may be a link's href.
 - `./code-lines.js`: `CodeLines`, a Lit controller that mirrors the root's `data-code-lines` onto
   its host, so the code blocks in the host's shadow root follow the reader's preference.
-- `./artifact-viewer.js`: `sl-artifact-viewer`, one artifact's content by its content type.
+- `./artifact-viewer.js`: `sl-artifact-viewer`, one artifact's content by its content type; `preview`
+  [renders HTML, with listed `libraries`, and SVG](https://github.com/standards-lab/web-components/blob/main/docs/components.md#rendering-html-and-svg),
+  and needs the page's `frame-src`.
 - `./event-log.js`: `sl-event-log`, events as a log in the order given.
 - `./search-results.js`: `sl-search-results`, a search's matches under a status line.
 - `./document-list.js`: `sl-document-list`, a page of documents, an `sl-entry` per document.

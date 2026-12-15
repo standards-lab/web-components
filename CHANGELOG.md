@@ -4,6 +4,52 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.0] - 2026-12-14
+
+This minor release lets the artifact viewer render HTML and SVG, off unless a page turns it on, and
+wraps long lines in its text, source, and JSON, which every consumer sees.
+
+### Added
+
+- `sl-artifact-viewer` takes `preview`, a boolean attribute and property, off by default. With it,
+  text/html shows as a page and image/svg+xml as an image, under a switch between Preview and Source
+  that opens on Preview. Without it, both show their source as before, as application/xhtml+xml
+  always does. `viewOf()` is unchanged: both are still text, given as a string.
+- **A page that sets `preview` must send a Content-Security-Policy** with `frame-src 'none'`, or
+  `frame-src blob:` if it also shows PDFs. Only that stops a page whose scripts run from loading
+  another address in its frame, with what it holds in the URL. `img-src 'self' data: blob:` beside
+  it is a second layer.
+- An HTML page shows in a sandboxed frame under a policy of its own. It can't reach the host's page
+  or storage, open a window, or submit a form, and opening it loads nothing from outside the file.
+  Inline styles and `data:` and `blob:` images, fonts, and media show. A link to a place in the page
+  works. A plain click on any other loads nothing but may open a connection to its host, and a
+  person can open one in a new tab. The page is drawn on white in a dark host too.
+- Run scripts shows for a page that holds scripts, which are off until it is pressed. It loads the
+  page anew with them on, `eval` and forms' `submit` handlers included, and becomes Stop scripts. New
+  content, Source, and a reconnection start with scripts off.
+- A running page has no storage, so `localStorage` throws. One written to leak can still send out
+  what it holds, what a person typed into it included, by WebRTC, a connection opened early, or a
+  prerender in Chrome. In Firefox, one that loops for ever freezes the host's page too.
+- `libraries` lists https addresses, such as `https://cdnjs.cloudflare.com/ajax/libs/`, that a page
+  may load scripts, styles, and fonts from once Run scripts is pressed; none by default. Images and
+  requests to a listed site stay refused, and a malformed entry is skipped. A page that takes only
+  styles from one offers Load styles, its scripts still off.
+- The frame is held to the host's policy too. A host that limits scripts, styles, fonts, images, or
+  media adds what
+  [Rendering HTML and SVG](https://github.com/standards-lab/web-components/blob/v0.13.0/docs/components.md#rendering-html-and-svg)
+  lists.
+- An SVG shows at its natural size, never wider than the viewer. An SVG or a page that can't be
+  shown says so, with its source still under Source.
+- The specimen shows a page, one with scripts, one with a library, one wider than the viewer, an
+  SVG, a broken one, the switch while loading and with no header, and long lines of text.
+
+### Changed
+
+- **Every `sl-artifact-viewer` wraps long lines** in text, source, and JSON, where it scrolled
+  sideways before. While the root's `data-code-lines` is `scroll`, the Code lines setting of
+  `sl-settings`, it keeps each line whole and scrolls sideways as before. Markdown is unchanged.
+- The repository's tooling takes eslint-plugin-import-x 4.20.2 and typescript-eslint 8.76.0.
+
 ## [0.12.0] - 2026-12-14
 
 This minor release lets the chat thread show images and clips by URL, and the artifacts a call

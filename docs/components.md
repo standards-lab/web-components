@@ -96,18 +96,21 @@ the tests measure as they do.
 
 - `./artifact-viewer.js`: `sl-artifact-viewer`, one artifact's content by its content type, text
   from a string and the types the browser renders natively from a Blob, under a header of its name
-  and content type that `no-header` (`noHeader`) leaves out, for a page whose own header shows
-  them. Every state, its content or its loading, error, invalid JSON, unsupported, or empty note,
-  is in a region named `<name> content`, header or not. Valid JSON is formatted from its own
-  tokens by the foundation's `format.js`, never parsed and printed again, so it shows its own
-  keys, their order, and its numbers; JSON that doesn't parse shows as text under a note.
-  `viewOf(contentType)` gives a type's `view` and the `content` it takes, `text` or `blob`, so a consumer knows what to
-  fetch. A text view is always safe, never a URL and never a document, so the viewer shows text
-  whenever the content is text: "can't be shown" is left for bytes that aren't. The
-  `content-type` decides the view, never a Blob's own type, and the Blob's bytes are shown as
-  that type. The viewer owns the object URL of the Blob it holds: it makes it while
-  connected and revokes it as the content or its type changes and as it disconnects. It sends no
-  event. It imports `./markdown.js`, so its page maps marked too.
+  and content type that `no-header` (`noHeader`) leaves out, for a page whose own header shows them.
+  Every state, its content or its loading, error, invalid JSON, unsupported, or empty note, is in a
+  region named `<name> content`, header or not. Valid JSON is formatted from its own tokens by the
+  foundation's `format.js`, never parsed and printed again, so it shows its own keys, their order,
+  and its numbers; JSON that doesn't parse shows as text under a note. `viewOf(contentType)` gives a
+  type's `view` and the `content` it takes, `text` or `blob`, so a consumer knows what to fetch. A
+  text view is always safe, never a URL and never a document, so the viewer shows text whenever the
+  content is text: "can't be shown" is left for bytes that aren't. The `content-type` decides the
+  view, never a Blob's own type, and the Blob's bytes are shown as that type. The viewer owns the
+  object URL of the Blob it holds: it makes it while connected and revokes it as the content or its
+  type changes and as it disconnects. It sends no event. It imports `./markdown.js`, so its page
+  maps marked too. Text, source, and JSON wrap their long lines; while the root's `data-code-lines`
+  is `scroll`, each line stays whole and the region scrolls sideways. The viewer follows the root's
+  attribute through `./code-lines.js`. Markdown keeps its code blocks' lines whole. With `preview`,
+  HTML and SVG render, as [Rendering HTML and SVG](#rendering-html-and-svg) says.
 
   | Content type, its parameters and case aside     | View                                              | Content |
   | :---------------------------------------------- | :------------------------------------------------ | :------ |
@@ -161,6 +164,151 @@ the tests measure as they do.
   none of its own. Held to a height, the entries scroll inside the pagination while its summary,
   the status line, and its controls stay in view; unheld, it is as tall as its content. It exports
   its document type and binds no key.
+
+### Rendering HTML and SVG
+
+`preview`, a boolean attribute and property of `sl-artifact-viewer`, off by default, renders
+text/html as a page and image/svg+xml as an image. Without it both show their source. A page that
+sets it must first send the header below.
+
+**What the host sends.** The page that holds the viewer sends a Content-Security-Policy, as a header
+or in a `meta`, whose `frame-src` names no address a rendered page could go to:
+
+- `frame-src 'none'`, when the page shows no frame but a rendered page. The rendered page needs
+  nothing from `frame-src`, since a `srcdoc` frame isn't held to it.
+- `frame-src blob:`, when the page also shows a PDF, whose frame is a `blob:` URL.
+
+It is a condition of setting `preview`, not a precaution. No sandbox or policy of the frame's own
+stops a page whose scripts run from loading another address in its frame, with whatever it holds,
+such as what a person typed into it, in the URL. Only the host's `frame-src` does. Each address it
+names is one a running page can reach: `'self'` lets it send a GET request to the host's own server.
+
+An `img-src` that names no outside address, such as `img-src 'self' data: blob:`, is a second layer.
+The viewer takes each outside address off a page's images before the frame has it, since Firefox may
+ask for a `srcset` before it applies the page's own policy. The host's header applies from the start.
+
+A `srcdoc` document inherits the policy of the page that holds it beside its own, so it loads only
+what both allow. A host that sends `frame-src` alone needs nothing more. One that also limits
+scripts, styles, fonts, images, or media, by these directives or by `default-src`, adds to each it
+sends:
+
+| Directive    | What a rendered page needs there                                  |
+| :----------- | :---------------------------------------------------------------- |
+| `script-src` | `'unsafe-inline' 'unsafe-eval'`, and each of `libraries`          |
+| `style-src`  | `'unsafe-inline'`, and each of `libraries`                        |
+| `font-src`   | `data: blob:`, and each of `libraries`                            |
+| `img-src`    | `data: blob:`; an SVG's image is a `blob:` URL of the host's page |
+| `media-src`  | `data: blob:`                                                     |
+
+Without them the page shows without its scripts, styles, or libraries, and nothing says why but the
+browser's console. Without `'unsafe-eval'` only a library that makes code from text fails, such as
+Vue with a template in the page. A nonce or a hash beside `'unsafe-inline'` cancels it. These
+directives loosen the host's own page as well, so a host that keeps a strict `script-src` gives up
+Run scripts instead.
+
+**The types.** Only text/html and image/svg+xml render, their case and parameters aside; a `charset`
+changes nothing, since the content is already a string. application/xhtml+xml shows its source: a
+`srcdoc` frame reads its document as HTML, which would misread XHTML's empty elements. `viewOf()`
+gives both types as it did, `text` from a string.
+
+**The switch.** A rendered type has a row over its frame, under the header or, with `no-header`, at
+the top: a choice of Preview or Source, two native radios in a group named View, and, at the row's
+end, Run scripts when the page has scripts. It opens on Preview, and new content or a new type opens
+on Preview again. Source is the exact text. The row shows disabled while the state is `loading`, so
+the content's arrival doesn't move the frame, and not at all for an error or empty content.
+
+**A page** shows in a sandboxed iframe titled with the artifact's name, as tall as a PDF's, and
+fills a taller host. It has an origin of its own, so it reaches none of the host's page, storage, or
+cookies, opens no window or dialog, and submits no form.
+
+- With its scripts off, nothing outside the file loads and opening it contacts no one: no image,
+  style, font, script, or frame, and no host name looked up for a link. Inline styles apply, and
+  `data:` and `blob:` images, fonts, and media show. The page's own policy can only tighten this,
+  its `base` changes no address, and its `link` elements do nothing but load a listed library's
+  stylesheet.
+- An image, clip, script, or frame with an address outside the page loses that address before the
+  frame has it, a relative address too, so an image shows its `alt` text alone.
+- A link to a place in the page goes there. A plain click on any other link loads nothing, whatever
+  its `target`, but the browser may open a connection to the link's host. A person can open its
+  address in a tab or window of its own, by a middle click, a click with Ctrl, Cmd, or Shift, or the
+  browser's menu; the sandbox doesn't cover that tab. MathML with an outside address isn't a link.
+- It is drawn on white, with dark text by default, in a dark host too, since a page that sets no
+  colors was designed for white. One that sets its own shows them. A dark host doesn't give the page
+  a dark `prefers-color-scheme`, so a page with a dark scheme of its own shows its light one.
+- It is always in standards mode, whatever its doctype.
+- A page written so that it changes each time it is read can't be checked, so it has a note saying it
+  can't be shown, and its source is under Source.
+
+**Scripts are off** until a person presses Run scripts, which shows only when the page holds
+something that would run: an inline script, an inline event handler, a `javascript:` URL, or a
+script from one of `libraries`. Any other script from outside, or a data block such as JSON, isn't
+one. Pressing it loads the page anew with its inline scripts allowed, code they make from text with
+`eval` included, and the button, its size unchanged, becomes Stop scripts, which loads the page anew
+with them off. New content, a new type or list, Source, a state other than `ready`, and a
+disconnection each end the page, and it starts again with its scripts off.
+
+- A form's `submit` handler runs. The form itself submits nothing, with a handler or without one.
+- `localStorage`, `sessionStorage`, and `document.cookie` throw, since the page has no storage, so a
+  script that reads one unguarded stops there.
+
+**Libraries.** `libraries`, a property alone, lists the addresses a page may load scripts, styles,
+and fonts from once Run scripts is pressed. It is empty by default:
+
+```js
+viewer.libraries = ["https://cdnjs.cloudflare.com/ajax/libs/"];
+```
+
+- Each is an https URL with a host and an optional path. A path that ends in `/`, or none, lists all
+  under it; any other lists that one file. An entry in any other form is skipped: another scheme, a
+  wildcard, a user name, a query, or a fragment, or a space, quote, comma, or semicolon anywhere in
+  it.
+- It opens scripts, styles, and fonts alone, and only after the press. An image, a clip, a frame, or
+  a request to a listed site stays refused.
+- A page that takes a stylesheet or font from a listed site and has nothing to run offers Load
+  styles, which leaves the scripts off, and then Remove styles.
+- A library that doesn't load, because the reader is offline or its site isn't listed, leaves the
+  page without it.
+- A listed site's code runs in the sealed frame, with the reach of the page's own scripts and no
+  more.
+- The browser ignores an entry's path once a request is redirected, so a listed site that redirects
+  can serve a file from any path of a listed host.
+- A listed site is sent no referrer and no cookies of the host's, so for a library it learns only
+  which file was asked for, and by which network address. A running page can write anything into the
+  address it asks for, though, such as a query, so list only sites trusted not to pass on what a
+  page sends.
+
+A new array with the same entries changes nothing; one with others starts the page again.
+
+**What a running page can still do:**
+
+- Send out whatever it holds, what a person typed into it included. The policy keeps an ordinary page
+  from loading outside files, and every page from the host's page and data, but it doesn't keep a
+  page written to leak from sending its own contents: by WebRTC, by a connection opened early, such
+  as a `preconnect`, whose host name can carry data, or, in Chrome, by a `link` its script adds with
+  `rel="prerender"`, which requests a whole address and which no policy stops. It can also put it in
+  a link's address, which goes out if a person opens that link in a new tab. A person should run the
+  scripts of a page they don't trust only if nothing they type into it is secret.
+- Freeze the host's page, in Firefox, with a loop that never ends: the two share a process there, so
+  Stop scripts can't be pressed, and only the browser or closing the tab ends it. Chrome gives the
+  frame a process of its own, so Stop scripts works.
+- Go to another address. The host's `frame-src` refuses it and the frame shows the browser's own
+  error page, until Stop scripts, or another choice of Preview, loads the page again.
+- Read the address of the page that holds it, though nothing on that page.
+- Send the host's window a message. A host that listens for `message` ignores one whose `origin` is
+  `"null"`.
+
+**The keyboard.** Tab enters the page, moves through its links and fields, and leaves it, and
+Shift+Tab goes back; a page with none is one stop, where the arrow and Page keys scroll it, and the
+browser draws no focus ring around a frame. While the focus is in the page, its keys are its own:
+Escape doesn't reach the host, so it closes no dialog, and the app's single keys do nothing. Escape
+works again once Tab, or a click outside the frame, moves the focus out.
+
+**An SVG** shows in an `img` from a `blob:` URL typed image/svg+xml, at its natural size and never
+wider than the viewer, on white. One with no size of its own takes the viewer's width when it has a
+`viewBox`, and the browser's 300 by 150 otherwise. As an image it runs no script and loads nothing.
+The viewer revokes its URL once it has loaded, because an SVG opened on its own is a document of the
+host's origin whose scripts run; "Open image in new tab" then opens nothing. One that can't be
+shown, such as malformed XML, has a note saying so, and its source is under Source.
 
 ## Conversation
 
