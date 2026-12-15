@@ -374,7 +374,7 @@ export class Composer extends LitElement {
     const open = !this.listed;
     this.#field?.focus();
     if (open) {
-      const { end } = this.#query ?? { end: 0 };
+      const end = this.#query?.end ?? 0;
       const live = narrowed(this.#offered, this.#text.slice(1, end)).length > 0;
       this.#query = end > 0 ? { end, live } : undefined;
       this.current = undefined;

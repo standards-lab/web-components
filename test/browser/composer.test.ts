@@ -1819,7 +1819,7 @@ describe("composer", { timeout: 60_000 }, () => {
       state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
       return Math.floor((state / 2 ** 32) * n);
     };
-    const drafted = (text: string) => text.replace(/[^A-Z]/g, "");
+    const drafted = (text: string) => text.replace(/[^A-Z ]/g, "");
     const everyWord = [{ id: "w", name: "rrrrreeeeerrreerreererererrer" }];
     let cleared = 0;
     for (let round = 0; round < ROUNDS; round++) {
