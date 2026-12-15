@@ -1,5 +1,0 @@
-#!/usr/bin/env bash
-#MISE description="Run the check's comments step, the width of every comment line in the tracked TS, JS, CSS, shell, and TOML files, 100 columns at most"
-# Runs scripts/check/comments.sh, one step of the check.
-set -euo pipefail
-exec scripts/check/comments.sh "$@"
