@@ -71,12 +71,12 @@ the foundation's `page.css`:
 - `./event-log.js`: `sl-event-log`, events as a log in the order given.
 - `./search-results.js`: `sl-search-results`, a search's matches under a status line.
 - `./document-list.js`: `sl-document-list`, a page of documents, an `sl-entry` per document.
-- `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, with captioned images
-  and audio clips, labels, saved artifacts, compactions, and its `after` slot's children; its
+- `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, with captioned images and
+  audio clips, message labels, saved artifacts, compactions, and its `after` slot's children; its
   code blocks follow the reader's code-lines preference.
 - `./composer.js`: `sl-composer`, a multi-line text field at least `min-rows` lines tall, its send
-  control, its attached files as chips while `accept` names a type, and the command chosen from
-  `commands`.
+  control, its attached files as chips while `accept` names a type, and the command a person
+  picks from `commands`.
 - `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a decision for, each
   shown with its conditions as chips and allowed once, always allowed, or denied with a note, and
   the control that sends them.

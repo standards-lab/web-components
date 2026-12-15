@@ -119,11 +119,11 @@ layout each one promises.
   Markdown renders in the bubble as an answer's does, and a message of one paragraph renders as
   its plain text did, so the bubble keeps its layout.
 - A message's labels follow its role and come before its status, so a status that ends moves none of
-  them. Each takes the middle dot an outcome does. A label is never cut, since a touch screen shows
-  no title to read the rest from: like a call's id, it moves to the next line whole and breaks only
-  when longer than the line. The role keeps its own line then, and the actions theirs. A
-  user's role sits at the bubble's end only with no labels or actions; with either it sits at the
-  start, over the label that wraps and the text.
+  them. A middle dot comes before each, as before an outcome. A label is never cut, since a touch
+  screen shows no title to read the rest from: like a call's id, it moves to the next line whole and
+  breaks only when longer than the line. The role then keeps a line of its own, as do the actions. A
+  user's role sits at the bubble's end only when the message has no labels or actions; with either,
+  it sits at the start, over a wrapped label and the text.
 - A reasoning item with nothing to expand is a paragraph whose gutter is an inline list item with
   the summaries' own disclosure marker, undrawn, so its kind lines up with theirs. The gutter is
   hidden from the accessibility tree, so no marker is read for a disclosure that isn't one.
@@ -259,21 +259,23 @@ layout each one promises.
   one short line are one height.
 - A disabled field takes the elements sheet's disabled look: the first elevated surface, a
   divider's border, and text a tier quieter, still apart from the placeholder's `--fg-3`.
-- The attach control is a glyph button held to a control's height, so it lines up with the send
-  control beside the field's last line.
-- The strip of chips and the refusals under it are contained inline, so a long file name never
+- The attach and command controls are glyph buttons held to a control's height, so they line up with
+  the send control beside the field's last line.
+- The strip of chips and the refusals under it are contained inline, so a long name never
   widens the composer in a parent that sizes it to its content; each chip is held to the strip's
   width, its name cut with an ellipsis, and the chips wrap between them. A refusal's name is an
   inline block held to the line and cut the same way, and its reason flows after it, each media
   type and size whole.
-- The list of commands is a manual popover, so no scrolling or clipping ancestor cuts it, anchored
-  to the field's row: its block end to the row's top, its sides to the row's. It covers the strip of
-  chips, so a short viewport keeps that room for rows. Every row is two lines tall, with a
-  description or without, and the list is five and a half, the half showing that it scrolls.
-- The list's other bound is the height from the visual viewport's top to the row, measured as the
-  list opens, on each change, and as either viewport resizes or scrolls: an on-screen keyboard
-  shrinks the visual viewport alone, and CSS has no length for it.
-- A row's name and source share its first line; where both don't fit, the source gives way faster
+- The list of commands is a manual popover, so no scrolling or clipping ancestor cuts it. It is
+  anchored to the field's row: its block end to the row's top, its sides to the row's. It covers the
+  strip of chips, so a short viewport keeps that room for rows. Every row is two lines tall, with a
+  description or without, and the list is at most five and a half rows tall, the half showing that
+  it scrolls.
+- The list is also never taller than the room from the visual viewport's top to the field's row. The
+  composer measures that room as the list opens, on each change, and as either viewport resizes or
+  scrolls, because an on-screen keyboard shrinks the visual viewport alone, and CSS has no length
+  for it.
+- A row's name and source share its first line. Where both don't fit, the source gives way faster
   than the name, and each is cut with an ellipsis.
 
 ## Call decisions

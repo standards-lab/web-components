@@ -6,25 +6,28 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 
 ## [0.15.0] - 2026-12-15
 
-This minor release lets the composer offer an app's commands, and the chat thread label a message,
-such as with the command it was sent with. A consumer that gives neither sees both elements as
-before, but **a page that loads `composer.js` must map one more icon**, and TypeScript code that
-builds a `SendDetail` must give it `chosen`; "Changed" has both.
+This minor release lets a person choose one of the app's commands in the composer, and lets a
+message in the chat thread show labels, such as the command it was sent with. A consumer that sets
+neither sees both elements as before, but may have to add an icon to its import map or a field to
+its TypeScript, as "Changed" says.
 
 ### Added
 
 - `sl-composer` takes `commands`, a list of `{id, name, source?, description?}`, exported as
-  `Command`. A `/` typed as the field's first character, or a glyph button named "Choose a command"
-  before the field, opens them in a list over what is above the field. All that is typed after the
-  `/`, wherever the caret is in that text, narrows the list, and a pick clears it; a draft the `/`
-  was typed in front of stays whole. An undo or a redo closes the list and clears nothing. The
-  arrows move in it, Enter, Tab, or a click picks, and Escape closes it. While it is open, those
-  keys reach no listener on the composer, so an app's own Enter and Escape there don't act on them.
+  `Command`, and offers them in a list over what is above the field. A `/` typed as the field's
+  first character opens the list, as does a glyph button before the field, named "Choose a command".
   An entry is left out when its `id` or `name` isn't non-empty text, its `source` or `description`
   is given and isn't text, or an earlier one has its `id`.
-- The command picked shows as a chip with a remove control. `chosen` holds it, a list of at most
-  one, which the app reads or sets. A chosen command can be sent with no text, so an app that gives
-  `commands` must accept a `send` whose `text` is empty. Sending clears the choice.
+- Text typed or pasted after the `/` narrows the list to the commands whose name or description
+  holds it. The up and down arrows move in the list, Enter, Tab, or a click picks, and Escape closes
+  it. While it is open, those keys reach no listener on the composer, so an app's own Enter and
+  Escape there don't act on them.
+- A pick clears the `/` and the text typed or pasted after it, and leaves a draft that the `/` was
+  typed in front of. Text cut from that draft and pasted after the `/` is cleared too. An undo or a
+  redo closes the list, and a pick then clears nothing until a new `/` is typed first.
+- The command picked shows as a chip with a remove control. `chosen` holds it, as a list of at most
+  one, which the app reads or sets. Sending clears it. A chosen command can be sent with no text, so
+  an app that gives `commands` must accept a `send` whose `text` is empty.
 - `sl-composer` sends `commands-open` each time the list opens, so an app can read its commands
   again. Its detail, exported as `CommandsOpenDetail`, is empty.
 - A `message` item in `sl-chat-thread` takes `labels`, a list of texts shown beside its role, such as
@@ -36,13 +39,13 @@ builds a `SendDetail` must give it `chosen`; "Changed" has both.
 
 ### Changed
 
-- `composer.js` imports `@standards-lab/web-icons/octicon/command-palette-16`, whether or not the
-  page gives `commands`. A page that lists each icon in its import map adds this one, or the module
-  doesn't load. web-icons 0.1.0, the peer already required, has it.
-- `send`'s detail, `SendDetail`, gains `chosen`, the chosen command as a list of at most one, always
-  present and empty with none. Code that reads `text` and `files` reads them as before. TypeScript
-  code that builds a `SendDetail`, such as a test or a wrapper that sends its own, adds
-  `chosen: []`.
+- **A page whose import map lists each icon must add
+  `@standards-lab/web-icons/octicon/command-palette-16`**, or `composer.js` doesn't load, whether or
+  not the page sets `commands`. web-icons 0.1.0, the peer already required, has the icon.
+- `send`'s detail, `SendDetail`, gains `chosen`, the chosen command as a list of at most one, which
+  is empty when none is chosen. TypeScript code that builds a `SendDetail`, such as a test or a
+  wrapper that sends its own, must add `chosen: []`. Code that only reads `text` and `files` needs
+  no change.
 
 ## [0.14.0] - 2026-12-15
 

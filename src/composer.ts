@@ -211,23 +211,26 @@ function rowsOf(value: unknown): number {
  * narrows the list, ignoring case, to the commands whose names hold it, then those whose
  * descriptions do; with none the list closes and the text stays, as does text that was pasted or
  * set. A draft the / was typed in front of is no part of that, and typing in it closes the list. An
- * edit that reaches from the / text into the draft leaves the rest of the draft as the draft. A
- * pick never removes any of a draft: after an undo, a redo, or another edit whose place in the text
- * isn't certain, the list closes and what was typed after the / counts as a draft. Opened by the
- * control over a draft, the list holds every command, and typing anything but a first / closes it.
- * `commands-open` goes out each time the list opens, so the app can read its commands again;
- * setting `commands` while the list is open keeps the current row while its command is there.
+ * edit that reaches from the / text into the draft leaves the rest of the draft as the draft. Text
+ * pasted into the / text, even text cut from the draft, becomes part of it. After an undo, a redo,
+ * or another edit whose place in the text isn't certain, the list closes and what was typed after
+ * the / counts as a draft. Typing on after Escape opens nothing, and the control then opens the
+ * list narrowed by the / text when a command matches it. Opened by the control over a draft, the
+ * list holds every command, and typing anything but a first / closes it. `commands-open` goes out
+ * each time the list opens, so the app can read its commands again; setting `commands` while the
+ * list is open keeps the current row while its command is there.
  *
  * While the list is open, focus stays in the field, the up and down arrows move the current row,
  * Enter or Tab picks it, as a click on any row does, and Escape closes the list. Those keys, and
  * the repeats of one held down, reach no listener on the composer or above it, but for a capturing
  * one above it. A key pressed with a modifier or while an input method composes is left alone, as
- * is every key while the list is closed. A pick removes the / and all that was typed after it,
- * leaves a draft that follows, and shows the command as a chip before the files', in place of any
- * before it. `chosen` is the chosen command as a list of at most one, which the app reads or sets.
- * A chosen command can be sent with no text, and while busy one can be picked for the next message.
- * `send` carries it, and sending clears it. The list is a listbox the field controls, its current
- * row the field's active descendant, and a status region tells the count of commands and the pick.
+ * is every key while the list is closed. A pick removes the / and all that was typed or pasted
+ * after it, leaves a draft that follows, and shows the command as a chip before the files', in
+ * place of any before it. `chosen` is the chosen command as a list of at most one, which the app
+ * reads or sets. A chosen command can be sent with no text, and while busy one can be picked for
+ * the next message. `send` carries it, and sending clears it. The list is a listbox the field
+ * controls, its current row the field's active descendant, and a status region tells the count of
+ * commands and the pick.
  *
  * Focus never rests on a disabled control: when the button turns disabled while it holds focus,
  * as stop activated with the field empty becomes send once the app clears busy, focus moves to the

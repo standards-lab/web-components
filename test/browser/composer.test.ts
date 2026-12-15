@@ -1811,7 +1811,7 @@ describe("composer", { timeout: 60_000 }, () => {
     assert.deepEqual(await pickCurrent(), { value: "the week", chosen: ["c"] });
   });
 
-  test("whatever edits come before it, a pick keeps every character of the draft", async () => {
+  test("whatever edits come before it, a pick keeps all of a draft that isn't pasted after the /", async () => {
     const SEED = 1;
     const ROUNDS = 100;
     let state = SEED;
