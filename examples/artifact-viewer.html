@@ -147,6 +147,32 @@
         "</svg>",
       ].join("\n");
 
+      const sections = Array.from({ length: 100 }, (_, i) => `Section ${i + 1} of 100`);
+      const digest = "8f3a61c0".repeat(40);
+      const deck = [
+        "---",
+        "marp: true",
+        `digest: ${digest}`,
+        "---",
+        "",
+        sections.map((title) => `# ${title}\n\nhttps://example.com/runs/${digest}`).join("\n\n---\n\n"),
+      ].join("\n");
+      const slides = [
+        "<!doctype html>",
+        "<title>Deck</title>",
+        "<style>",
+        "  body { margin: 0; font-family: system-ui; color: #23303a; }",
+        "  section { box-sizing: border-box; min-block-size: 12rem; padding: 2rem; border-block-end: 1px solid #cfe3ec; }",
+        "  h1 { margin: 0 0 1rem; color: #2b6f8f; }",
+        "</style>",
+        ...sections.map((title) => `<section><h1>${title}</h1><p>Made by the host from deck.md.</p></section>`),
+      ].join("\n");
+      const canvas = '{"nodes":[{"id":"a","type":"text","x":0,"y":0,"width":200,"height":80,"text":"Plan"}],"edges":[]}';
+      const reasons = [
+        `The node "${digest}" has no position.`,
+        ...Array.from({ length: 40 }, (_, i) => `The edge ${i + 1} names the node "b${i + 1}", which the file doesn't hold.`),
+      ].join(" ");
+
       const viewer = (fields) => () => make("sl-artifact-viewer", fields);
       specimens(
         [
@@ -211,6 +237,35 @@
           {
             label: "SVG with preview that can't be shown: a note, its source still there",
             build: viewer({ name: "broken.svg", contentType: "image/svg+xml", content: chart.replace("</svg>", ""), preview: true }),
+          },
+          {
+            label: "A host's page, with preview: a deck of a hundred sections made from Markdown, held to 16rem",
+            build: viewer({ name: "deck.md", contentType: "text/markdown", content: deck, preview: true, page: { html: slides }, className: "held" }),
+          },
+          {
+            label: "A host's page still coming, with preview: as tall as the page, its source already there",
+            build: viewer({ name: "coming.md", contentType: "text/markdown", content: deck, preview: true, page: "loading" }),
+          },
+          {
+            label: "A host's message in place of a page, with preview",
+            build: viewer({
+              name: "plan.canvas",
+              contentType: "application/json",
+              content: canvas,
+              preview: true,
+              page: { message: 'The node "a" has no color.' },
+            }),
+          },
+          {
+            label: "A host's long message, with preview: wrapped, held to 16rem, scrolling inside the viewer",
+            build: viewer({
+              name: "broken.canvas",
+              contentType: "application/json",
+              content: canvas,
+              preview: true,
+              page: { message: reasons },
+              className: "held",
+            }),
           },
           {
             label: "Loading, with preview: the switch holds its place, disabled",

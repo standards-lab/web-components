@@ -3,7 +3,7 @@
 // scrolls; or, from a Blob, as the browser renders it natively: a PDF in a frame, an image, audio,
 // or video; or, for a type that names no view, as text when its bytes are text. Only content that
 // is binary by those rules can't be shown. With `preview`, HTML renders as a page in a sealed frame
-// and SVG as an image, each beside its source.
+// and SVG as an image, each beside its source, and so does a page the host made from any text.
 // See docs/internals.md
 
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from "lit";
@@ -37,6 +37,12 @@ export type ArtifactView =
 
 /** The content a view takes: `text`, a string; or `blob`, a Blob. */
 export type ArtifactContent = "text" | "blob";
+
+/**
+ * What the host made of an artifact for its Preview: `html`, a page made from the file;
+ * `message`, why there is none; or `"loading"`, while the host is still making it.
+ */
+export type ArtifactPage = "loading" | { readonly html: string } | { readonly message: string };
 
 const TEXT_VIEWS = new Set<ArtifactView>(["markdown", "json", "text"]);
 
@@ -120,12 +126,26 @@ function hasControl(text: string): boolean {
   return false;
 }
 
-type Rendering = "page" | "svg";
+type Rendering = "page" | "svg" | "notice";
 
 const RENDERINGS = new Map<string, Rendering>([
   ["text/html", "page"],
   ["image/svg+xml", "svg"],
 ]);
+
+interface HostPage {
+  kind: "loading" | "html" | "message";
+  text: string;
+}
+
+function hostPageOf(page: unknown): HostPage | null {
+  if (page === "loading") return { kind: "loading", text: "" };
+  if (typeof page !== "object" || page === null) return null;
+  const { html: markup, message } = page as { html?: unknown; message?: unknown };
+  if (typeof markup === "string" && markup) return { kind: "html", text: markup };
+  if (typeof message === "string" && message) return { kind: "message", text: message };
+  return null;
+}
 
 const PAGE_URL = "about:srcdoc";
 const LIBRARY = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*(:[0-9]+)?(\/[-a-z0-9._~!$&()+=:@%/]*)?$/i;
@@ -425,6 +445,13 @@ async function textOf(blob: Blob): Promise<string | null> {
  * Blob's URL, revoked once it has loaded, at its natural size or narrower; one that can't be shown
  * has a note saying so.
  *
+ * With `preview` and a `page`, text of any type, HTML and SVG included, opens on the page the
+ * host made from it, sealed as HTML is and with the same buttons, or on the message saying why
+ * there is none, as text; Source is the content's exact text, neither rendered nor formatted.
+ * While the page is `"loading"`, Preview holds its place with the loading note, as tall as the
+ * page, and Source can already be chosen. A page that comes, changes, or goes keeps the choice
+ * between them, and starts with its scripts off.
+ *
  * In every state, header or not, one region named `<name> content` holds what the viewer shows: the
  * scrolling region, which the invalid JSON's note describes, or the frame around a note, a page, or
  * a native element. Display-only: it sends no event.
@@ -444,6 +471,13 @@ export class ArtifactViewer extends LitElement {
       attribute: false,
       hasChanged: (now?: readonly string[], before?: readonly string[]) =>
         now?.join("\n") !== before?.join("\n"),
+    },
+    page: {
+      attribute: false,
+      hasChanged: (now?: unknown, before?: unknown) => {
+        const [next, last] = [hostPageOf(now), hostPageOf(before)];
+        return next?.kind !== last?.kind || next?.text !== last?.text;
+      },
     },
   } satisfies PropertyDeclarations;
 
@@ -477,6 +511,13 @@ export class ArtifactViewer extends LitElement {
    * wildcard, a query, a quote, a space, a comma, or a semicolon among them. Set a new array to
    * change it. */
   declare libraries: readonly string[];
+  /** What the host made of the content for Preview, or null, the default, for nothing: `html`, a
+   * page; `message`, why there is none; or `"loading"`, set with the content while the page is
+   * still to come, so that its coming moves nothing. Without `preview`, or for content that isn't
+   * text, it changes nothing, and so does any other value, one with empty text included; `html`
+   * wins over a `message` beside it. Set a new object to change it, and set it with each new
+   * artifact's content, since it stays until it is set again. */
+  declare page: ArtifactPage | null;
 
   #json: FormattedJson | null = null;
   #url = "";
@@ -488,7 +529,8 @@ export class ArtifactViewer extends LitElement {
   #source = false;
   #opened = false;
   #broken = false;
-  #page: SealedPage | null = null;
+  #text: string | null = "";
+  #sealed: SealedPage | null = null;
   #pageFrame: HTMLIFrameElement | null = null;
 
   constructor() {
@@ -502,6 +544,7 @@ export class ArtifactViewer extends LitElement {
     this.noHeader = false;
     this.preview = false;
     this.libraries = [];
+    this.page = null;
   }
 
   connectedCallback(): void {
@@ -518,26 +561,63 @@ export class ArtifactViewer extends LitElement {
   willUpdate(changed: PropertyValues<this>): void {
     if (RESETS.some((property) => changed.has(property))) {
       this.#source = false;
-      this.#broken = false;
-      this.#page = null;
-      this.#endPage();
+      this.#unseal();
       const text = typeof this.content === "string" ? this.content : "";
       const { view } = viewOf(this.contentType);
       this.#json = view === "json" ? tryFormatJson(text) : null;
       if (view === "unknown" && this.content instanceof Blob) this.#readBlob(this.content);
+    } else if (changed.has("page")) {
+      this.#unseal();
     }
+    this.#text = this.#readText();
     this.#sync();
     this.#syncPage();
   }
 
+  #readText(): string | null {
+    const { content } = this;
+    const { view, content: kind } = viewOf(this.contentType);
+    if (kind === "text") return typeof content === "string" ? content : "";
+    if (view !== "unknown") return null;
+    if (content instanceof Blob) return content.size === 0 ? "" : (this.#sniffed?.text ?? null);
+    return typeof content === "string" && !hasControl(content) ? content : null;
+  }
+
+  get #isReading(): boolean {
+    const { content } = this;
+    if (!(content instanceof Blob) || content.size === 0 || this.#sniffed) return false;
+    return viewOf(this.contentType).view === "unknown";
+  }
+
+  get #hostPage(): HostPage | null {
+    const shows = this.preview && (this.#text !== null || this.#isReading);
+    return shows ? hostPageOf(this.page) : null;
+  }
+
   get #rendering(): Rendering | null {
+    const page = this.#hostPage;
+    if (page) return page.kind === "html" ? "page" : "notice";
     if (!this.preview || typeof this.content !== "string") return null;
     return RENDERINGS.get(essenceOf(this.contentType)) ?? null;
   }
 
   get #previewed(): Rendering | null {
-    const shown = this.state === "ready" && this.content !== "" && !this.#source;
+    const shown = this.#isSettled && !this.#isEmpty && !this.#source;
     return shown ? this.#rendering : null;
+  }
+
+  get #isSettled(): boolean {
+    return this.state === "ready" && !this.#isReading;
+  }
+
+  get #isEmpty(): boolean {
+    return this.content === "" && !this.#hostPage;
+  }
+
+  #unseal(): void {
+    this.#sealed = null;
+    this.#broken = false;
+    this.#endPage();
   }
 
   #endPage(): void {
@@ -551,12 +631,13 @@ export class ArtifactViewer extends LitElement {
       this.#endPage();
       return;
     }
-    if (!this.#page && !this.#broken) {
-      this.#page = sealPage(this.content as string, validLibraries(this.libraries));
-      this.#broken = !this.#page;
+    if (!this.#sealed && !this.#broken) {
+      const markup = this.#hostPage?.text ?? (this.content as string);
+      this.#sealed = sealPage(markup, validLibraries(this.libraries));
+      this.#broken = !this.#sealed;
     }
-    if (!this.#page) return;
-    this.#pageFrame ??= frameOf(this.#page, this.#opened);
+    if (!this.#sealed) return;
+    this.#pageFrame ??= frameOf(this.#sealed, this.#opened);
     this.#pageFrame.title = this.name || "Artifact";
   }
 
@@ -658,8 +739,9 @@ export class ArtifactViewer extends LitElement {
     label: string,
     detail: string | typeof nothing = nothing,
     action: unknown = nothing,
+    isStatus = kind === "loading",
   ) {
-    return html`<p class="note ${kind}" id=${kind} role=${kind === "loading" ? "status" : nothing}>
+    return html`<p class="note ${kind}" id=${kind} role=${isStatus ? "status" : nothing}>
       <strong class="label">${label}</strong>
       ${detail === nothing ? nothing : html`<span class="detail text-quiet-s">${detail}</span>`} ${action}
     </p>`;
@@ -683,6 +765,32 @@ export class ArtifactViewer extends LitElement {
     return this.#alone(this.#note("error", label, "Its source is under Source."));
   }
 
+  #notice(kind: string, label: string, detail: string | typeof nothing = nothing) {
+    return html`<div class="frame">
+      <div class="body scroll-frame notice" tabindex="0" role="region" aria-label=${this.#label}>
+        ${this.#note(kind, label, detail, nothing, true)}
+      </div>
+    </div>`;
+  }
+
+  #hosted({ kind, text }: HostPage) {
+    if (!this.#isSettled) return this.#notice("loading", "Loading…");
+    if (this.#source) {
+      return this.#text
+        ? html`<div class="frame">${this.#region(this.#text)}</div>`
+        : this.#alone(this.#note("empty", "This artifact is empty."));
+    }
+    if (this.#pageFrame) return this.#alone(this.#pageFrame);
+    switch (kind) {
+      case "loading":
+        return this.#notice("loading", "Loading…");
+      case "message":
+        return this.#notice("unpaged", "This artifact has no preview.", text);
+      default:
+        return this.#notice("error", "This page can't be shown.", "Its source is under Source.");
+    }
+  }
+
   #svg(name: string) {
     if (this.#broken) return this.#unrendered("This SVG can't be shown as an image.");
     return this.#alone(
@@ -698,8 +806,8 @@ export class ArtifactViewer extends LitElement {
 
   #controls() {
     const { state } = this;
-    const opens = this.#pageFrame && this.#page?.opens;
-    if (!this.#rendering || state === "error" || (state === "ready" && this.content === ""))
+    const opens = this.#pageFrame && this.#sealed?.opens;
+    if (!this.#rendering || state === "error" || (state === "ready" && this.#isEmpty))
       return nothing;
     const view = (label: string, source: boolean) =>
       html`<label class="view">
@@ -707,7 +815,7 @@ export class ArtifactViewer extends LitElement {
           type="radio"
           name="view"
           .checked=${live(this.#source === source)}
-          ?disabled=${state === "loading"}
+          ?disabled=${!this.#isSettled}
           @change=${() => this.#choose(source)}
         />
         ${label}
@@ -730,6 +838,8 @@ export class ArtifactViewer extends LitElement {
   }
 
   #frame() {
+    const page = this.#hostPage;
+    if (page && this.state !== "error") return this.#hosted(page);
     switch (this.state) {
       case "loading":
         return this.#alone(this.#note("loading", "Loading…"));
@@ -747,7 +857,7 @@ export class ArtifactViewer extends LitElement {
         return this.#alone(this.#note("empty", "This artifact is empty."));
       return this.#alone(this.#native(view, name));
     }
-    const content = typeof this.content === "string" ? this.content : "";
+    const content = this.#text ?? "";
     if (content === "") return this.#alone(this.#note("empty", "This artifact is empty."));
     switch (this.#previewed) {
       case "page":
@@ -774,17 +884,9 @@ export class ArtifactViewer extends LitElement {
   }
 
   #unknown(name: string) {
-    let text: string | null;
-    if (this.content instanceof Blob) {
-      if (this.content.size === 0)
-        return this.#alone(this.#note("empty", "This artifact is empty."));
-      const sniffed = this.#sniffed;
-      if (!sniffed) return this.#alone(this.#note("loading", "Loading…"));
-      text = sniffed.text;
-    } else {
-      if (this.content === "") return this.#alone(this.#note("empty", "This artifact is empty."));
-      text = hasControl(this.content) ? null : this.content;
-    }
+    if (this.#isReading) return this.#alone(this.#note("loading", "Loading…"));
+    const text = this.#text;
+    if (text === "") return this.#alone(this.#note("empty", "This artifact is empty."));
     if (text !== null) return html`<div class="frame">${this.#region(text)}</div>`;
     return this.#alone(
       this.#note(

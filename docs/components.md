@@ -110,7 +110,8 @@ the tests measure as they do.
   maps marked too. Text, source, and JSON wrap their long lines; while the root's `data-code-lines`
   is `scroll`, each line stays whole and the region scrolls sideways. The viewer follows the root's
   attribute through `./code-lines.js`. Markdown keeps its code blocks' lines whole. With `preview`,
-  HTML and SVG render, as [Rendering HTML and SVG](#rendering-html-and-svg) says.
+  HTML and SVG render, as [Rendering HTML and SVG](#rendering-html-and-svg) says, and so does a
+  `page` the host made from any text, as [A page the host makes](#a-page-the-host-makes) says.
 
   | Content type, its parameters and case aside     | View                                              | Content |
   | :---------------------------------------------- | :------------------------------------------------ | :------ |
@@ -309,6 +310,44 @@ wider than the viewer, on white. One with no size of its own takes the viewer's 
 The viewer revokes its URL once it has loaded, because an SVG opened on its own is a document of the
 host's origin whose scripts run; "Open image in new tab" then opens nothing. One that can't be
 shown, such as malformed XML, has a note saying so, and its source is under Source.
+
+### A page the host makes
+
+`page`, a property alone of `sl-artifact-viewer`, gives Preview what the host made from a file the
+viewer can't render itself, such as a slide deck written in Markdown or a whiteboard in JSON. It is
+exported as `ArtifactPage`, and null by default:
+
+```js
+Object.assign(viewer, { preview: true, contentType: "text/markdown", content, page: "loading" });
+viewer.page = { html };
+```
+
+| `page`        | Preview                                                             |
+| :------------ | :------------------------------------------------------------------ |
+| `"loading"`   | the loading note, while the page is still to come                   |
+| `{ html }`    | the page, as an HTML artifact's                                     |
+| `{ message }` | "This artifact has no preview." and the message, as text, any length |
+| anything else | as if it weren't set, for an `html` or `message` of `""` too        |
+
+`html` wins over a `message` beside it. It needs `preview`, and so the host's `frame-src` above:
+without `preview` nothing changes.
+
+- It works for any content that shows as text, its type Markdown, JSON, HTML, or SVG included, and an
+  unknown type's when its bytes are text. For any other content it changes nothing.
+- The switch opens on Preview. Source is the file's exact text: Markdown isn't rendered there, and
+  JSON isn't formatted.
+- The page is held to all that [Rendering HTML and SVG](#rendering-html-and-svg) says of a page: its
+  frame, policy, Run scripts, and `libraries`.
+- Set `"loading"` with the content when a page is to come, then the page or the message. Preview is
+  as tall for each, so nothing moves as it arrives, and Source can be chosen meanwhile. A page given
+  with no `"loading"` before it adds the switch over content already shown, which moves it.
+- A page that comes, changes, or goes keeps the choice of Preview or Source, and starts with its
+  scripts off. One with the same text in a new object changes nothing.
+- New content or a new type opens on Preview again, but `page` stays until it is set, so set it with
+  each new artifact, to null for one with no page.
+- A page given before its content shows, with a note under Source that the artifact is empty. While
+  the state is `loading` the loading note shows, and the switch is disabled; an error shows alone.
+- The message is announced when it replaces the loading note, and scrolls inside the viewer's height.
 
 ## Conversation
 
