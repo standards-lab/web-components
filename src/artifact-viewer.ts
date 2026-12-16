@@ -496,8 +496,8 @@ export class ArtifactViewer extends LitElement {
   declare message: string;
   /** Leaves out the header, so the content shows alone; its region keeps its name. */
   declare noHeader: boolean;
-  /** Renders HTML as a page in a sealed frame, and SVG as an image, beside their source; off by
-   * default, so each shows its source alone. Set it only on a page that sends a
+  /** Renders HTML, or the host's `page`, in a sealed frame, and SVG as an image, beside the source;
+   * off by default, so HTML and SVG show their source alone. Set it only on a page that sends a
    * Content-Security-Policy with `frame-src 'none'`, or `frame-src blob:` if it also shows a PDF:
    * without it, a page whose scripts run can load an outside address in its frame, with what it
    * holds in the URL. Even with it, a page written to leak can send out its own contents, and what
@@ -514,8 +514,8 @@ export class ArtifactViewer extends LitElement {
   /** What the host made of the content for Preview, or null, the default, for nothing: `html`, a
    * page; `message`, why there is none; or `"loading"`, set with the content while the page is
    * still to come, so that its coming moves nothing. Without `preview`, or for content that isn't
-   * text, it changes nothing, and so does any other value, one with empty text included; `html`
-   * wins over a `message` beside it. Set a new object to change it, and set it with each new
+   * text, it changes nothing. Any other value, one with empty text included, is read as null, and
+   * `html` wins over a `message` beside it. Set a new object to change it, and set it with each new
    * artifact's content, since it stays until it is set again. */
   declare page: ArtifactPage | null;
 

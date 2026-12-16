@@ -2022,7 +2022,7 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
     });
   }
 
-  const DECK = "﻿# One\r\n\n---\n\n# Two  <b>";
+  const DECK = "\uFEFF# One\r\n\n---\n\n# Two  <b>";
   const PAGE = { html: `<h1 id="one">One</h1>` };
   const UNPAGED = "This artifact has no preview.";
   const asDeck = { contentType: "text/markdown", page: PAGE };
@@ -2455,13 +2455,17 @@ describe("artifact viewer, loading a page's libraries", { timeout: 60_000 }, () 
     await server?.stop();
   });
 
-  const show = async (content: string, libraries: string[] = [LISTED]) => {
+  const show = async (
+    content: string,
+    libraries: string[] = [LISTED],
+    fields: Record<string, unknown> = {},
+  ) => {
     asked = [];
     await page.evaluate(`(async () => {
       told.length = 0;
       window.viewer = Object.assign(document.createElement("sl-artifact-viewer"), {
         contentType: "text/html", preview: true, libraries: ${JSON.stringify(libraries)},
-        content: ${JSON.stringify(content)} });
+        content: ${JSON.stringify(content)} }, ${JSON.stringify(fields)});
       document.querySelector("main").replaceChildren(viewer);
       await settled();
     })()`);
@@ -2677,6 +2681,37 @@ describe("artifact viewer, loading a page's libraries", { timeout: 60_000 }, () 
     assert.equal((await page.evaluate("seen()")).button, "Stop scripts");
     await page.evaluate(`(viewer.libraries = [], settled())`);
     assert.equal((await page.evaluate("seen()")).button, "Run scripts");
+  });
+
+  test("a host's page is given the frame that an HTML artifact of its text is, before the press and after", async () => {
+    const outward =
+      `<meta http-equiv="Content-Security-Policy" content="default-src *"><base href="${LISTED}">` +
+      `<link rel="preconnect" href="https://else.test/"><img src="${LISTED}lib.png">` +
+      `<a href="https://else.test/">x</a><form action="https://else.test/"></form>` +
+      `<script src="https://else.test/lib.js"></script>`;
+    const given = `[...viewer.shadowRoot.querySelector("iframe").attributes]
+      .map(({ name, value }) => [name, value])`;
+    const frames = async (content: string, fields: Record<string, unknown>) => {
+      const closed = [await show(content, [LISTED], fields), await page.evaluate(given)];
+      const unasked = askedFor();
+      return {
+        closed,
+        unasked,
+        opened: [await press(), await page.evaluate(given)],
+        asked: askedFor(),
+      };
+    };
+    for (const [html, loaded] of [
+      [`\uFEFF${outward}${script}${sheet}${own}`, ["lib.css", "lib.js", "lib.woff2"]],
+      [`${outward}${sheet}`, ["lib.css", "lib.woff2"]],
+    ] as const) {
+      const hosted = await frames("# One", { contentType: "text/markdown", page: { html } });
+      assert.deepEqual(hosted, await frames(html, {}));
+      assert.deepEqual(
+        [hosted.unasked, hosted.asked],
+        [[], loaded.map((file) => `${LISTED}${file}`)],
+      );
+    }
   });
 
   test("a page is held to its host's policy too: a strict one refuses its scripts and libraries, and the documented one lets them run", async () => {

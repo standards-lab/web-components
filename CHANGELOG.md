@@ -14,7 +14,7 @@ the viewer as before.
 
 - `sl-artifact-viewer` takes `page`, a property exported as `ArtifactPage`: `{ html }`, a page made
   from the file; `{ message }`, why there is none; or `"loading"`, while the host is still making it.
-  Any other value, one with empty text included, changes nothing.
+  Any other value, one with empty text included, is read as `null`, the default, for none.
 - With `preview` set, text of any type then opens on Preview, which shows the page, sealed as an HTML
   artifact is and with the same Run scripts and `libraries`, or the message, as text. Source shows the
   file's exact text, its Markdown not rendered and its JSON not formatted.

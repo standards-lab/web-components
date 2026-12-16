@@ -107,8 +107,8 @@ each sheet is laid out as it is.
   as it disconnects, so a viewer moved in one task doesn't load a running page again.
 - A page whose only scripts are from unlisted sites offers no Run scripts, since the policy refuses
   them and a press would change nothing.
-- `page` is one property of a word or an object, so a page and a message can't disagree, and a host
-  that has one coming says so in the same place. It compares by its text, so a host that writes the
+- `page` is one property of a word or an object, so the page or the message that comes replaces
+  `"loading"`, with no second property to clear. It compares by its text, so a host that writes the
   object inline in its template doesn't restart a running page each time it renders.
 - A host's page takes the place of the content only where the page is sealed, so a page has one path
   to the frame whoever wrote it.
