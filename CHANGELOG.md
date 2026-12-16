@@ -4,6 +4,27 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.0] - 2026-12-15
+
+This minor release lets the artifact viewer show a page that the host made from a file, such as a
+slide deck written in Markdown, beside the file's own text. A consumer that doesn't set `page` sees
+the viewer as before.
+
+### Added
+
+- `sl-artifact-viewer` takes `page`, a property exported as `ArtifactPage`: `{ html }`, a page made
+  from the file; `{ message }`, why there is none; or `"loading"`, while the host is still making it.
+  Any other value, one with empty text included, is read as `null`, the default, for none.
+- With `preview` set, text of any type then opens on Preview, which shows the page, sealed as an HTML
+  artifact is and with the same Run scripts and `libraries`, or the message, as text. Source shows the
+  file's exact text, its Markdown not rendered and its JSON not formatted.
+- A host that sets `"loading"` with the content sees nothing move when the page or the message comes.
+  The viewer keeps a person's choice of Source as the page comes, changes, or goes.
+- As for HTML, a page that sets `preview` must send the `frame-src` that "Rendering HTML and SVG" in
+  `docs/components.md` gives.
+- The viewer's specimen shows a page of a hundred sections, one still coming, a message, and a long
+  message.
+
 ## [0.15.0] - 2026-12-15
 
 This minor release lets a person choose one of the app's commands in the composer, and lets a
@@ -551,6 +572,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.16.0]: https://github.com/standards-lab/web-components/releases/tag/v0.16.0
 [0.15.0]: https://github.com/standards-lab/web-components/releases/tag/v0.15.0
 [0.14.0]: https://github.com/standards-lab/web-components/releases/tag/v0.14.0
 [0.13.0]: https://github.com/standards-lab/web-components/releases/tag/v0.13.0

@@ -95,7 +95,8 @@
   border-radius: inherit;
 }
 .pdf,
-.page {
+.page,
+.notice {
   flex: 1 1 auto;
   inline-size: 100%;
   block-size: min(40rem, 80svh);

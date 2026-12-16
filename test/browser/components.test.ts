@@ -1374,7 +1374,8 @@ describe("components", { timeout: 60_000 }, () => {
             .filter((part) => {
               const rect = part.getBoundingClientRect();
               return rect.left < box.left - 0.5 || rect.right > box.right + 0.5 ||
-                rect.top < box.top - 0.5 || rect.bottom > box.bottom + 0.5;
+                (!part.matches(".body > .note") &&
+                  (rect.top < box.top - 0.5 || rect.bottom > box.bottom + 0.5));
             })
             .map((part) => part.className),
           sideways: region !== null && region.scrollWidth > region.clientWidth,
@@ -1400,8 +1401,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        78,
-        `${profile}: thirty-seven states twice, the three fits, and the focus state`,
+        86,
+        `${profile}: forty-one states twice, the three fits, and the focus state`,
       );
       for (const {
         name,
@@ -1417,10 +1418,14 @@ describe("components", { timeout: 60_000 }, () => {
         const where = `${profile}, ${name}${narrow ? " at 390px" : ""}`;
         assert.equal(header, !noHeader, `${where}: a header unless no-header`);
         assert.ok(content, `${where}: a region, a note, or a native element`);
-        assert.equal(held, name === "run.log", `${where}: only run.log is held`);
+        assert.equal(
+          held,
+          ["run.log", "deck.md", "broken.canvas"].includes(name),
+          `${where}: only run.log, the deck, and the long message are held`,
+        );
         if (held) {
           assert.ok(Math.abs(height - 16) < 0.01, `${where}: held to ${height}rem, not 16rem`);
-          assert.ok(scrolls, `${where}: held, its region scrolls down`);
+          assert.equal(scrolls, name !== "deck.md", `${where}: held, all but a page scrolls down`);
         } else {
           assert.ok(!scrolls, `${where}: at full size, its region scrolls down`);
         }
@@ -1431,7 +1436,7 @@ describe("components", { timeout: 60_000 }, () => {
         3,
         `${profile}: run.log twice in the states and once focused`,
       );
-      for (const name of ["run.json", "trace.txt"]) {
+      for (const name of ["run.json", "trace.txt", "broken.canvas"]) {
         const [long] = shown.filter((state) => state.name === name && state.narrow);
         assert.ok(!long.sideways, `${profile}: ${name}'s long lines wrap at 390px`);
       }

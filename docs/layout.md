@@ -81,7 +81,9 @@ layout each one promises.
   host's scheme, since the foundation has no token for a color that ignores the scheme.
 - A native view's element sits in the frame unscrolled. The PDF's iframe scrolls its own document,
   as tall as a page shows readably, up to most of the viewport (`min(40rem, 80svh)`), and a
-  constrained viewer shrinks it to the frame's share; an HTML page's is the same. The image is never
+  constrained viewer shrinks it to the frame's share; an HTML page's is the same. The loading note
+  and the message in place of a host's page take the page's height too, in a region that scrolls, so
+  one gives way to another without moving what follows the viewer. The image is never
   upscaled and keeps its aspect; audio and video take the frame's width.
 
 ## Upload dropzone

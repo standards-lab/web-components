@@ -1598,10 +1598,15 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
     assert.deepEqual([controls, third, nested], [["off"], "off", [["off"], "off"]]);
   });
 
-  test("a page that never reads the same twice says it can't be shown, its source still there", async () => {
+  const shifting = () => {
     const link = `<a href="/">x</a>`;
     let content = link;
     for (let i = 0; i < 12; i++) content = link + remade(content);
+    return content;
+  };
+
+  test("a page that never reads the same twice says it can't be shown, its source still there", async () => {
+    const content = shifting();
     const view = await show(content);
     assert.deepEqual([view.frame, view.button], [null, null]);
     assert.deepEqual([view.views, view.notes], [SWITCH, ["This page can't be shown."]]);
@@ -2017,6 +2022,264 @@ describe("artifact viewer, rendering HTML and SVG", { timeout: 120_000 }, () => 
     });
   }
 
+  const DECK = "\uFEFF# One\r\n\n---\n\n# Two  <b>";
+  const PAGE = { html: `<h1 id="one">One</h1>` };
+  const UNPAGED = "This artifact has no preview.";
+  const asDeck = { contentType: "text/markdown", page: PAGE };
+  const set = async (fields: string): Promise<Seen> => {
+    await page.evaluate(`(Object.assign(viewer, ${fields}), settled())`);
+    return seen();
+  };
+
+  for (const [contentType, content] of [
+    ["text/markdown", DECK],
+    ["application/json", '{"b":1,"10":1.0}'],
+    ["application/json", '{"nodes":'],
+    ["text/plain", "a"],
+    ["text/html", "<p>the file</p>"],
+    ["image/svg+xml", svg("")],
+    ["application/x-deck", DECK],
+    ["", "a"],
+  ]) {
+    test(`a host's page made from ${JSON.stringify(contentType)} ${JSON.stringify(content)} shows sealed, the exact text under Source`, async () => {
+      const view = await show(content, { contentType, page: PAGE });
+      assert.deepEqual(view, {
+        views: SWITCH,
+        button: null,
+        frame: { sandbox: "", referrer: "no-referrer", title: "page.html" },
+        image: null,
+        source: null,
+        notes: [],
+      });
+      assert.equal(await inside("document.body.innerHTML"), PAGE.html);
+      await page.evaluate(`pick("Source")`);
+      const source = await seen();
+      assert.deepEqual([source.source, source.frame, source.notes], [content, null, []]);
+    });
+  }
+
+  test("a host's page made from an unknown type's Blob of text shows once the Blob is read, and one beside binary doesn't", async () => {
+    await show("", { contentType: "application/x-deck" });
+    const reading = await page.evaluate(`(async () => {
+      const content = new Blob(["# One"]);
+      const slice = content.slice.bind(content);
+      const released = new Promise((resolve) => { window.release = resolve; });
+      content.slice = (...range) => ({ arrayBuffer: () =>
+        released.then(() => slice(...range).arrayBuffer()) });
+      Object.assign(viewer, { content, page: ${JSON.stringify(PAGE)} });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const now = seen();
+      release();
+      await settled();
+      return now;
+    })()`);
+    assert.deepEqual(
+      [reading.notes, reading.frame, reading.views],
+      [["Loading…"], null, SWITCH.map((view) => ({ ...view, disabled: true }))],
+    );
+    assert.deepEqual(
+      [(await seen()).views, await inside("document.body.innerHTML")],
+      [SWITCH, PAGE.html],
+    );
+    await page.evaluate(`pick("Source")`);
+    assert.equal((await seen()).source, "# One");
+    const binary = await set(`{ content: new Blob([new Uint8Array([0, 1])]) }`);
+    assert.deepEqual(
+      [binary.views, binary.frame, binary.notes],
+      [[], null, ["This content type can't be shown."]],
+    );
+  });
+
+  test("a host's message shows as text in place of a page, the exact text under Source", async () => {
+    const message = `Line 3: <b onclick="1">no</b> **end**`;
+    const view = await show(DECK, { contentType: "text/markdown", page: { message } });
+    assert.deepEqual([view.views, view.frame, view.notes], [SWITCH, null, [UNPAGED]]);
+    const detail = `(({ textContent, childElementCount }) => [textContent, childElementCount])(
+      viewer.shadowRoot.querySelector(".detail"))`;
+    assert.deepEqual(await page.evaluate(detail), [message, 0]);
+    await page.evaluate(`pick("Source")`);
+    assert.deepEqual([(await seen()).source, (await seen()).notes], [DECK, []]);
+  });
+
+  for (const given of [
+    "null",
+    "undefined",
+    "{}",
+    `{ html: "" }`,
+    `{ message: "" }`,
+    `{ html: 1, message: ["no"] }`,
+    `"ready"`,
+    `"<p>page</p>"`,
+    "1",
+  ]) {
+    test(`a page of ${given} changes nothing`, async () => {
+      await show("# One", { contentType: "text/markdown" });
+      const markup = `viewer.shadowRoot.innerHTML.replace(/<!--.*?-->/g, "")`;
+      const without = await page.evaluate(markup);
+      assert.match(without, /<h1>One<\/h1>/);
+      assert.deepEqual((await set(`{ page: ${given} }`)).views, []);
+      assert.equal(await page.evaluate(markup), without);
+      await show("<p>own</p>", { contentType: "text/html" });
+      await set(`{ page: ${given} }`);
+      assert.equal(await inside("document.body.innerHTML"), "<p>own</p>");
+    });
+  }
+
+  test("without preview, or for content that isn't text, a host's page changes nothing", async () => {
+    for (const given of [PAGE, { message: "no" }, "loading"]) {
+      const text = await show("a", { contentType: "text/plain", page: given, preview: false });
+      assert.deepEqual([text.views, text.frame, text.source], [[], null, "a"]);
+      const zip = await show("PK\u0003", { contentType: "application/zip", page: given });
+      assert.deepEqual([zip.views, zip.frame], [[], null]);
+      assert.deepEqual(zip.notes, ["This content type can't be shown."]);
+      const image = await show("", { contentType: "image/png", page: given });
+      assert.deepEqual([image.views, image.frame, image.notes], [[], null, ["Loading…"]]);
+    }
+  });
+
+  test("html wins over a message beside it, and a message shows beside empty html", async () => {
+    const both = await show("a", { contentType: "text/plain", page: { ...PAGE, message: "no" } });
+    assert.deepEqual([both.frame !== null, both.notes], [true, []]);
+    const why = await set(`{ page: { html: "", message: "no" } }`);
+    assert.deepEqual([why.frame, why.notes], [null, [UNPAGED]]);
+  });
+
+  test("a host's page is held as HTML is: nothing outside it loads, and its scripts wait for Run scripts", async () => {
+    const before = await show(DECK, {
+      ...asDeck,
+      page: { html: `<img src="${away}/img"><link rel="stylesheet" href="${away}/css">${ran}` },
+    });
+    assert.deepEqual([before.button, before.frame?.sandbox], ["Run scripts", ""]);
+    assert.deepEqual(await page.evaluate("told"), []);
+    await page.evaluate("toggle()");
+    const running = await seen();
+    assert.deepEqual(
+      [running.button, running.frame?.sandbox],
+      ["Stop scripts", "allow-scripts allow-forms"],
+    );
+    assert.deepEqual([await page.evaluate("told"), heard], [["ran"], []]);
+  });
+
+  test("an equal page in a new object leaves a running page be, and another starts with its scripts off", async () => {
+    const html = JSON.stringify(ran);
+    await show(DECK, { ...asDeck, page: { html: ran } }, { run: true });
+    assert.equal((await set(`{ page: { html: ${html} } }`)).button, "Stop scripts");
+    const other = await set(`{ page: { html: ${html} + " " } }`);
+    assert.deepEqual([other.button, other.frame?.sandbox], ["Run scripts", ""]);
+    assert.deepEqual(await page.evaluate("told"), ["ran"], "it ran once, when pressed");
+  });
+
+  test("while a page is coming, nothing moves as it, a message, or the content arrives", async () => {
+    const places = () =>
+      page.evaluate(`[viewer, ...[".controls", ".frame"].map((part) =>
+        viewer.shadowRoot.querySelector(part))].map((part) => {
+          const { left, top, width, height } = part.getBoundingClientRect();
+          return [left, top, width, height];
+        })`);
+    for (const style of ["", "block-size: 16rem"]) {
+      const first = await show("", { ...asDeck, page: "loading", state: "loading" }, { style });
+      assert.deepEqual(first.notes, ["Loading…"]);
+      const held = await places();
+      for (const [what, fields, notes] of [
+        ["the content", `{ content: "# One", state: "ready" }`, ["Loading…"]],
+        ["the page", `{ page: ${JSON.stringify(PAGE)} }`, []],
+        ["a message", `{ page: { message: "no" } }`, [UNPAGED]],
+        ["a long message", `{ page: { message: "no ".repeat(5000) } }`, [UNPAGED]],
+      ] as const) {
+        assert.deepEqual((await set(fields)).notes, notes, what);
+        assert.deepEqual(await places(), held, `${what}, ${style || "unheld"}`);
+      }
+    }
+  });
+
+  test("a page that comes, changes, or goes keeps the choice of Source, and new content opens on Preview", async () => {
+    await show(DECK, { ...asDeck, page: "loading" });
+    assert.deepEqual((await seen()).views, SWITCH);
+    await page.evaluate(`pick("Source")`);
+    for (const given of [
+      `{ html: "<p>1" }`,
+      `{ html: "<p>2" }`,
+      `{ message: "no" }`,
+      `"loading"`,
+    ]) {
+      const view = await set(`{ page: ${given} }`);
+      assert.deepEqual([view.views[1].checked, view.source], [true, DECK], given);
+    }
+    assert.deepEqual((await set("{ page: null }")).views, []);
+    assert.equal((await set(`{ page: { html: "<p>3" } }`)).source, DECK);
+    const next = await set(`{ content: "# Next", page: { html: "<p>4</p>" } }`);
+    assert.deepEqual([next.views, next.source], [SWITCH, null]);
+    assert.equal(await inside("document.body.innerHTML"), "<p>4</p>");
+  });
+
+  test("a page taken away leaves the file's own view", async () => {
+    await show("# One", asDeck);
+    const markdown = await set("{ page: null }");
+    assert.deepEqual([markdown.views, markdown.frame], [[], null]);
+    assert.equal(
+      await page.evaluate(`viewer.shadowRoot.querySelector(".markdown h1").textContent`),
+      "One",
+    );
+    await show("<p>own</p>", { page: PAGE });
+    assert.deepEqual((await set("{ page: null }")).views, SWITCH);
+    assert.equal(await inside("document.body.innerHTML"), "<p>own</p>");
+  });
+
+  test("a page with no content yet shows, with a note under Source, and an error shows alone", async () => {
+    const view = await show("", asDeck);
+    assert.deepEqual([view.views, view.frame !== null, view.notes], [SWITCH, true, []]);
+    await page.evaluate(`pick("Source")`);
+    assert.deepEqual((await seen()).notes, ["This artifact is empty."]);
+    const loading = await show("", { ...asDeck, state: "loading" });
+    assert.deepEqual([loading.frame, loading.notes], [null, ["Loading…"]]);
+    const failed = await set(`{ state: "error" }`);
+    assert.deepEqual(
+      [failed.views, failed.frame, failed.notes],
+      [[], null, ["Couldn't load this artifact."]],
+    );
+  });
+
+  test("a host's page that never reads the same twice says so, its source still there", async () => {
+    const view = await show(DECK, { ...asDeck, page: { html: shifting() } });
+    assert.deepEqual([view.frame, view.notes], [null, ["This page can't be shown."]]);
+    await page.evaluate(`pick("Source")`);
+    assert.equal((await seen()).source, DECK);
+  });
+
+  test("a message is announced by the status that said Loading, in a region the keyboard scrolls", async () => {
+    await show(DECK, { ...asDeck, page: "loading" }, { style: "block-size: 12rem" });
+    const message = "x".repeat(4000) + " end";
+    const told = await page.evaluate(`(async () => {
+      const status = viewer.shadowRoot.querySelector("[role=status]");
+      const before = status.textContent.trim();
+      viewer.page = { message: ${JSON.stringify(message)} };
+      await settled();
+      const region = viewer.shadowRoot.querySelector("[role=region]");
+      region.focus();
+      return { before, kept: status.isConnected, after: status.textContent.includes(${JSON.stringify(message)}),
+        statuses: viewer.shadowRoot.querySelectorAll("[role=status]").length,
+        label: region.getAttribute("aria-label"), focused: viewer.shadowRoot.activeElement === region,
+        sideways: region.scrollWidth - region.clientWidth, down: region.scrollHeight > region.clientHeight };
+    })()`);
+    assert.deepEqual(told, {
+      before: "Loading…",
+      kept: true,
+      after: true,
+      statuses: 1,
+      label: "page.html content",
+      focused: true,
+      sideways: 0,
+      down: true,
+    });
+    await press("End", 35);
+    const scrolled = `new Promise((resolve) => {
+      const region = viewer.shadowRoot.querySelector("[role=region]");
+      const look = () => region.scrollTop > 0 ? resolve(true) : requestAnimationFrame(look);
+      look();
+    })`;
+    assert.equal(await page.evaluate(scrolled), true);
+  });
+
   test("with no header, the controls keep to one row at 390px, and nothing moves as they change", async () => {
     await show(`<p>Hi</p>${ran}`, { noHeader: true }, { style: "inline-size: 390px" });
     const places = () =>
@@ -2192,13 +2455,17 @@ describe("artifact viewer, loading a page's libraries", { timeout: 60_000 }, () 
     await server?.stop();
   });
 
-  const show = async (content: string, libraries: string[] = [LISTED]) => {
+  const show = async (
+    content: string,
+    libraries: string[] = [LISTED],
+    fields: Record<string, unknown> = {},
+  ) => {
     asked = [];
     await page.evaluate(`(async () => {
       told.length = 0;
       window.viewer = Object.assign(document.createElement("sl-artifact-viewer"), {
         contentType: "text/html", preview: true, libraries: ${JSON.stringify(libraries)},
-        content: ${JSON.stringify(content)} });
+        content: ${JSON.stringify(content)} }, ${JSON.stringify(fields)});
       document.querySelector("main").replaceChildren(viewer);
       await settled();
     })()`);
@@ -2414,6 +2681,37 @@ describe("artifact viewer, loading a page's libraries", { timeout: 60_000 }, () 
     assert.equal((await page.evaluate("seen()")).button, "Stop scripts");
     await page.evaluate(`(viewer.libraries = [], settled())`);
     assert.equal((await page.evaluate("seen()")).button, "Run scripts");
+  });
+
+  test("a host's page is given the frame that an HTML artifact of its text is, before the press and after", async () => {
+    const outward =
+      `<meta http-equiv="Content-Security-Policy" content="default-src *"><base href="${LISTED}">` +
+      `<link rel="preconnect" href="https://else.test/"><img src="${LISTED}lib.png">` +
+      `<a href="https://else.test/">x</a><form action="https://else.test/"></form>` +
+      `<script src="https://else.test/lib.js"></script>`;
+    const given = `[...viewer.shadowRoot.querySelector("iframe").attributes]
+      .map(({ name, value }) => [name, value])`;
+    const frames = async (content: string, fields: Record<string, unknown>) => {
+      const closed = [await show(content, [LISTED], fields), await page.evaluate(given)];
+      const unasked = askedFor();
+      return {
+        closed,
+        unasked,
+        opened: [await press(), await page.evaluate(given)],
+        asked: askedFor(),
+      };
+    };
+    for (const [html, loaded] of [
+      [`\uFEFF${outward}${script}${sheet}${own}`, ["lib.css", "lib.js", "lib.woff2"]],
+      [`${outward}${sheet}`, ["lib.css", "lib.woff2"]],
+    ] as const) {
+      const hosted = await frames("# One", { contentType: "text/markdown", page: { html } });
+      assert.deepEqual(hosted, await frames(html, {}));
+      assert.deepEqual(
+        [hosted.unasked, hosted.asked],
+        [[], loaded.map((file) => `${LISTED}${file}`)],
+      );
+    }
   });
 
   test("a page is held to its host's policy too: a strict one refuses its scripts and libraries, and the documented one lets them run", async () => {

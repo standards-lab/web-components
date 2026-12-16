@@ -104,6 +104,19 @@ const scrolledTo =
     })()`);
   };
 
+const sourceShown =
+  (section: string, caption: string, codeLines?: string): Step =>
+  async (page) => {
+    await scrolledTo(section, caption, codeLines)(page);
+    await page.evaluate(`(async () => {
+      const viewer = [...document.querySelectorAll("${section} figure")].find((state) =>
+        state.querySelector("figcaption").textContent.startsWith(${JSON.stringify(caption)}))
+        .querySelector("sl-artifact-viewer");
+      viewer.shadowRoot.querySelector(".view:last-child input").click();
+      await viewer.updateComplete;
+    })()`);
+  };
+
 const commandsListed =
   (section: string): Step =>
   async (page) => {
@@ -144,6 +157,7 @@ const focused = (
 ];
 
 const LONG_LINES = "Long unbroken lines";
+const HOST_PAGE = "A host's page, with preview";
 
 const focusedStates: Record<string, DescribedState[]> = {
   "chat-thread": focused("chat-thread", [
@@ -236,6 +250,39 @@ const focusedStates: Record<string, DescribedState[]> = {
       "Three compactions in one thread",
     ],
   ]),
+  "artifact-viewer": [
+    ...focused("artifact-viewer", [
+      ["page", "the artifact viewer's page of a hundred sections, made by a host", HOST_PAGE],
+      ["page-loading", "the artifact viewer's page still coming", "A host's page still coming"],
+      [
+        "page-message",
+        "the artifact viewer's message in place of a page",
+        "A host's message in place of a page",
+      ],
+      ["page-message-long", "the artifact viewer's long message", "A host's long message"],
+    ]),
+    ...(
+      [
+        ["", "wrapped", undefined],
+        ["-scroll", "kept whole under scroll", "scroll"],
+      ] as const
+    ).flatMap(([suffix, how, codeLines]): DescribedState[] => [
+      {
+        name: `artifact-viewer-page-source${suffix}`,
+        caption: `the source of the artifact viewer's page, its long lines ${how}, at 1280px`,
+        viewport: docked,
+        full: false,
+        open: sourceShown("#states", HOST_PAGE, codeLines),
+      },
+      {
+        name: `artifact-viewer-page-source${suffix}-narrow`,
+        caption: `the source of the artifact viewer's page, its long lines ${how}, at 390px`,
+        viewport: narrow,
+        full: false,
+        open: sourceShown("#narrow", HOST_PAGE, codeLines),
+      },
+    ]),
+  ],
   composer: [
     ...focused("composer", [
       ["min-rows", "the composer at min-rows 2, empty and typed", "min-rows 2, empty"],
