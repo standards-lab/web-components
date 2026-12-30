@@ -2,7 +2,7 @@
  * The stage timeline's shadow-root sheet: the bare list of steps, each a marker, with the active
  * one's ring, which the motion sheet's ring runs, a connector to the next, a name, a detail line of
  * the state's label, time, duration, and attempt, each on the utilities' alternatives, a note, and
- * a failed stage's reason.
+ * a failed or an incomplete stage's reason.
  * Unlayered, above the foundation's reset, elements, utilities, and motion sheets; it reads only
  * the baseline tokens.
  * See docs/layout.md
@@ -71,6 +71,11 @@
   background-color: var(--green);
   color: var(--bg);
 }
+.incomplete .marker {
+  border-color: var(--orange);
+  background-color: var(--orange);
+  color: var(--bg);
+}
 .failed .marker {
   border-color: var(--red);
   background-color: var(--red);
@@ -114,6 +119,9 @@
 }
 .complete .label {
   color: var(--green);
+}
+.incomplete .label {
+  color: var(--orange);
 }
 .failed .label {
   color: var(--red);

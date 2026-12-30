@@ -477,6 +477,16 @@ without `preview` nothing changes.
   or `summary` isn't text where given, or whose estimate isn't such a number where given, is
   skipped.
 
+  Held to a height, the thread opens at its end and follows it. A host that opens a conversation at
+  one of its turns, such as one found by a search, calls `showItem(index)` with the item's place in
+  `items`, directly after setting `items` or at any time later. The item's start comes to the top of
+  the thread's frame, or as near it as the end of the conversation allows, at once. A reply that
+  then grows leaves the reader there, unless the frame is at its end, and a message they send brings
+  the thread to its end. `showItem` answers whether it did. It answers false for an index with no
+  item, an item that isn't shown, such as a function call without `verbose`, a thread that isn't in
+  the document, and one whose frame is only as tall as its content, as one not held to a height is:
+  there the page scrolls, so the host does. It moves no focus.
+
   The module exports its item types, `OutputArtifact`, `ItemAction`, `ActionDetail`, and
   `ArtifactDetail`. The thread holds no application state and binds no key. The module imports
   `./markdown.js`, so its page maps marked too.
@@ -487,7 +497,9 @@ without `preview` nothing changes.
   control replaces the send control while `busy`. The composer clears the field and the files, then
   dispatches `send` with them, and dispatches `stop` when the stop control is activated. Its
   `send()` does what activating send does, so an app that sends on a key calls it; the composer
-  binds no key but those of its open list of commands. `label`, "Message" by default, names the
+  binds no key but those of its open list of commands. Its `focus()` puts the cursor in the field,
+  also when called before the element's first render, and takes the browser's focus options, such as
+  `preventScroll`; a disabled composer takes no focus. `label`, "Message" by default, names the
   field, and the optional `description` describes it, each in a visually hidden element, so a
   placeholder in glyphs, such as "↵ to send · ⇧↵ for a newline", can be said in words, such as
   "Enter to send, Shift+Enter for a newline"; empty, the field has no description. While `accept`, a
@@ -559,30 +571,33 @@ without `preview` nothing changes.
   The module exports `Command` and its events' detail types. It imports the `command-palette-16`,
   `paperclip-16`, and `x-16` icons, so its page maps all three.
 - `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a person's decision for.
-  Each call is a group named by its tool. Its optional `conditions`, short labels such as "Network
-  on", follow in order as chips in a row that wraps between them. Each chip stays on one line and
-  is cut with an ellipsis, its whole text in its title, only when wider than the call; a call with
-  no conditions shows no chip and reserves no room. An optional owner label, such as a sub-agent's
-  name, follows on its own line, apart from the chips, then an optional summary above the
-  arguments, such as the description a model wrote for the person approving. Arguments that are
-  valid JSON show formatted from their own tokens by the foundation's `format.js`, and any other
-  text shows as it is. Each call takes one choice from a radio group of Allow once, Always allow,
-  and Deny. Always allow is offered only when the host gives the call an `always` label, which
-  becomes the option's text, such as "Always allow run_command"; Deny opens a note field. The
-  element holds no choice: the host sets `choices`, a map from each call's id to its `Choice`,
-  `{decision?, always, note}`. Each change dispatches `choose` with the call's id and its choice as
-  it now stands, and the controls keep showing the host's choices until the host sets the change.
-  Under the calls, a polite status counts the chosen calls ("2 of 3 chosen"), and Send decisions,
-  enabled once every call is chosen, dispatches `decide`; while `busy`, nothing can be changed or
-  sent. A call without an id or a tool, or with an id an earlier call has, shows nothing, and
-  neither does a blank condition, owner, summary, or always label; an Always allow choice on a call
-  without an always label counts as none. A long summary wraps inside the element. The arguments
-  follow the reader's code-lines preference as the chat thread's code blocks do: by default they
-  wrap, breaking a long unbroken command anywhere, and while the root's `data-code-lines` is
-  `scroll`, each line stays whole and the block scrolls sideways in its own box. With no call to
-  show, the element shows nothing. It exports its call, choice, and event detail types and its
-  label text, and binds no key. The host places it, such as at the end of a chat thread in its
-  `after` slot.
+  Each call is a group named by its tool. An optional `warning`, a short text in the host's own
+  words such as "Writes outside notes/drafts", marks a call that needs a closer look: the call's
+  frame takes the danger color, and a filled tag beside the tool shows the text whole, breaking
+  after a slash or between words. The warning is part of the call's accessible name. Its optional
+  `conditions`, short labels such as "Network on", follow in order as chips in a row that wraps
+  between them. Each chip stays on one line and is cut with an ellipsis, its whole text in its
+  title, only when wider than the call; a call with no conditions shows no chip and reserves no
+  room. An optional owner label, such as a sub-agent's name, follows on its own line, apart from the
+  chips, then an optional summary above the arguments, such as the description a model wrote for the
+  person approving. Arguments that are valid JSON show formatted from their own tokens by the
+  foundation's `format.js`, and any other text shows as it is. Each call takes one choice from a
+  radio group of Allow once, Always allow, and Deny. Always allow is offered only when the host
+  gives the call an `always` label, which becomes the option's text, such as "Always allow
+  run_command"; Deny opens a note field. The element holds no choice: the host sets `choices`, a map
+  from each call's id to its `Choice`, `{decision?, always, note}`. Each change dispatches `choose`
+  with the call's id and its choice as it now stands, and the controls keep showing the host's
+  choices until the host sets the change. Under the calls, a polite status counts the chosen calls
+  ("2 of 3 chosen"), and Send decisions, enabled once every call is chosen, dispatches `decide`;
+  while `busy`, nothing can be changed or sent. A call without an id or a tool, or with an id an
+  earlier call has, shows nothing, and neither does a blank warning, condition, owner, summary, or
+  always label; an Always allow choice on a call without an always label counts as none. A long
+  summary wraps inside the element. The arguments follow the reader's code-lines preference as the
+  chat thread's code blocks do: by default they wrap, breaking a long unbroken command anywhere, and
+  while the root's `data-code-lines` is `scroll`, each line stays whole and the block scrolls
+  sideways in its own box. With no call to show, the element shows nothing. It exports its call,
+  choice, and event detail types and its label text, and binds no key. The host places it, such as
+  at the end of a chat thread in its `after` slot.
 
 ## Ingest
 
@@ -590,18 +605,19 @@ without `preview` nothing changes.
   picker button, and the app's uploads below it, each with its progress and a cancel control or
   its finished state; it dispatches `files-select` with an array of the files, and
   `upload-cancel` with an upload's id. It exports its upload type and binds no key.
-- `./stage-timeline.js`: `sl-stage-timeline`, a run's stages as a connected, ordered list of
-  steps in their positions' order, each its name, its state's label and marker, and its time by
-  the foundation's `formatDateTime`, a complete stage's `completedAt` or a failed one's `failedAt`.
-  Given a `startedAt`, a complete or failed stage shows its duration to that time, and an active
-  one the time elapsed, ticking each second, by the foundation's `formatDuration` in its digital
-  style; a start that doesn't parse, or that comes after a complete or failed stage's end, shows
-  none. An `attempt` above 1 shows as "Attempt n". A `note` shows on its own row under the detail
-  line, and a failed stage's `reason` under that;
-  both are part of the step for assistive technology and wrap to the timeline's width without
-  widening it. The active stage is the current step, and a stage that advances or ticks changes in
-  place, moving nothing. It runs one timer, only while connected and an active stage has a valid
-  start. It exports its stage type, holds nothing focusable, and sends no event.
+- `./stage-timeline.js`: `sl-stage-timeline`, a run's stages as a connected, ordered list of steps
+  in their positions' order, each its name, its state's label and marker, and its time by the
+  foundation's `formatDateTime`, a complete or an incomplete stage's `completedAt` or a failed one's
+  `failedAt`. A stage's `state` is `pending`, `active`, `complete`, `incomplete`, for one that ended
+  with only part of its work done, or `failed`. Given a `startedAt`, a complete, incomplete, or
+  failed stage shows its duration to that time, and an active one the time elapsed, ticking each
+  second, by the foundation's `formatDuration` in its digital style; a start that doesn't parse, or
+  that comes after an ended stage's end, shows none. An `attempt` above 1 shows as "Attempt n". A
+  `note` shows on its own row under the detail line, and a failed or an incomplete stage's `reason`
+  under that; both are part of the step for assistive technology and wrap to the timeline's width
+  without widening it. The active stage is the current step, and a stage that advances or ticks
+  changes in place, moving nothing. It runs one timer, only while connected and an active stage has
+  a valid start. It exports its stage type, holds nothing focusable, and sends no event.
 
 ## Sheets
 

@@ -2027,6 +2027,159 @@ describe("chat thread", { timeout: 60_000 }, () => {
     assert.ok(scrolled[1].pane.end > scrolled[0].pane.end, "the details grew the pane's scroll");
   });
 
+  interface Placed {
+    answer: boolean;
+    start: number;
+    top: number;
+    end: number;
+    page: number;
+    focused: string;
+  }
+
+  const placed = (steps: string, style = "block-size: 10rem"): Promise<Placed[]> =>
+    page.evaluate(`(async () => {
+      const thread = document.createElement("sl-chat-thread");
+      thread.style.cssText = ${JSON.stringify(style)};
+      const pane = document.createElement("div");
+      pane.style.cssText = "block-size: 8rem; overflow: auto";
+      const before = document.createElement("button");
+      pane.append(before, thread);
+      document.querySelector("main").replaceChildren(pane);
+      before.focus();
+      const history = ${JSON.stringify(turns(6))};
+      const said = (role, id, text, status) => ({ type: "message", role, id, status,
+        content: [{ type: role === "user" ? "input_text" : "output_text", text }] });
+      const frames = () =>
+        new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const places = [];
+      const read = (answer, position) => {
+        const frame = thread.shadowRoot.querySelector(".frame");
+        const item = frame.querySelectorAll("li.item")[position];
+        const box = frame.getBoundingClientRect();
+        places.push({
+          answer,
+          start: item ? Math.round(item.getBoundingClientRect().top - box.top - frame.clientTop) : NaN,
+          top: Math.round(frame.scrollTop),
+          end: Math.round(frame.scrollHeight - frame.clientHeight),
+          page: pane.scrollTop,
+          focused: document.activeElement === before ? "kept" : "moved",
+        });
+      };
+      ${steps}
+      return places;
+    })()`);
+  const near = (value: number, expected: number, what: string) =>
+    assert.ok(Math.abs(value - expected) <= 1, `${what}: ${value}, expected ${expected}`);
+
+  test("showItem directly after items is set opens the thread at that item, and a reply that streams on below leaves it there", async () => {
+    const places = await placed(`
+      const items = [...history, said("user", "ask", "And now?")];
+      thread.items = [...items, said("assistant", "reply", "It", "in_progress")];
+      read(thread.showItem(4), 4);
+      for (let count = 2; count <= 40; count++) {
+        thread.items = [...items, said("assistant", "reply", "It runs on. ".repeat(count), "in_progress")];
+        await (count % 5 ? thread.updateComplete : frames());
+      }
+      await frames();
+      read(true, 4);
+      thread.items = [...thread.items, said("user", "sent", "Thanks.")];
+      await thread.updateComplete;
+      read(true, 4);`);
+    const [opened, streamed, sent] = places;
+    assert.equal(opened.answer, true);
+    near(opened.start, 0, "the item's start at the top of the frame");
+    assert.ok(opened.top > 0 && opened.top < opened.end, JSON.stringify(opened));
+    near(streamed.start, 0, "as the reply grows");
+    assert.ok(streamed.end > opened.end, "the reply grew");
+    assert.equal(sent.top, sent.end, "a message the user sends brings the thread to its end");
+    for (const { page, focused } of places) assert.deepEqual([page, focused], [0, "kept"]);
+  });
+
+  test("showItem near the end goes as near as the end allows, and there the thread follows a reply that grows", async () => {
+    const [opened, streamed] = await placed(`
+      thread.items = [...history, said("assistant", "reply", "It", "in_progress")];
+      read(thread.showItem(12), 12);
+      await frames();
+      thread.items = [...history, said("assistant", "reply", "It runs on. ".repeat(60), "in_progress")];
+      await frames();
+      read(true, 12);`);
+    assert.equal(opened.answer, true);
+    assert.ok(opened.start > 0, "short of the top");
+    assert.equal(opened.top, opened.end, "at the end");
+    assert.equal(streamed.top, streamed.end, "it follows");
+    assert.ok(streamed.end > opened.end, "the reply grew");
+  });
+
+  test("showItem on a shown thread moves it up and down, at once where motion is allowed, and calls in a row end at the last", async () => {
+    await page.cdp("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+    });
+    const places = await placed(`
+      thread.items = history;
+      await thread.updateComplete;
+      await frames();
+      for (const index of [0, 6, 3]) read(thread.showItem(index), index);
+      thread.showItem(2);
+      read(thread.showItem(5), 5);
+      await frames();
+      read(true, 5);`);
+    await page.cdp("Emulation.setEmulatedMedia", { features: [] });
+    assert.equal(places.length, 5);
+    for (const [step, { answer, start, page, focused }] of places.entries()) {
+      assert.deepEqual([answer, page, focused], [true, 0, "kept"], `step ${step}`);
+      near(start, 0, `step ${step}`);
+    }
+  });
+
+  test("showItem keeps its item in place while content slotted after the items is still rendering", async () => {
+    const [opened, settled] = await placed(`
+      const slotted = Object.assign(document.createElement("div"), { slot: "after" });
+      thread.append(slotted);
+      thread.items = [...history, said("user", "ask", "And now?")];
+      read(thread.showItem(12), 12);
+      queueMicrotask(() => (slotted.style.blockSize = "30rem"));
+      await frames();
+      await frames();
+      read(true, 12);`);
+    assert.ok(opened.start > 0 && opened.top === opened.end, "held short of the top by the end");
+    near(settled.start, 0, "at the top once there is room below it");
+    assert.ok(settled.top < settled.end, "and not taken to the end");
+  });
+
+  test("showItem's index is the item's place in items, whatever verbose hides; an item that isn't there or isn't shown answers false and moves nothing", async () => {
+    const places = await placed(`
+      const hidden = ${JSON.stringify([reasoning, call, output])};
+      thread.items = [...history.slice(0, 2), ...hidden, null, ...history.slice(2)];
+      read(thread.showItem(8), 4);
+      for (const index of [2, 3, 4, 5, -1, 16, 1.5, NaN, "8", undefined]) read(thread.showItem(index), 4);
+      thread.verbose = true;
+      read(thread.showItem(3), 3);`);
+    const [opened, ...rest] = places;
+    const verbose = rest.pop()!;
+    assert.equal(opened.answer, true);
+    near(opened.start, 0, "the ninth of items, the fifth shown");
+    for (const [index, { answer, top }] of rest.entries()) {
+      assert.deepEqual([answer, top], [false, opened.top], `refused ${index}`);
+    }
+    assert.equal(verbose.answer, true);
+    near(verbose.start, 0, "a call, once verbose shows it");
+  });
+
+  test("showItem answers false for a thread not held to a height, scrolling nothing, and for one with no items or outside the document; a held thread whose items fit answers true", async () => {
+    const [unheld] = await placed(`thread.items = history; read(thread.showItem(6), 6);`, "");
+    assert.deepEqual([unheld.answer, unheld.top, unheld.page], [false, 0, 0]);
+    const [empty, detached, fits] = await placed(`
+      thread.items = [];
+      read(thread.showItem(0), 0);
+      const apart = document.createElement("sl-chat-thread");
+      apart.items = history;
+      read(apart.showItem(0), 0);
+      thread.items = history.slice(0, 1);
+      read(thread.showItem(0), 0);`);
+    assert.deepEqual([empty.answer, detached.answer, fits.answer], [false, false, true]);
+    assert.equal(fits.end, 0, "nothing to scroll");
+  });
+
   test("the thread sends no event as its items and verbose change", async () => {
     const sent: string[] = await page.evaluate(`(async () => {
       const thread = document.querySelector("main").appendChild(

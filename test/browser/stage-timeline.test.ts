@@ -11,7 +11,7 @@ import { served } from "./support/served.ts";
 interface Stage {
   name: string;
   position: number;
-  state: "pending" | "active" | "complete" | "failed";
+  state: "pending" | "active" | "complete" | "incomplete" | "failed";
   completedAt: string | null;
   failedAt?: string | null;
   startedAt?: string | null;
@@ -262,6 +262,69 @@ describe("stage timeline", { timeout: 60_000 }, () => {
     assert.ok(placed.below, "the reason under the detail line");
     assert.ok(placed.start, "the reason at the name's start");
     assert.deepEqual([placed.reason, placed.label], placed.hues, "the reason muted, the label red");
+  });
+
+  test("an incomplete stage is labelled Incomplete in orange, a dash its marker, with its time, duration, attempt, note, and reason, and isn't the current step", async () => {
+    await mount([
+      ...run("complete").slice(0, 1),
+      {
+        name: "extraction",
+        position: 2,
+        state: "incomplete",
+        startedAt: "2026-10-29T15:42:00Z",
+        completedAt: "2026-10-29T15:42:16Z",
+        failedAt: "2026-10-29T15:50:00Z",
+        attempt: 2,
+        note: "38 of 40 pages read",
+        reason: "two pages hold no text",
+      },
+      { name: "chunks", position: 3, state: "active", completedAt: null },
+      { name: "embeddings", position: 4, state: "incomplete", completedAt: null, reason: " " },
+    ]);
+    const { stages, sent } = await read();
+    assert.deepEqual(
+      stages.map(({ label, time, reason, marker, current }) => [
+        label,
+        time,
+        reason,
+        marker,
+        current,
+      ]),
+      [
+        ["Complete", "Oct 29, 2026, 3:42:00 PM", null, "glyph", null],
+        ["Incomplete", "Oct 29, 2026, 3:42:16 PM", "two pages hold no text", "glyph", null],
+        ["In progress", null, null, "3", "step"],
+        ["Incomplete", null, null, "glyph", null],
+      ],
+    );
+    assert.deepEqual((await detail())[1], {
+      duration: "0:00:16",
+      attempt: "Attempt 2",
+      note: "38 of 40 pages read",
+    });
+    assert.deepEqual(sent, []);
+    const mark: { colors: string[]; hues: string[]; dash: { width: number; height: number } } =
+      await page.evaluate(`(() => {
+        const root = document.querySelector("sl-stage-timeline").shadowRoot;
+        const step = root.querySelector(".incomplete");
+        const resolve = (value) => {
+          const probe = root.appendChild(document.createElement("span"));
+          probe.style.color = value;
+          const resolved = getComputedStyle(probe).color;
+          probe.remove();
+          return resolved;
+        };
+        const marker = getComputedStyle(step.querySelector(".marker"));
+        const { width, height } = step.querySelector("path").getBBox();
+        return {
+          colors: [getComputedStyle(step.querySelector(".label")).color,
+            marker.backgroundColor, marker.borderTopColor, marker.color],
+          hues: ["--orange", "--orange", "--orange", "--bg"].map((token) => resolve("var(" + token + ")")),
+          dash: { width, height },
+        };
+      })()`);
+    assert.deepEqual(mark.colors, mark.hues);
+    assert.ok(mark.dash.width > 0 && mark.dash.height === 0, "a level stroke");
   });
 
   test("a failed stage's reason and time are part of its list item for assistive technology", async () => {
@@ -655,6 +718,7 @@ describe("stage timeline", { timeout: 60_000 }, () => {
       timed("complete", "complete", "active", "pending", "pending"),
       timed("complete", "complete", "complete", "complete", "complete"),
       timed("complete", "complete", "failed", "pending", "pending"),
+      timed("complete", "complete", "incomplete", "active", "pending"),
     ];
     for (const width of ["20rem", "40rem"]) {
       await mount(steps[0]);
@@ -713,6 +777,7 @@ describe("stage timeline", { timeout: 60_000 }, () => {
           run("complete", "complete", "active", "pending", "pending"),
           run("complete", "complete", "complete", "complete", "complete"),
           run("complete", "complete", "failed", "pending", "pending"),
+          run("complete", "incomplete", "active", "pending", "pending"),
           failedRun(reason.repeat(3)),
         ])}) {
           timeline.stages = stages;

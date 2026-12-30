@@ -173,12 +173,13 @@ function rowsOf(value: unknown): number {
  *
  * `send()` does what activating send does, so an app that binds a key to sending calls it rather
  * than repeating the rules: it does nothing while send is disabled, or the composer is busy or
- * disabled. `value` is the field's text, kept in step with typing, so the app reads a
- * draft or sets one; it sends no event as the text changes. The field is named by `label`, in a
- * label kept for assistive technology and visually hidden, since a composer's place in a chat
- * shows what it is for. An optional `description` gives the field an accessible description, also
- * visually hidden, for what a placeholder shows only while the field is empty or shows in glyphs a
- * screen reader reads poorly, such as the keys that send; empty, the field has no description.
+ * disabled. `focus()` puts the cursor in the field. `value` is the field's text, kept in step with
+ * typing, so the app reads a draft or sets one; it sends no event as the text changes. The field is
+ * named by `label`, in a label kept for assistive technology and visually hidden, since a
+ * composer's place in a chat shows what it is for. An optional `description` gives the field an
+ * accessible description, also visually hidden, for what a placeholder shows only while the field
+ * is empty or shows in glyphs a screen reader reads poorly, such as the keys that send; empty, the
+ * field has no description.
  *
  * Attachments are offered while `accept`, a comma-separated list of media types such as
  * `image/png, image/jpeg`, a `type/*` matching every subtype, names one; empty, the default, the
@@ -555,6 +556,17 @@ export class Composer extends LitElement {
     await this.updateComplete;
     const removes = this.renderRoot.querySelectorAll<HTMLButtonElement>(".file > .remove");
     (removes[Math.min(index, removes.length - 1)] ?? this.#field)?.focus();
+  }
+
+  /**
+   * Puts the cursor in the field, with the browser's focus `options`, also before the element's
+   * first render, which it then does at once. A disabled composer, and one that isn't in the
+   * document, take no focus.
+   */
+  override focus(options?: FocusOptions): void {
+    if (!this.isConnected) return;
+    this.performUpdate();
+    this.#field?.focus(options);
   }
 
   /**

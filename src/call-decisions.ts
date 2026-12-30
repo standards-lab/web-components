@@ -1,9 +1,9 @@
 // The call decisions, Lit with a shadow root: the calls an agent waits on a person's decision for,
-// each its tool, its optional conditions, owner label, and summary, its arguments, whose long lines
-// follow the reader's code-lines preference, and one choice of Allow once, Always allow where the
-// host labels it, or Deny with an optional note; then how many of the calls are chosen and the
-// control that sends them. It holds no choice: each change goes out as `choose`, the host sets the
-// choices back, and sending them goes out as `decide`. It binds no key.
+// each its tool, its optional warning, conditions, owner label, and summary, its arguments, whose
+// long lines follow the reader's code-lines preference, and one choice of Allow once, Always allow
+// where the host labels it, or Deny with an optional note; then how many of the calls are chosen
+// and the control that sends them. It holds no choice: each change goes out as `choose`, the host
+// sets the choices back, and sending them goes out as `decide`. It binds no key.
 // See docs/internals.md
 
 import { html, LitElement, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
@@ -22,15 +22,17 @@ import styles from "./call-decisions.css" with { type: "css" };
 export const tagName = "sl-call-decisions";
 
 /**
- * A call waiting on a decision: its id, its tool, and its arguments' text, JSON or not; the
- * `conditions` it runs under, short labels such as "Network on", each a chip after the tool; whose
- * call it is, `owner`; a `summary` for the person deciding, shown above the arguments; and
- * `always`, the label of the Always allow choice, which is offered only when the label is given.
+ * A call waiting on a decision: its id, its tool, and its arguments' text, JSON or not; a
+ * `warning`, a short text in the host's words that marks the whole call; the `conditions` it runs
+ * under, short labels such as "Network on", each a chip after the tool; whose call it is, `owner`;
+ * a `summary` for the person deciding, shown above the arguments; and `always`, the label of the
+ * Always allow choice, which is offered only when the label is given.
  */
 export interface PendingCall {
   id: string;
   tool: string;
   arguments: string;
+  warning?: string;
   conditions?: readonly string[];
   owner?: string;
   summary?: string;
@@ -128,6 +130,12 @@ function breakable(text: string) {
   return parts.map((part, i) => (i === 0 ? part : html`<wbr aria-hidden="true" />${part}`));
 }
 
+function warningWords(text: string) {
+  return text
+    .split(/(?<=\/)(?=[^\s/])/)
+    .map((part, i) => (i === 0 ? part : html`<wbr aria-hidden="true" />${part}`));
+}
+
 function pretty(text: string): string {
   const json = tryFormatJson(text);
   return json.ok ? json.text : text;
@@ -135,12 +143,15 @@ function pretty(text: string): string {
 
 /**
  * The calls `calls`, in order, each a group named by its tool, which breaks only after an
- * underscore, a dot, or a hyphen while each part fits the line, then its conditions, each a chip
- * kept on one line, in order, cut with an ellipsis, its whole text in its title, only when wider
- * than the call, then its owner label, its summary, its arguments, valid JSON formatted from its
- * own tokens and any other text as it is, and its choices: Allow once, Always allow labelled by the
- * call's `always` when it gives one, which breaks the same way, and Deny, which opens a note
- * field. A call without an id or a tool, or with an id an earlier call has, shows nothing; a blank
+ * underscore, a dot, or a hyphen while each part fits the line, then its warning, its conditions,
+ * each a chip kept on one line, in order, cut with an ellipsis, its whole text in its title, only
+ * when wider than the call, then its owner label, its summary, its arguments, valid JSON formatted
+ * from its own tokens and any other text as it is, and its choices: Allow once, Always allow
+ * labelled by the call's `always` when it gives one, which breaks the same way, and Deny, which
+ * opens a note field. A call with a `warning` has its frame in the danger color, and the warning in
+ * a filled tag beside its tool, whole, breaking after a slash or between words; the warning is part
+ * of the call's accessible name, and one set or cleared later changes the call in place. A call
+ * without an id or a tool, or with an id an earlier call has, shows nothing; a blank warning,
  * condition, owner, summary, always label, or arguments shows nothing of its own, and a call with
  * no conditions shows no chips. The arguments' long lines wrap, or, while the root's
  * `data-code-lines` is `scroll`, stay whole and scroll sideways: the element mirrors the root's
@@ -217,12 +228,23 @@ export class CallDecisions extends LitElement {
     const group = `decision-${index}`;
     const args = typeof call.arguments === "string" ? call.arguments : "";
     const conditions = conditionsOf(call);
+    const warned = filled(call.warning);
     return html`<li data-call=${call.id}>
       <fieldset
+        class=${warned ? "warned" : nothing}
         ?disabled=${this.busy}
-        aria-labelledby="${group}-tool ${group}-conditions ${group}-owner"
+        aria-labelledby="${group}-tool ${group}-warning ${group}-conditions ${group}-owner"
       >
-        <legend><code class="tool" id="${group}-tool">${breakable(call.tool)}</code></legend>
+        <legend>
+          <code class="tool" id="${group}-tool">${breakable(call.tool)}</code>
+          ${
+            warned
+              ? html`<strong class="warning" id="${group}-warning"
+                  >${warningWords(call.warning!)}</strong
+                >`
+              : nothing
+          }
+        </legend>
         ${
           conditions.length
             ? html`<div class="conditions" id="${group}-conditions">${conditions.map(

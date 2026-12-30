@@ -211,14 +211,14 @@ layout each one promises.
 ## Stage timeline
 
 - Each step is a grid of the marker's column and the text's, its rows the name, the detail line, a
-  note, a failed stage's reason, and a gap; the connector spans the last four in the marker's
-  column, so it runs past a step's note and reason. The last step has no connector and no gap.
+  note, a reason, and a gap; the connector spans the last four in the marker's column, so it runs
+  past a step's note and reason. The last step has no connector and no gap.
 - A pending stage's name recedes by color alone, so it keeps its width.
 - The active marker's ring is painted, never laid out, so it moves nothing; under reduced motion the
   tinted marker alone reads as in progress.
-- A note and a failed stage's reason each contain their inline size, so they wrap to the column the
-  names and detail lines set and never widen the timeline. Their muted color leaves the failure's
-  hue to the label.
+- A note and a reason each contain their inline size, so they wrap to the column the names and
+  detail lines set and never widen the timeline. Their muted color leaves the state's hue to the
+  label.
 - The detail line wraps between its slots, never inside one: every stage reserves the duration and
   attempt slots, so at a narrow width the line may take a second row before either fills, and a
   stage that ticks or reaches a later attempt moves nothing.
@@ -293,11 +293,17 @@ layout each one promises.
 
 ## Call decisions
 
-- Each call is a native fieldset, which takes the elements sheet's frame, and its legend is the
-  tool alone, so the legend stays on the frame's top border. The conditions' row and the owner are
+- Each call is a native fieldset, which takes the elements sheet's frame, and its legend, the tool,
+  sits on the frame's top border. The conditions' row and the owner are
   the first lines inside the frame, in that order. The calls stack in a grid of one
   `minmax(0, 1fr)` column, as the fieldset's own parts do, so a long line wraps to the frame rather
   than widen it.
+- A warned call's frame takes the danger color, and an inset shadow a line wide makes it heavier
+  without moving anything. Its legend floats, which takes it off the border, so the frame is unbroken
+  around the tool and the warning's tag however many lines the tag takes. The two are a flex row that
+  wraps, so the tag moves under the tool whole before it breaks; it breaks at its spaces and at the
+  `wbr` the module puts after each slash, and inside a word only when that word alone is wider than
+  the line.
 - The arguments are a pre with the foundation's `.code-lines` class, which the element's sheet
   doesn't override: by default it wraps its lines and breaks a long unbroken command anywhere, so
   it never scrolls sideways, and under the reader's `scroll` preference it keeps each line whole

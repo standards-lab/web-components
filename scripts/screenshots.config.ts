@@ -168,6 +168,7 @@ const focusedStates: Record<string, DescribedState[]> = {
       LONG_LINES,
       "scroll",
     ],
+    ["show-item", "the chat thread opened at an item by showItem", "A held thread opened at its"],
     ["actions-words", "the chat thread's item actions as words", "Item actions as words: "],
     ["actions-glyphs", "the chat thread's item actions as glyphs", "Item actions as glyphs: "],
     [
@@ -318,8 +319,12 @@ const focusedStates: Record<string, DescribedState[]> = {
       open: commandsListed("#narrow"),
     },
   ],
+  "stage-timeline": focused("stage-timeline", [
+    ["incomplete", "the stage timeline's incomplete stage", "Incomplete: "],
+  ]),
   "call-decisions": focused("call-decisions", [
     ["conditions", "the call decisions' conditions", "A call with a condition"],
+    ["warning", "the call decisions' warnings", "A call with a warning"],
   ]),
 };
 

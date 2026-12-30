@@ -130,9 +130,9 @@ each sheet is laid out as it is.
   choices.
 - `choices` is a `Map`, so a call id such as `constructor` or `__proto__` reads no inherited value.
 - The count is a `role="status"` paragraph, announced politely as it changes.
-- The legend holds the tool alone; the conditions and the owner follow it inside the frame. The
-  fieldset's `aria-labelledby` names the group by the tool, the conditions, and the owner, in that
-  order, so the conditions and the owner stay in the call's group name. The conditions sit in a box
+- The legend holds the tool and the warning; the conditions and the owner follow it inside the
+  frame. The fieldset's `aria-labelledby` names the group by the tool, the warning, the conditions,
+  and the owner, in that order, so each stays in the call's group name. The conditions sit in a box
   of their own, apart from the owner, which names whose call it is; a call with no condition
   renders no box.
 
@@ -155,6 +155,15 @@ each sheet is laid out as it is.
   short of it by less than the image. The thread therefore keeps whether the reader was at the end,
   from each `scroll` event and each record of the heights, and trusts the old height only when they
   were. It sets no scroll position for a reader short of the end, whom anchoring serves.
+- `showItem` performs the pending update itself, so it can place the frame and answer in the same
+  call, and the opening at the end that the update brings is over before it. It also shows the
+  `after` box at once, which `slotchange` would show later, so the room under the item counts.
+- An element slotted after the items, such as the call decisions, may render after `showItem` was
+  called. When the item is held short of the top by the end, that growth would read as growth at the
+  end and take the thread there. Until the next frame is drawn, the thread therefore answers a
+  growth by placing the item again.
+- The thread can't read whether its consumer holds it to a height, so `showItem` compares the frame
+  with its content: a frame as tall as its content has nothing to scroll.
 - An update that isn't of the items, such as a caption or a failed URL, records the heights anew, so
   it first follows any growth the observer hasn't seen.
 - The last item growing with no update, a details opened in it or an image that loads, is watched by
@@ -227,6 +236,8 @@ each sheet is laid out as it is.
 - `send()` clears the field, the files, and the chosen command before `send` goes out, so a listener
   that sets `value`, `files`, or `chosen`, restoring the draft when its send fails, keeps what it
   set.
+- `focus()` performs a pending update first, so the field is there before the first render, and
+  `disabled` set just before it holds.
 - `min-rows` sets a custom property on the field that its sheet's `min-block-size` reads, so the
   field still sizes to its content above it. The native `rows` stays 1: under
   `field-sizing: content` it sizes nothing, and a placeholder counts as content, so without the
@@ -367,7 +378,7 @@ each sheet is laid out as it is.
   widens its own slot. Every stage reserves both slots, so a narrow timeline's detail line may
   wrap to a second line before either fills.
 - An active stage's elapsed time is clamped at zero, so a start a little ahead of the page's clock
-  shows `0:00:00`; a complete or failed stage whose start comes after its end shows no duration.
+  shows `0:00:00`; a stage whose start comes after its end shows no duration.
 - The timer is one `setInterval` of a second that requests an update; `updated` and
   `connectedCallback` start it when an active stage has a valid start and it isn't running, and
   `updated` and `disconnectedCallback` stop it otherwise. Each render reads the clock once, so every

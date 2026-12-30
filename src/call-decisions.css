@@ -1,11 +1,12 @@
 /*
  * The call decisions' shadow-root sheet: the stack of calls, each a frame whose legend is its tool,
  * which, like the always label, breaks only at the module's wbr after each underscore, dot, and
- * hyphen, and inside a part only when that part alone is wider than the line,
- * holding its row of condition chips, each on one line and cut short only past the frame's width,
- * its owner, its summary wrapped to the frame and its arguments, whose long lines the utilities'
- * .code-lines lays out, its choices, in a row or, in a frame narrower than 30rem, one per line, and
- * the denial's note; then the footer's count and send control.
+ * hyphen, and inside a part only when that part alone is wider than the line, holding a warned
+ * call's tag beside the tool, both inside a frame in the danger color, its row of condition chips,
+ * each on one line and cut short only past the frame's width, its owner, its summary wrapped to the
+ * frame and its arguments, whose long lines the utilities' .code-lines lays out, its choices, in a
+ * row or, in a frame narrower than 30rem, one per line, and the denial's note; then the footer's
+ * count and send control.
  * Unlayered, above the foundation's reset, elements, and utilities sheets; it reads only the
  * baseline tokens.
  * See docs/layout.md
@@ -32,6 +33,32 @@ legend {
 }
 .tool {
   color: var(--fg);
+  overflow-wrap: break-word;
+}
+.warned {
+  border-color: var(--color-danger, var(--red));
+  box-shadow: inset 0 0 0 var(--line-m) var(--color-danger, var(--red));
+}
+.warned > legend {
+  float: inline-start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3xs) var(--space-xs);
+  padding: 0;
+}
+.warned .tool {
+  min-inline-size: 0;
+}
+.warning {
+  min-inline-size: 0;
+  padding-inline: var(--space-2xs);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-danger, var(--red));
+  color: var(--bg);
+  font-family: var(--font-body);
+  font-size: var(--text-s);
+  font-weight: 600;
   overflow-wrap: break-word;
 }
 .conditions {
