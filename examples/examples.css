@@ -112,6 +112,7 @@
   }
   .fit-flex > * {
     flex: none;
+    max-inline-size: 100%;
   }
   .fit-grid {
     display: grid;

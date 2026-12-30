@@ -1698,8 +1698,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        140,
-        `${profile}: 68 states twice, the three fits, and the focus state`,
+        144,
+        `${profile}: 70 states twice, the three fits, and the focus state`,
       );
       const wrapped = (narrow: boolean) =>
         shown.filter((thread) => thread.narrow === narrow).flatMap((thread) => thread.wrapped);
@@ -1710,8 +1710,8 @@ describe("components", { timeout: 60_000 }, () => {
       );
       assert.equal(
         shown.filter(({ held }) => held).length,
-        15,
-        `${profile}: the long content, the two streamed, the slotted form, and the 200 items with actions in each form, twice each in the states and at 390px, and the long content once focused`,
+        19,
+        `${profile}: the long content, the two streamed, the slotted form, the two opened by showItem, and the 200 items with actions in each form, twice each in the states and at 390px, and the long content once focused`,
       );
       for (const [
         index,
@@ -1906,8 +1906,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        26,
-        `${profile}: eleven states twice, the three fits, and the focus state`,
+        30,
+        `${profile}: thirteen states twice, the three fits, and the focus state`,
       );
       for (const [index, { narrow, outside, sideways, oneLine }] of shown.entries()) {
         const where = `${profile}, call decisions ${index}${narrow ? " at 390px" : ""}`;
@@ -2087,7 +2087,7 @@ describe("components", { timeout: 60_000 }, () => {
       }>
     >("stage-timeline", measure)) {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
-      assert.equal(shown.length, 17, `${profile}: seven states twice, and the three fits`);
+      assert.equal(shown.length, 19, `${profile}: eight states twice, and the three fits`);
       for (const [index, { narrow, steps, outside, broken, heights, details }] of shown.entries()) {
         const where = `${profile}, timeline ${index}${narrow ? " at 390px" : ""}`;
         assert.equal(steps, 5, `${where}: the stages`);
