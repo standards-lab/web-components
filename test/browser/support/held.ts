@@ -9,11 +9,15 @@ import type { Page } from "@standards-lab/web-tooling/browser.js";
 /** A box's edges, rounded to the half pixel, `[top, bottom, left, right]`. */
 export type Edges = [number, number, number, number];
 
-/** One host's measure: the host's box, the component's, the region's, and each fixed part's. */
+/**
+ * One host's measure: the host's box, the component's, the region's, with its overflow, and each
+ * fixed part's.
+ */
 export interface Placed {
   host: Edges;
   element: Edges;
   region: Edges;
+  overflow: string;
   scrollHeight: number;
   clientHeight: number;
   fixed: [string, Edges][];
@@ -68,6 +72,7 @@ export async function measureHeld(
         host: edges(host),
         element: edges(element),
         region: edges(scroller),
+        overflow: getComputedStyle(scroller).overflowY,
         scrollHeight: scroller.scrollHeight,
         clientHeight: scroller.clientHeight,
         fixed: ${JSON.stringify(fixed)}
@@ -103,8 +108,12 @@ export function inside(inner: Edges, outer: Edges): boolean {
   );
 }
 
-/** Asserts unheld as tall as its content; held, its region scrolls and the rest stays in view. */
-export function assertHeld({ natural, unheld, held, grid, reach }: Held, name: string): void {
+/**
+ * Asserts unheld as tall as its content; held, its region scrolls and the rest stays in view, each
+ * item `room` inside the region: a focus reach, or 0 where the items draw their ring inside.
+ */
+export function assertHeld(measured: Held, name: string, room = measured.reach): void {
+  const { natural, unheld, held, grid, reach } = measured;
   assert.ok(reach > 0, `the focus reach resolves to ${reach}px`);
   assert.ok(
     unheld.host[1] - unheld.host[0] === natural && unheld.scrollHeight <= unheld.clientHeight,
@@ -120,7 +129,7 @@ export function assertHeld({ natural, unheld, held, grid, reach }: Held, name: s
       `${name} ${where}: ${placed.element} inside the host ${placed.host}`,
     );
     assert.ok(
-      placed.scrollHeight > placed.clientHeight,
+      placed.overflow === "auto" && placed.scrollHeight > placed.clientHeight,
       `${name} ${where}: the region scrolls, ${placed.scrollHeight} > ${placed.clientHeight}`,
     );
     for (const [part, box] of placed.fixed) {
@@ -128,8 +137,8 @@ export function assertHeld({ natural, unheld, held, grid, reach }: Held, name: s
     }
     for (const item of placed.items) {
       assert.ok(
-        item[2] - placed.region[2] >= reach - 0.5 && placed.region[3] - item[3] >= reach - 0.5,
-        `${name} ${where}: an item ${item} a focus reach inside its region ${placed.region}`,
+        item[2] - placed.region[2] >= room - 0.5 && placed.region[3] - item[3] >= room - 0.5,
+        `${name} ${where}: an item ${item} ${room}px inside its region ${placed.region}`,
       );
     }
   }

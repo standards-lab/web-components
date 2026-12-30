@@ -2,6 +2,9 @@
  * The pagination's shadow-root sheet: a flex column of the summary, the `before` slot, the page of
  * entries, the one region that scrolls when the host is held, and the row of the page size, the
  * steps, and the page field, in the utilities' quiet type; it gives no control a look of its own.
+ * Its custom properties, each --focus-reach when unset: --pagination-inset, the inline inset of the
+ * summary, the `before` slot, and the controls; and --pagination-reach, the room around the page's
+ * children for their focus rings.
  * Unlayered, above the foundation's reset, elements, and utilities sheets; it reads only the
  * baseline tokens.
  * See docs/layout.md
@@ -14,7 +17,7 @@
 }
 .summary,
 .before {
-  padding-inline: var(--focus-reach);
+  padding-inline: var(--pagination-inset, var(--focus-reach));
 }
 .summary {
   margin-block-end: var(--space-2xs);
@@ -23,8 +26,8 @@
   flex: 1 1 auto;
   min-block-size: 0;
   overflow: auto;
-  padding: var(--focus-reach);
-  scroll-padding: var(--focus-reach);
+  padding: var(--pagination-reach, var(--focus-reach));
+  scroll-padding: var(--pagination-reach, var(--focus-reach));
 }
 .pagination {
   display: flex;
@@ -33,7 +36,7 @@
   justify-content: space-between;
   gap: var(--space-xs);
   margin-block-start: var(--space-xs);
-  padding: var(--space-xs) var(--focus-reach) 0;
+  padding: var(--space-xs) var(--pagination-inset, var(--focus-reach)) 0;
   border-block-start: var(--line-s) solid var(--border);
 }
 .page-size,

@@ -152,6 +152,7 @@ describe("components", { timeout: 60_000 }, () => {
           [await sheet(foundation + "/glyph-button.css"), "glyph-button"],
           [await sheet(foundation + "/dialog.css"), "dialog"],
           [await sheet(foundation + "/motion.css"), "motion"],
+          [await sheet("/dist/row.css"), "row"],
         ]);
         const components = [
           ["sl-drawer", "drawer", "drawer.css"],
@@ -191,6 +192,8 @@ describe("components", { timeout: 60_000 }, () => {
           "sl-upload-dropzone": [...base, "utilities", "motion", "own"],
           "sl-chat-thread": [...base, "utilities", "glyph-button", "motion", "own"],
           "sl-composer": [...base, "utilities", "glyph-button", "own"],
+          "sl-search-results": [...base, "utilities", "row", "own"],
+          "sl-entry": [...base, "utilities", "row", "own"],
           "sl-status-badge": [...base, "own"],
           "sl-settings": [...base, "meta", "structure", "utilities", "own"],
         };
@@ -203,10 +206,11 @@ describe("components", { timeout: 60_000 }, () => {
       }
     });
 
-    test(`the entry shows a file's size and modified time in the page's locale and time zone, ${run.name}`, async () => {
+    test(`the entry shows a file's size and the date it changed, without its time, in the page's locale and time zone, ${run.name}`, async () => {
       const page = await open(run);
       try {
-        const shown: { size: string; time: string } = await page.evaluate(`(async () => {
+        const shown: { size: string; time: string; datetime: string } =
+          await page.evaluate(`(async () => {
         await import("/dist/entry.js");
         const entry = document.createElement("sl-entry");
         entry.item = {
@@ -223,11 +227,12 @@ describe("components", { timeout: 60_000 }, () => {
         return {
           size: root.querySelector(".size").textContent,
           time: root.querySelector("time").textContent,
+          datetime: root.querySelector("time").getAttribute("datetime"),
         };
       })()`);
         assert.deepEqual(
           shown,
-          { size: "1.5 kB", time: "Oct 12, 2026, 4:41 PM" },
+          { size: "1.5 kB", time: "Oct 12, 2026", datetime: "2026-10-12T16:41:07Z" },
           "in en-US at UTC, as the tooling's launch() starts the browser",
         );
       } finally {
@@ -236,7 +241,7 @@ describe("components", { timeout: 60_000 }, () => {
     });
   }
 
-  test("the entry's meta line shows no kind word, its button's name keeps it and the content type whole, and open sends the id and kind", async () => {
+  test("the entry's quiet line shows no kind word, its button's name keeps it and the content type whole, and open sends the id and kind", async () => {
     const openxml = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     const page = await open(runs[0]);
     try {
@@ -245,7 +250,7 @@ describe("components", { timeout: 60_000 }, () => {
         meta: string;
         opened: unknown[];
       }
-      const shown: { file: Shown; directory: Shown; long: Shown } =
+      const shown: Record<"file" | "directory" | "long" | "worded" | "blank", Shown> =
         await page.evaluate(`(async () => {
         await import("/dist/entry.js");
         const make = async (item) => {
@@ -257,9 +262,10 @@ describe("components", { timeout: 60_000 }, () => {
           entry.addEventListener("open", (event) => opened.push(event.detail));
           const root = entry.shadowRoot;
           root.querySelector("button").click();
-          const meta = root.querySelector(".meta");
+          const meta = root.querySelector(".row-quiet");
           return {
-            parts: [...meta.children].map((part) => part.classList[0] ?? part.localName),
+            parts: [...meta.children].map((part) =>
+              ["size", "type", "detail"].find((name) => part.classList.contains(name)) ?? part.localName),
             meta: meta.textContent.replace(/\\s+/g, " ").trim(),
             opened,
           };
@@ -271,16 +277,23 @@ describe("components", { timeout: 60_000 }, () => {
           directory: await make({ id: "d-1", name: "designs", status: "active", updated_at }),
           long: await make({ id: "f-2", name: "brief.docx", status: "available", size: 1536,
             content_type: "${openxml}", updated_at }),
+          worded: await make({ id: "f-3", name: "terms.docx", status: "", size: 1536, updated_at,
+            content_type: "${openxml}", type_label: "Word", details: ["in Legal", " ", "", "version 2"] }),
+          blank: await make({ id: "f-4", name: "plan.txt", status: "  ", size: null, updated_at,
+            content_type: "text/plain", type_label: " ", details: null }),
         };
       })()`);
       for (const [kind, { meta }] of Object.entries(shown)) {
-        assert.doesNotMatch(meta, /\b(file|directory)\b/, `the ${kind}'s meta line: "${meta}"`);
+        assert.doesNotMatch(meta, /\b(file|directory)\b/, `the ${kind}'s quiet line: "${meta}"`);
       }
-      assert.deepEqual(shown.file.parts, ["size", "type", "time"], "the file's meta parts");
-      assert.equal(shown.file.meta, "1.5 kB text/plain Oct 12, 2026, 4:41 PM");
-      assert.equal(shown.long.meta, `1.5 kB ${openxml} Oct 12, 2026, 4:41 PM`);
-      assert.deepEqual(shown.directory.parts, ["time"], "the directory's meta parts");
-      assert.equal(shown.directory.meta, "Oct 12, 2026, 4:41 PM");
+      assert.deepEqual(shown.file.parts, ["size", "type", "time"], "the file's parts");
+      assert.equal(shown.file.meta, "1.5 kB text/plain Oct 12, 2026");
+      assert.equal(shown.long.meta, `1.5 kB ${openxml} Oct 12, 2026`);
+      assert.deepEqual(shown.directory.parts, ["time"], "the directory's parts");
+      assert.equal(shown.directory.meta, "Oct 12, 2026");
+      assert.deepEqual(shown.worded.parts, ["size", "type", "detail", "detail", "time"]);
+      assert.equal(shown.worded.meta, "1.5 kB Word in Legal version 2 Oct 12, 2026");
+      assert.equal(shown.blank.meta, "text/plain Oct 12, 2026", "a blank label, and no details");
       assert.deepEqual(shown.file.opened, [{ id: "f-1", kind: "file" }]);
       assert.deepEqual(shown.directory.opened, [{ id: "d-1", kind: "directory" }]);
       const { nodes }: { nodes: { role?: { value: string }; name?: { value: string } }[] } =
@@ -288,22 +301,74 @@ describe("components", { timeout: 60_000 }, () => {
       const names = nodes
         .filter((node) => node.role?.value === "button")
         .map((node) => node.name?.value ?? "")
-        .filter((name) => /^(sketch\.txt|designs|brief\.docx) /.test(name));
+        .filter((name) => /^(sketch\.txt|designs|brief\.docx|terms\.docx|plan\.txt) /.test(name));
       assert.deepEqual(
         names,
         [
-          "sketch.txt available file 1.5 kB text/plain Oct 12, 2026, 4:41 PM",
-          "designs active directory Oct 12, 2026, 4:41 PM",
-          `brief.docx available file 1.5 kB ${openxml} Oct 12, 2026, 4:41 PM`,
+          "sketch.txt available file 1.5 kB text/plain Oct 12, 2026",
+          "designs active directory Oct 12, 2026",
+          `brief.docx available file 1.5 kB ${openxml} Oct 12, 2026`,
+          "terms.docx file 1.5 kB Word in Legal version 2 Oct 12, 2026",
+          "plan.txt file text/plain Oct 12, 2026",
         ],
-        "each name whole: the kind after the status, no space where the content type breaks",
+        "each name whole: the kind after the status, no dot, and no space where the content type breaks",
       );
     } finally {
       await page.close();
     }
   });
 
-  test("the entry's status takes its status tone's hue, the components' status hues, its text kept; no tone, or one it doesn't know, stays muted", async () => {
+  test("the entry's icon follows its content type, a directory's its kind", async () => {
+    const page = await open(runs[0]);
+    try {
+      const icons: Record<string, string> = await page.evaluate(`(async () => {
+        await import("/dist/entry.js");
+        const names = ["file-16", "file-directory-16", "image-16", "table-16", "unmute-16", "video-16"];
+        const drawn = new Map();
+        for (const name of names) {
+          const { default: svg } = await import("@standards-lab/web-icons/octicon/" + name);
+          const holder = document.createElement("div");
+          holder.innerHTML = svg;
+          drawn.set(holder.innerHTML, name);
+        }
+        const shown = {};
+        const base = { id: "x", name: "x", status: "", updated_at: "2026-10-12T16:41:07Z" };
+        const types = ["image/svg+xml", "audio/ogg", "video/mp4", "text/csv", "Text/CSV; charset=utf-8",
+          "text/tab-separated-values", "application/vnd.ms-excel",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "application/vnd.oasis.opendocument.spreadsheet", "application/pdf", "text/plain", "imagery", ""];
+        for (const type of [null, ...types]) {
+          const entry = document.createElement("sl-entry");
+          entry.item = type === null ? base : { ...base, size: 1, content_type: type };
+          document.querySelector("main").append(entry);
+          await entry.updateComplete;
+          const icon = entry.shadowRoot.querySelector(".row-icon");
+          shown[type ?? "directory"] = drawn.get(icon.querySelector("svg").outerHTML) ?? icon.innerHTML;
+        }
+        return shown;
+      })()`);
+      assert.deepEqual(icons, {
+        directory: "file-directory-16",
+        "image/svg+xml": "image-16",
+        "audio/ogg": "unmute-16",
+        "video/mp4": "video-16",
+        "text/csv": "table-16",
+        "Text/CSV; charset=utf-8": "table-16",
+        "text/tab-separated-values": "table-16",
+        "application/vnd.ms-excel": "table-16",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "table-16",
+        "application/vnd.oasis.opendocument.spreadsheet": "table-16",
+        "application/pdf": "file-16",
+        "text/plain": "file-16",
+        imagery: "file-16",
+        "": "file-16",
+      });
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("the entry's status takes its status tone's hue, the components' status hues, and its dot too, its text kept; no tone, or one it doesn't know, stays muted", async () => {
     const page = await open(runs[0]);
     try {
       const read = (hook: boolean) =>
@@ -345,9 +410,10 @@ describe("components", { timeout: 60_000 }, () => {
         return {
           distinct: new Set(Object.values(hues)).size === Object.keys(hues).length,
           entries: entries.map((entry) => {
-            const status = entry.shadowRoot.querySelector(".status");
+            const status = entry.shadowRoot.querySelector(".row-status");
             return [entry.statusTone, entry.getAttribute("status-tone"), status.textContent,
-              named(getComputedStyle(status).color)];
+              named(getComputedStyle(status).color),
+              named(getComputedStyle(status, "::before").backgroundColor)];
           }),
         };
       })()`);
@@ -358,13 +424,13 @@ describe("components", { timeout: 60_000 }, () => {
         assert.deepEqual(
           shown.entries,
           [
-            ["active", "active", "active", "accent"],
-            ["complete", "complete", "complete", "green"],
-            ["incomplete", "incomplete", "incomplete", "orange"],
-            ["failed", "failed", "failed 3/5", "red"],
-            [null, null, "null", "muted"],
-            ["danger", "danger", "danger", "muted"],
-            ["failed", "failed", "failed", "red"],
+            ["active", "active", "active", "accent", "accent"],
+            ["complete", "complete", "complete", "green", "green"],
+            ["incomplete", "incomplete", "incomplete", "orange", "orange"],
+            ["failed", "failed", "failed 3/5", "red", "red"],
+            [null, null, "null", "muted", "muted"],
+            ["danger", "danger", "danger", "muted", "muted"],
+            ["failed", "failed", "failed", "red", "red"],
           ],
           where,
         );
@@ -566,9 +632,9 @@ describe("components", { timeout: 60_000 }, () => {
             tag,
             (shown) => shown.scheme === scheme && shown.space === "compact",
           );
-          if (tag === "sl-shortcuts") {
+          if (["sl-shortcuts", "sl-entry", "sl-document-list", "sl-search-results"].includes(tag)) {
             for (const look of [mono, sans]) {
-              assert.equal(look.font, look.body, `${tag}, ${scheme}: its note in the body font`);
+              assert.equal(look.font, look.body, `${tag}, ${scheme}: its text in the body font`);
             }
           } else {
             assert.notEqual(sans.font, mono.font, `${tag}, ${scheme}: sans sets the font`);
@@ -629,99 +695,99 @@ describe("components", { timeout: 60_000 }, () => {
   const ENTRIES = `(section) => [...document.querySelectorAll(section + " sl-entry")]
     .filter((entry) => entry.item !== null)`;
 
-  test("the entry's name is its primary text, its status and meta quieter, the meta line under the name, in every profile", async () => {
-    const results = await measureSpecimen<{
-      shown: {
-        name: string;
-        sizes: { name: number; status: number; meta: number };
-        first: string;
-        starts: number[];
-        under: boolean;
-      }[];
-    }>(
-      "entry",
-      `() => ({ shown: (${ENTRIES})("main").map((entry) => {
-        const root = entry.shadowRoot;
-        const size = (selector) => parseFloat(getComputedStyle(root.querySelector(selector)).fontSize);
-        const first = root.querySelector(".meta").firstElementChild;
-        const rect = (element) => element.getBoundingClientRect();
-        return {
-          name: entry.item.name,
-          sizes: { name: size(".name"), status: size(".status"), meta: size(".meta") },
-          first: first.classList[0] ?? first.localName,
-          starts: [rect(root.querySelector(".name")).left, rect(first).left],
-          under: rect(first).top >= rect(root.querySelector(".name")).bottom - 0.5,
-        };
-      }) })`,
+  interface Drawn {
+    name: string;
+    weight: string;
+    sizes: { name: number; status: number; quiet: number };
+    start: number;
+    under: boolean;
+    after: number | null;
+    lines: { dotted: boolean; start: number }[][];
+  }
+  const DRAWN = `(entry) => {
+    const root = entry.shadowRoot;
+    const style = (selector) => getComputedStyle(root.querySelector(selector));
+    const size = (selector) => root.querySelector(selector) ? parseFloat(style(selector).fontSize) : 0;
+    const name = [...root.querySelector(".row-name").getClientRects()];
+    const status = root.querySelector(".row-status")?.getBoundingClientRect();
+    const beside = status && status.top < name.at(-1).bottom && status.bottom > name.at(-1).top;
+    const quiet = root.querySelector(".row-quiet");
+    const cut = style(".row-quiet").clipPath.match(/^inset\\(0px 0px 0px ([\\d.]+)px\\)$/);
+    const edge = cut ? quiet.getBoundingClientRect().left + parseFloat(cut[1]) : -Infinity;
+    const lines = [];
+    for (const part of root.querySelectorAll(".row-part")) {
+      const rect = part.getBoundingClientRect();
+      const dot = getComputedStyle(part, "::before");
+      const shown = { dotted: dot.content.includes("·") && rect.left + parseFloat(dot.width) > edge + 0.5,
+        start: rect.left + parseFloat(getComputedStyle(part).paddingInlineStart) };
+      if (lines.at(-1)?.top === rect.top) lines.at(-1).parts.push(shown);
+      else lines.push({ top: rect.top, parts: [shown] });
+    }
+    return {
+      name: entry.item.name,
+      weight: style(".row-name").fontWeight,
+      sizes: { name: size(".row-name"), status: size(".row-status"), quiet: size(".row-quiet") },
+      start: name[0].left,
+      under: lines[0].top >= name.at(-1).bottom - 4,
+      after: beside ? (status.left - name.at(-1).right) / size(".row-name") : null,
+      lines: lines.map(({ parts }) => parts),
+    };
+  }`;
+
+  function assertDrawn({ name, weight, sizes, start, under, after, lines }: Drawn, on: string) {
+    const where = `${on}, ${name}`;
+    assert.equal(weight, "400", `${where}: the name's weight`);
+    assert.ok(
+      sizes.name > sizes.status && sizes.name > sizes.quiet,
+      `${where}: the name ${sizes.name}px, the status ${sizes.status}px, the line ${sizes.quiet}px`,
     );
-    for (const { profile, shown } of results) {
-      assert.ok(shown.length >= 2, `${profile}: entries at full width and at 390px`);
-      const firsts = new Set(shown.map(({ first }) => first));
-      assert.ok(firsts.has("time"), `${profile}: a directory's meta, opened by its time`);
-      for (const { name, sizes, first, starts, under } of shown) {
-        const where = `${profile}, ${name}`;
-        assert.ok(
-          sizes.name > sizes.status && sizes.name > sizes.meta,
-          `${where}: the name ${sizes.name}px, the status ${sizes.status}px, the meta ${sizes.meta}px`,
-        );
-        assert.ok(
-          ["size", "type", "time"].includes(first),
-          `${where}: the meta opens with ${first}`,
-        );
-        assert.ok(
-          Math.abs(starts[0] - starts[1]) <= 0.5,
-          `${where}: the name and the meta start at ${starts}`,
-        );
-        assert.ok(under, `${where}: the meta under the name`);
+    assert.ok(under, `${where}: the quiet line under the name`);
+    assert.ok(
+      after === null || (after > 0 && after < 1),
+      `${where}: the status ${after} of the name's size after it`,
+    );
+    for (const [first, ...rest] of lines) {
+      assert.equal(first.dotted, false, `${where}: a dot begins a line`);
+      assert.ok(
+        Math.abs(first.start - start) <= 0.5,
+        `${where}: a line starts at ${first.start}, the name at ${start}`,
+      );
+      assert.ok(
+        rest.every(({ dotted }) => dotted),
+        `${where}: two parts on a line with no dot between them`,
+      );
+    }
+  }
+
+  test("the entry's name is its primary text, in regular weight, its status directly after it, and one quiet line under it, a dot between its parts, in every profile", async () => {
+    for (const { profile, shown } of await measureSpecimen<{ shown: Drawn[] }>(
+      "entry",
+      `() => ({ shown: (${ENTRIES})("#states").map(${DRAWN}) })`,
+    )) {
+      assert.ok(shown.length >= 2, `${profile}: entries at full width`);
+      assert.ok(
+        shown.some(({ after }) => after !== null),
+        `${profile}: a status beside its name`,
+      );
+      for (const one of shown) {
+        assertDrawn(one, profile);
+        assert.equal(one.lines.length, 1, `${profile}, ${one.name}: one quiet line`);
       }
     }
   });
 
-  test("at 390px, the entry's wrapped lines, its status's and its meta's, step by its row gap, in every profile", async () => {
-    const measure = `() => ({ wrapped: (${ENTRIES})(".narrow").flatMap((entry) => {
-      const root = entry.shadowRoot;
-      const rowGap = parseFloat(getComputedStyle(root.querySelector(".entry")).rowGap);
-      const name = root.querySelector(".name").getBoundingClientRect();
-      const status = root.querySelector(".status").getBoundingClientRect();
-      const meta = root.querySelector(".meta");
-      const metaTop = meta.getBoundingClientRect().top;
-      const lines = [];
-      for (const part of [...meta.children].map((child) => child.getBoundingClientRect())
-        .sort((a, b) => a.top - b.top)) {
-        const last = lines.at(-1);
-        if (last && part.top < last.bottom - 0.5) {
-          last.top = Math.min(last.top, part.top);
-          last.bottom = Math.max(last.bottom, part.bottom);
-        } else lines.push({ top: part.top, bottom: part.bottom });
-      }
-      if (lines.length < 2) return [];
-      const onName = status.top < name.bottom - 0.5;
-      const head = !onName && status.bottom <= metaTop + 0.5
-        ? [name, status]
-        : [{ top: name.top, bottom: onName ? Math.max(name.bottom, status.bottom) : name.bottom }];
-      return [{
-        name: entry.item.name,
-        rowGap,
-        steps: [
-          ...head.slice(1).map((next, i) => next.top - head[i].bottom),
-          metaTop - head.at(-1).bottom,
-          ...lines.slice(1).map((line, i) => line.top - lines[i].bottom),
-        ],
-      }];
-    }) })`;
+  test("at 390px, the entry's quiet line wraps between its parts, no line beginning or ending with a dot, in every profile", async () => {
     for (const specimen of ["entry", "pagination"]) {
-      for (const { profile, wrapped } of await measureSpecimen<{
-        wrapped: { name: string; rowGap: number; steps: number[] }[];
-      }>(specimen, measure)) {
-        assert.ok(wrapped.length > 0, `${specimen} under ${profile}: a meta row wraps at 390px`);
-        for (const { name, rowGap, steps } of wrapped) {
-          for (const step of steps) {
-            assert.ok(
-              Math.abs(step - rowGap) <= 1,
-              `${specimen} under ${profile}, ${name}: lines ${steps.join(", ")} apart, the row gap ${rowGap}`,
-            );
-          }
-        }
+      for (const { profile, shown } of await measureSpecimen<{ shown: Drawn[] }>(
+        specimen,
+        `() => ({ shown: (${ENTRIES})(".narrow").map(${DRAWN}) })`,
+      )) {
+        const where = `${specimen} under ${profile}`;
+        assert.ok(
+          shown.some(({ lines }) => lines.length > 1),
+          `${where}: a quiet line wraps at 390px`,
+        );
+        for (const one of shown) assertDrawn(one, where);
       }
     }
   });
@@ -729,7 +795,7 @@ describe("components", { timeout: 60_000 }, () => {
   test('at 390px, "brand-guide.pdf" renders on one line, in every profile', async () => {
     const measure = `() => ({ lines: (${ENTRIES})(".narrow")
       .filter((entry) => entry.item.name === "brand-guide.pdf")
-      .map((entry) => (${LINES})(entry.shadowRoot.querySelector(".name"))) })`;
+      .map((entry) => (${LINES})(entry.shadowRoot.querySelector(".row-name"))) })`;
     for (const specimen of ["entry", "pagination"]) {
       for (const { profile, lines } of await measureSpecimen<{ lines: number[] }>(
         specimen,
@@ -743,26 +809,20 @@ describe("components", { timeout: 60_000 }, () => {
     }
   });
 
-  test("at 390px, each meta value, the size and the time's date and clock, renders on one line, in every profile", async () => {
-    const measure = `() => ({ shown: (${ENTRIES})(".narrow").map((entry) => {
-      const root = entry.shadowRoot;
-      const time = root.querySelector("time");
-      const values = [".size", "time > .date", "time > .clock"]
-        .flatMap((selector) => [...root.querySelectorAll(selector)]);
-      return {
-        name: entry.item.name,
-        parts: [...time.children].map((part) => part.classList[0]),
-        lines: values.map((value) => [value.textContent, (${LINES})(value)]),
-      };
-    }) })`;
+  test("at 390px, each value of the quiet line, the size and the date, renders on one line, in every profile", async () => {
+    const measure = `() => ({ shown: (${ENTRIES})(".narrow").map((entry) => ({
+      name: entry.item.name,
+      lines: [...entry.shadowRoot.querySelectorAll(".size, time")]
+        .map((value) => [value.textContent, (${LINES})(value)]),
+    })) })`;
     for (const specimen of ["entry", "pagination"]) {
       for (const { profile, shown } of await measureSpecimen<{
-        shown: { name: string; parts: string[]; lines: Lines[] }[];
+        shown: { name: string; lines: Lines[] }[];
       }>(specimen, measure)) {
         assert.ok(shown.length > 0, `${specimen} under ${profile}: an entry at 390px`);
-        for (const { name, parts, lines } of shown) {
+        for (const { name, lines } of shown) {
           const where = `${specimen} under ${profile}, ${name}`;
-          assert.deepEqual(parts, ["date", "clock"], `${where}: the time's parts`);
+          assert.ok(lines.length > 0, `${where}: a date`);
           for (const [text, count] of lines) {
             assert.equal(count, 1, `${where}: "${text}" on ${count} lines`);
           }
@@ -771,7 +831,7 @@ describe("components", { timeout: 60_000 }, () => {
     }
   });
 
-  test("from 20rem down to 16rem, every part of the entry keeps inside its button, its size and clock whole and its date broken only at its spaces, in mono and sans, regular and compact", async () => {
+  test("from 20rem down to 16rem, every part of the entry keeps inside its button, its size and its date whole, in mono and sans, regular and compact", async () => {
     const over = [defaults.type, ...types].flatMap((type) =>
       [defaults.space, ...spaces].flatMap((space) =>
         schemes.map((scheme) => ({ type, space, scheme })),
@@ -783,19 +843,10 @@ describe("components", { timeout: 60_000 }, () => {
         section.style.maxInlineSize = width;
         return { width, shown: (${ENTRIES})(".narrow").map((entry) => {
           const root = entry.shadowRoot;
-          const button = root.querySelector(".entry");
+          const button = root.querySelector(".row-main");
           const box = button.getBoundingClientRect();
-          const parts = [".name", ".status", ".meta > *", "time > .date", "time > .clock"]
+          const parts = [".row-icon", ".row-name", ".row-status", ".row-part"]
             .flatMap((selector) => [...root.querySelectorAll(selector)]);
-          const date = root.querySelector("time > .date");
-          const text = [...date.childNodes].find((node) => node.nodeType === Node.TEXT_NODE);
-          const words = [...text.data.matchAll(/\\S+/g)].map((match) => {
-            const range = document.createRange();
-            range.setStart(text, match.index);
-            range.setEnd(text, match.index + match[0].length);
-            const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
-            return [match[0], new Set(rects.map((rect) => Math.round(rect.top))).size];
-          });
           return {
             name: entry.item.name,
             overflow: button.scrollWidth - button.clientWidth,
@@ -806,10 +857,9 @@ describe("components", { timeout: 60_000 }, () => {
               })
               .map((part) => [part.className || part.localName, part.textContent,
                 Math.round(part.getBoundingClientRect().right - box.right)]),
-            whole: [".size", "time > .clock"]
+            whole: [".size", "time"]
               .flatMap((selector) => [...root.querySelectorAll(selector)])
               .map((value) => [value.textContent, (${LINES})(value)]),
-            words,
           };
         }) };
       });
@@ -824,18 +874,17 @@ describe("components", { timeout: 60_000 }, () => {
           overflow: number;
           outside: [string, string, number][];
           whole: Lines[];
-          words: Lines[];
         }[];
       }[];
     }>("entry", measure, over)) {
       for (const { width, shown } of widths) {
         assert.ok(shown.length > 0, `${profile} at ${width}: an entry`);
-        for (const { name, overflow, outside, whole, words } of shown) {
+        for (const { name, overflow, outside, whole } of shown) {
           const where = `${profile} at ${width}, ${name}`;
           assert.ok(overflow <= 0, `${where}: the button's content overflows it by ${overflow}`);
           assert.deepEqual(outside, [], `${where}: parts past the button, by px`);
-          assert.ok(words.length > 0, `${where}: the date's words`);
-          for (const [text, count] of [...whole, ...words]) {
+          assert.ok(whole.length > 0, `${where}: a date`);
+          for (const [text, count] of whole) {
             assert.equal(count, 1, `${where}: "${text}" on ${count} lines`);
           }
         }
@@ -940,16 +989,17 @@ describe("components", { timeout: 60_000 }, () => {
         overflow: list.scrollWidth - list.clientWidth,
         spills: (${ENTRIES})(".narrow").map((entry) => {
           const root = entry.shadowRoot;
-          const box = root.querySelector(".entry").getBoundingClientRect();
-          const name = root.querySelector(".name").getBoundingClientRect();
-          const status = root.querySelector(".status").getBoundingClientRect();
+          const box = root.querySelector(".row-main").getBoundingClientRect();
+          const name = root.querySelector(".row-name").getBoundingClientRect();
+          const status = root.querySelector(".row-status")?.getBoundingClientRect();
+          const last = [...root.querySelector(".row-name").getClientRects()].at(-1);
           return {
             name: entry.item.name,
             by: name.right - box.right,
-            status: {
+            status: status && {
               shown: status.width > 0 && status.height > 0,
               inside: status.left >= box.left - 0.5 && status.right <= box.right + 0.5,
-              clear: status.top >= name.bottom - 0.5 || status.left >= name.right - 0.5,
+              clear: status.top >= last.bottom - 4 || status.left >= last.right - 0.5,
             },
           };
         }),
@@ -961,7 +1011,7 @@ describe("components", { timeout: 60_000 }, () => {
         spills: {
           name: string;
           by: number;
-          status: { shown: boolean; inside: boolean; clear: boolean };
+          status?: { shown: boolean; inside: boolean; clear: boolean };
         }[];
       }>(specimen, measure)) {
         assert.ok(
@@ -974,6 +1024,7 @@ describe("components", { timeout: 60_000 }, () => {
             by <= 0.5,
             `${specimen} under ${profile}: ${name} spills past its entry by ${by}`,
           );
+          if (status === undefined) continue;
           assert.deepEqual(
             status,
             { shown: true, inside: true, clear: true },
@@ -1000,13 +1051,12 @@ describe("components", { timeout: 60_000 }, () => {
       "entry",
       `() => ({ fits: (${ENTRIES})("#fit").map((entry) => {
         const root = entry.shadowRoot;
-        const button = root.querySelector(".entry");
+        const button = root.querySelector(".row-main");
         const box = button.getBoundingClientRect();
-        const gap = parseFloat(getComputedStyle(root.querySelector(".head")).columnGap);
         const part = (selector) => root.querySelector(selector).getBoundingClientRect();
-        const [name, status, meta] = [".name", ".status", ".meta"].map(part);
+        const [name, status, quiet] = [".row-name", ".row-status", ".row-quiet"].map(part);
         const range = document.createRange();
-        range.selectNodeContents(root.querySelector(".name"));
+        range.selectNodeContents(root.querySelector(".row-name"));
         const text = [...range.getClientRects()].reduce((sum, rect) => sum + rect.width, 0);
         const inside = (rect) =>
           rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5 &&
@@ -1015,11 +1065,11 @@ describe("components", { timeout: 60_000 }, () => {
           parent: entry.parentElement.className,
           name: entry.item.name,
           width: box.width,
-          natural: text + gap + status.width,
-          lines: (${LINES})(root.querySelector(".name")),
+          natural: text + status.width,
+          lines: (${LINES})(root.querySelector(".row-name")),
           status: status.width > 0 && status.height > 0,
           overflow: button.scrollWidth - button.clientWidth,
-          outside: [["name", name], ["status", status], ["meta", meta]]
+          outside: [["name", name], ["status", status], ["quiet", { ...quiet.toJSON(), left: name.left }]]
             .filter(([, rect]) => !inside(rect)).map(([which]) => which),
         };
       }) })`,
@@ -1044,68 +1094,123 @@ describe("components", { timeout: 60_000 }, () => {
     }
   });
 
-  test("selected, reflected, frames the entry in the accent color, moving nothing", async () => {
+  const ROW_LOOK = `(entry) => {
+    const root = entry.shadowRoot;
+    const row = root.querySelector(".row");
+    const button = root.querySelector(".row-main");
+    const resolve = (property, value) => {
+      const probe = root.appendChild(document.createElement("span"));
+      probe.style[property] = value;
+      const resolved = getComputedStyle(probe)[property];
+      probe.remove();
+      return resolved;
+    };
+    const accent = resolve("color", "var(--color-accent, var(--magenta))");
+    const over = (surface) => resolve("backgroundColor",
+      "color-mix(in srgb, var(--color-accent, var(--magenta)) var(--tint), " + surface + ")");
+    const surfaces = {
+      [resolve("backgroundColor", "transparent")]: "none",
+      [resolve("backgroundColor", "var(--bg-2)")]: "hover",
+      [over("transparent")]: "tint",
+      [over("var(--bg-2)")]: "tint, hover",
+    };
+    const bar = getComputedStyle(row, "::before");
+    const { left, top, width, height } = row.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
+    const style = getComputedStyle(button);
+    const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    return {
+      attribute: entry.hasAttribute("selected"),
+      property: entry.selected,
+      surface: surfaces[getComputedStyle(row).backgroundColor] ?? getComputedStyle(row).backgroundColor,
+      bar: bar.content === "none" ? null : {
+        accent: bar.backgroundColor === accent,
+        start: parseFloat(bar.insetInlineStart),
+        wide: parseFloat(bar.inlineSize) > 0,
+        whole: Math.abs(parseFloat(bar.blockSize) - box.height) <= 0.5,
+      },
+      focused: root.activeElement === button && button.matches(":focus-visible"),
+      ring: style.outlineStyle === "none" ? null : {
+        drawn: parseFloat(style.outlineWidth) > 0,
+        inside: reach <= 0 && box.left >= left && box.top >= top &&
+          box.right <= left + width && box.bottom <= top + height,
+      },
+    };
+  }`;
+  interface RowLook {
+    attribute: boolean;
+    property: boolean;
+    surface: string;
+    bar: { accent: boolean; start: number; wide: boolean; whole: boolean } | null;
+    focused: boolean;
+    ring: { drawn: boolean; inside: boolean } | null;
+  }
+  const BAR = { accent: true, start: 0, wide: true, whole: true };
+
+  test("selected, reflected, tints the row and draws a bar at its inline start in the accent color, moving nothing; pointing at a row tints it", async () => {
     const page = await browser.open(`${server.origin}/examples/entry.html`);
     try {
-      interface Look {
-        attribute: boolean;
-        property: boolean;
-        border: boolean;
-        shadow: boolean;
-      }
       interface Shown {
-        look: Look;
+        look: RowLook;
         boxes: number[][];
       }
-      const { before, selected, after }: { before: Shown; selected: Shown; after: Look } =
-        await page.evaluate(`(async () => {
+      const read = (selected: boolean): Promise<Shown> =>
+        page.evaluate(`(async () => {
         await customElements.whenDefined("sl-entry");
-        const entry = (${ENTRIES})("#states").find((entry) => !entry.selected && "size" in entry.item);
+        window.shown ??= (${ENTRIES})("#states").find((entry) => !entry.selected && "size" in entry.item);
+        const entry = window.shown;
+        if (${selected}) entry.selected = true;
+        else entry.removeAttribute("selected");
         await entry.updateComplete;
         await document.fonts.ready;
-        const root = entry.shadowRoot;
-        const button = root.querySelector(".entry");
-        const probe = root.appendChild(document.createElement("span"));
-        probe.style.color = "var(--color-accent, var(--magenta))";
-        const accent = getComputedStyle(probe).color;
-        probe.remove();
-        const look = () => {
-          const style = getComputedStyle(button);
-          return {
-            attribute: entry.hasAttribute("selected"),
-            property: entry.selected,
-            border: style.borderTopColor === accent,
-            shadow: style.boxShadow.includes("inset") && style.boxShadow.includes(accent),
-          };
+        entry.scrollIntoView({ block: "center" });
+        const parts = entry.shadowRoot.querySelectorAll(".row, .row-main, .row-main *");
+        return {
+          look: (${ROW_LOOK})(entry),
+          boxes: [...parts].map((part) => {
+            const rect = part.getBoundingClientRect();
+            return [rect.left, rect.top, rect.width, rect.height];
+          }),
         };
-        const boxes = () => [button, ...root.querySelectorAll(".head > *, .meta > *")].map((part) => {
-          const rect = part.getBoundingClientRect();
-          return [rect.left, rect.top, rect.width, rect.height];
-        });
-        const before = { look: look(), boxes: boxes() };
-        entry.selected = true;
-        await entry.updateComplete;
-        const selected = { look: look(), boxes: boxes() };
-        entry.removeAttribute("selected");
-        await entry.updateComplete;
-        return { before, selected, after: look() };
       })()`);
-      const off = { attribute: false, property: false, border: false, shadow: false };
+      const before = await read(false);
+      const selected = await read(true);
+      const after = await read(false);
+      const off = {
+        attribute: false,
+        property: false,
+        surface: "none",
+        bar: null,
+        focused: false,
+        ring: null,
+      };
       assert.deepEqual(before.look, off, "unselected");
       assert.deepEqual(
         selected.look,
-        { attribute: true, property: true, border: true, shadow: true },
+        { ...off, attribute: true, property: true, surface: "tint", bar: BAR },
         "selected",
       );
-      assert.ok(before.boxes.length > 4, "the button and its parts");
+      assert.ok(before.boxes.length > 6, "the row and its parts");
       assert.deepEqual(selected.boxes, before.boxes, "the boxes, selected and not");
-      assert.deepEqual(after, off, "the attribute removed");
+      assert.deepEqual(after.look, off, "the attribute removed");
+
+      const [left, top, width, height] = before.boxes[0];
+      await page.cdp("Input.dispatchMouseEvent", {
+        type: "mouseMoved",
+        x: left + width - 4,
+        y: top + height / 2,
+      });
+      const pointed = await read(false);
+      assert.deepEqual([pointed.look.surface, pointed.look.bar], ["hover", null]);
+      assert.deepEqual(pointed.boxes, before.boxes, "the boxes, pointed at and not");
+      const both = await read(true);
+      assert.deepEqual([both.look.surface, both.look.bar], ["tint, hover", BAR]);
     } finally {
       await page.close();
     }
   });
 
-  test("a selected entry focused by Tab shows its focus ring alone, and its frame once focus leaves", async () => {
+  test("a selected entry focused by Tab shows its focus ring whole, inside the row, its tint and its bar kept", async () => {
     const page = await browser.open(`${server.origin}/examples/entry.html`);
     try {
       await page.cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
@@ -1115,66 +1220,125 @@ describe("components", { timeout: 60_000 }, () => {
       const tab = { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 };
       await page.cdp("Input.dispatchKeyEvent", { type: "keyDown", ...tab });
       await page.cdp("Input.dispatchKeyEvent", { type: "keyUp", ...tab });
-      const look = `(() => {
-        const entry = document.querySelector("#focus sl-entry");
-        const button = entry.shadowRoot.querySelector(".entry");
-        const probe = entry.shadowRoot.appendChild(document.createElement("span"));
-        probe.style.color = "var(--color-accent, var(--magenta))";
-        const accent = getComputedStyle(probe).color;
-        probe.remove();
-        const style = getComputedStyle(button);
-        return {
-          selected: entry.selected,
-          focused: entry.shadowRoot.activeElement === button && button.matches(":focus-visible"),
-          ring: style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0,
-          border: style.borderTopColor === accent,
-          shadow: style.boxShadow.includes("inset"),
-          width: style.borderTopWidth,
-        };
-      })()`;
-      interface Focus {
-        selected: boolean;
-        focused: boolean;
-        ring: boolean;
-        border: boolean;
-        shadow: boolean;
-        width: string;
-      }
-      const focused: Focus = await page.evaluate(look);
+      const look = `(${ROW_LOOK})(document.querySelector("#focus sl-entry"))`;
+      const selected = { attribute: true, property: true, surface: "tint", bar: BAR };
+      const focused: RowLook = await page.evaluate(look);
       assert.deepEqual(
-        { ...focused, width: undefined },
-        {
-          selected: true,
-          focused: true,
-          ring: true,
-          border: false,
-          shadow: false,
-          width: undefined,
-        },
+        focused,
+        { ...selected, focused: true, ring: { drawn: true, inside: true } },
         "focused by Tab",
       );
       await page.evaluate(
-        `(${ENTRIES})("#states").find((entry) => entry.item).shadowRoot.querySelector(".entry").focus()`,
+        `(${ENTRIES})("#states")[0].shadowRoot.querySelector(".row-main").focus()`,
       );
-      const left: Focus = await page.evaluate(look);
-      assert.deepEqual(
-        left,
-        {
-          selected: true,
-          focused: false,
-          ring: false,
-          border: true,
-          shadow: true,
-          width: focused.width,
-        },
-        "focus on another entry",
-      );
+      const left: RowLook = await page.evaluate(look);
+      assert.deepEqual(left, { ...selected, focused: false, ring: null }, "focus on another entry");
     } finally {
       await page.close();
     }
   });
 
-  test("the accent hook marks the active stage, the streaming dot, the selected frame, and progress; the interaction hook the drag-over and the focus ring", async () => {
+  test("the row sheet gives a page's own list the same row, with controls at a row's end and a line beneath, inset as the page sets, in every profile", async () => {
+    interface OwnRow {
+      box: number[];
+      border: string[];
+      main: number[];
+      icon: number[] | null;
+      actions: number[] | null;
+      under: number[] | null;
+      outside: number;
+    }
+    const measure = `() => ({ lists: ["", "0px", "40px"].flatMap((inset) =>
+      [...document.querySelectorAll("#own .own-rows")].map((list) => {
+        list.style.setProperty("--row-inset", inset);
+        const edges = (element) => {
+          if (element === null) return null;
+          const rect = element.getBoundingClientRect();
+          return [rect.left, rect.top, rect.right, rect.bottom];
+        };
+        const within = edges(list);
+        const probe = list.parentElement.appendChild(document.createElement("div"));
+        probe.style.inlineSize = inset || "var(--space-xs)";
+        const wanted = probe.getBoundingClientRect().width;
+        probe.remove();
+        const shown = { inset: wanted, narrow: list.matches(".narrow"), within, rows:
+          [...list.children].map((row) => {
+            const style = getComputedStyle(row);
+            return {
+              box: edges(row),
+              border: ["Top", "Right", "Bottom", "Left"].map((side) => style["border" + side + "Width"]),
+              main: edges(row.querySelector(".row-main > *")),
+              icon: edges(row.querySelector(".row-icon")),
+              actions: edges(row.querySelector(".row-actions > :last-child")),
+              under: edges(row.querySelector(".row-under")),
+              outside: [...row.querySelectorAll("*")].filter((part) => {
+                const rect = part.getBoundingClientRect();
+                return !part.matches(".row-quiet, .row-part") &&
+                  (rect.left < within[0] - 0.5 || rect.right > within[2] + 0.5);
+              }).length + (row.scrollWidth > row.clientWidth ? 1 : 0),
+            };
+          }) };
+        list.style.removeProperty("--row-inset");
+        return shown;
+      })) })`;
+    for (const { profile, lists } of await measureSpecimen<{
+      lists: { inset: number; narrow: boolean; within: number[]; rows: OwnRow[] }[];
+    }>("entry", measure)) {
+      assert.equal(lists.length, 6, `${profile}: wide and narrow, at three insets`);
+      for (const { inset, narrow, within, rows } of lists) {
+        assert.equal(rows.length, 4);
+        for (const [index, row] of rows.entries()) {
+          const where = `${profile}, ${narrow ? "narrow" : "wide"} at ${inset}px, row ${index}`;
+          const near = (a: number, b: number) => Math.abs(a - b) <= 0.5;
+          assert.ok(near(row.box[0], within[0]) && near(row.box[2], within[2]), `${where}: edges`);
+          const above = index === 0 ? within[1] : rows[index - 1].box[3];
+          assert.ok(near(row.box[1], above), `${where}: a gap above it`);
+          assert.deepEqual(row.border, ["0px", "0px", "1px", "0px"], `${where}: its line alone`);
+          assert.ok(near(row.main[0], within[0] + inset), `${where}: starts at ${row.main[0]}`);
+          assert.equal(row.outside, 0, `${where}: parts outside it`);
+          if (row.actions) {
+            assert.ok(near(row.actions[2], within[2] - inset), `${where}: controls at its end`);
+            const beside = row.actions[1] < row.main[3];
+            assert.equal(beside, !narrow, `${where}: controls beside the words where they fit`);
+          }
+          if (row.under) {
+            const last = Math.max(row.main[3], row.actions?.[3] ?? 0);
+            assert.ok(row.under[1] >= last - 0.5, `${where}: the line beneath`);
+          }
+        }
+      }
+    }
+  });
+
+  test("right to left, the row's bar and icon stand at the right and no dot begins a line", async () => {
+    const page = await browser.open(`${server.origin}/examples/entry.html`);
+    try {
+      const shown: { bar: number; icon: number; name: number; clip: string; between: string } =
+        await page.evaluate(`(async () => {
+        await customElements.whenDefined("sl-entry");
+        document.documentElement.dir = "rtl";
+        const entry = document.querySelector("#focus sl-entry");
+        await entry.updateComplete;
+        const root = entry.shadowRoot;
+        const right = (selector) => root.querySelector(selector).getBoundingClientRect().right;
+        const quiet = root.querySelector(".row-quiet");
+        return {
+          bar: parseFloat(getComputedStyle(root.querySelector(".row"), "::before").right),
+          icon: right(".row") - right(".row-icon"),
+          name: right(".row-icon") - right(".row-name"),
+          clip: getComputedStyle(quiet).clipPath,
+          between: getComputedStyle(quiet.firstElementChild).paddingRight,
+        };
+      })()`);
+      assert.equal(shown.bar, 0);
+      assert.ok(shown.icon > 0 && shown.name > 0, JSON.stringify(shown));
+      assert.equal(shown.clip, `inset(0px ${shown.between} 0px 0px)`);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("the accent hook marks the active stage, the streaming dot, the selected row, and progress; the interaction hook the drag-over and the focus ring", async () => {
     const page = await browser.open(`${server.origin}/test/fixtures/components.html`);
     try {
       await page.cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
@@ -1199,7 +1363,7 @@ describe("components", { timeout: 60_000 }, () => {
             { type: "message", id: "m-1", role: "assistant", status: "in_progress",
               content: [{ type: "output_text", text: "Reading" }] },
           ] }),
-          Object.assign(document.createElement("sl-entry"), { item: file("framed"), selected: true }),
+          Object.assign(document.createElement("sl-entry"), { item: file("marked"), selected: true }),
           Object.assign(document.createElement("button"), { id: "focus-start", textContent: "start" }),
           Object.assign(document.createElement("sl-entry"), { item: file("focused"), selected: true }),
           Object.assign(document.createElement("sl-upload-dropzone"), { uploads: [
@@ -1236,11 +1400,11 @@ describe("components", { timeout: 60_000 }, () => {
         const interaction = resolve("color", "var(--color-primary, var(--blue))");
         const tint = resolve(
           "backgroundColor",
-          "color-mix(in srgb, var(--color-accent, var(--magenta)) 12%, transparent)",
+          "color-mix(in srgb, var(--color-accent, var(--magenta)) var(--tint), transparent)",
         );
         const root = (selector) => subtree.querySelector(selector).shadowRoot;
-        const [framed, focused] = [...subtree.querySelectorAll("sl-entry")]
-          .map((entry) => entry.shadowRoot.querySelector(".entry"));
+        const [marked, focused] = [...subtree.querySelectorAll("sl-entry")]
+          .map((entry) => entry.shadowRoot.querySelector(".row-main"));
         const timeline = root("sl-stage-timeline");
         const marker = timeline.querySelector(".active .marker");
         const style = getComputedStyle(marker);
@@ -1260,9 +1424,9 @@ describe("components", { timeout: 60_000 }, () => {
             "the active label": is(getComputedStyle(timeline.querySelector(".active .label")).color),
             "the streaming dot": is(getComputedStyle(
               root("sl-chat-thread").querySelector(".status.in_progress > .dot")).backgroundColor),
-            "the selected frame's border": is(getComputedStyle(framed).borderTopColor),
-            "the selected frame's shadow": getComputedStyle(framed).boxShadow.includes(accent)
-              ? "accent" : getComputedStyle(framed).boxShadow,
+            "the selected row's bar": is(getComputedStyle(marked.parentElement, "::before").backgroundColor),
+            "the selected row's tint": getComputedStyle(marked.parentElement).backgroundColor === tint
+              ? "accent" : getComputedStyle(marked.parentElement).backgroundColor,
             "the upload's progress": is(getComputedStyle(
               root("sl-upload-dropzone").querySelector("progress")).accentColor),
             "the drag-over zone's border": is(getComputedStyle(zone).borderTopColor),
@@ -1277,8 +1441,8 @@ describe("components", { timeout: 60_000 }, () => {
         "the active marker's ring": "accent",
         "the active label": "accent",
         "the streaming dot": "accent",
-        "the selected frame's border": "accent",
-        "the selected frame's shadow": "accent",
+        "the selected row's bar": "accent",
+        "the selected row's tint": "accent",
         "the upload's progress": "accent",
         "the drag-over zone's border": "interaction",
         "the focus ring": "interaction",
@@ -1537,8 +1701,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        140,
-        `${profile}: 68 states twice, the three fits, and the focus state`,
+        144,
+        `${profile}: 70 states twice, the three fits, and the focus state`,
       );
       const wrapped = (narrow: boolean) =>
         shown.filter((thread) => thread.narrow === narrow).flatMap((thread) => thread.wrapped);
@@ -1549,8 +1713,8 @@ describe("components", { timeout: 60_000 }, () => {
       );
       assert.equal(
         shown.filter(({ held }) => held).length,
-        15,
-        `${profile}: the long content, the two streamed, the slotted form, and the 200 items with actions in each form, twice each in the states and at 390px, and the long content once focused`,
+        19,
+        `${profile}: the long content, the two streamed, the slotted form, the two opened by showItem, and the 200 items with actions in each form, twice each in the states and at 390px, and the long content once focused`,
       );
       for (const [
         index,
@@ -1745,8 +1909,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        26,
-        `${profile}: eleven states twice, the three fits, and the focus state`,
+        30,
+        `${profile}: thirteen states twice, the three fits, and the focus state`,
       );
       for (const [index, { narrow, outside, sideways, oneLine }] of shown.entries()) {
         const where = `${profile}, call decisions ${index}${narrow ? " at 390px" : ""}`;
@@ -1926,7 +2090,7 @@ describe("components", { timeout: 60_000 }, () => {
       }>
     >("stage-timeline", measure)) {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
-      assert.equal(shown.length, 17, `${profile}: seven states twice, and the three fits`);
+      assert.equal(shown.length, 19, `${profile}: eight states twice, and the three fits`);
       for (const [index, { narrow, steps, outside, broken, heights, details }] of shown.entries()) {
         const where = `${profile}, timeline ${index}${narrow ? " at 390px" : ""}`;
         assert.equal(steps, 5, `${where}: the stages`);
@@ -2191,14 +2355,14 @@ describe("components", { timeout: 60_000 }, () => {
 
   const SEARCHES = `(section) => [...document.querySelectorAll(section + " sl-search-results")]`;
 
-  test("the search results' specimen renders every state within 390px, their field labels whole, in every profile", async () => {
+  test('the search results\' specimen renders every state within 390px, "in name" whole and directly after its name, in every profile', async () => {
     const measure = `() => {
       const list = document.querySelector(".narrow .states");
       const lines = ${LINES};
       const shown = (${SEARCHES})("main").map((results) => {
         const root = results.shadowRoot;
         const box = results.getBoundingClientRect();
-        const parts = [...root.querySelectorAll(".status, ul, li, button, .head, .name, .field, .snippet, mark")];
+        const parts = [...root.querySelectorAll(".status, ul, li, button, .row-icon, .row-name, .row-status, .row-part, mark")];
         return {
           narrow: results.closest(".narrow") !== null,
           fit: results.closest("#fit") !== null,
@@ -2209,17 +2373,14 @@ describe("components", { timeout: 60_000 }, () => {
               return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
             })
             .map((part) => part.localName + "." + part.className),
-          broken: [...root.querySelectorAll(".field")]
+          broken: [...root.querySelectorAll(".row-status")]
             .filter((part) => lines(part) > 1)
             .map((part) => part.textContent),
-          beside: [...root.querySelectorAll(".match")]
-            .filter((button) => button.querySelector(".name").textContent.length < 24)
-            .map((button) => {
-              const name = button.querySelector(".name").getBoundingClientRect();
-              const field = button.querySelector(".field").getBoundingClientRect();
-              const head = button.querySelector(".head").getBoundingClientRect();
-              return Math.abs(name.bottom - field.bottom) < 3 && Math.abs(field.right - head.right) < 1;
-            }),
+          beside: [...root.querySelectorAll(".row-status")].map((field) => {
+            const name = [...field.parentElement.querySelector(".row-name").getClientRects()].at(-1);
+            const { left, bottom } = field.getBoundingClientRect();
+            return Math.abs(name.bottom - bottom) < 4 && left > name.right && left - name.right < 16;
+          }),
         };
       });
       return { overflow: list.scrollWidth - list.clientWidth, shown };
@@ -2237,21 +2398,21 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        26,
-        `${profile}: eleven states twice, the three fits, and the focus state`,
+        30,
+        `${profile}: thirteen states twice, the three fits, and the focus state`,
       );
       for (const [index, { narrow, fit, status, outside, broken, beside }] of shown.entries()) {
         const where = `${profile}, results ${index}${narrow ? " at 390px" : ""}`;
         assert.ok(status, `${where}: a status line`);
         assert.deepEqual(outside, [], `${where}: parts outside the results`);
-        assert.deepEqual(broken, [], `${where}: a field label broken across lines`);
+        assert.deepEqual(broken, [], `${where}: "in name" broken across lines`);
         if (!narrow && !fit) {
-          assert.ok(beside.every(Boolean), `${where}: a short name's field label off its line`);
+          assert.ok(beside.every(Boolean), `${where}: "in name" away from its name`);
         }
       }
       assert.ok(
         shown.some(({ narrow, fit, beside }) => !narrow && !fit && beside.length > 0),
-        `${profile}: a short name at full width`,
+        `${profile}: a match in a name at full width`,
       );
     }
   });
@@ -2269,14 +2430,14 @@ describe("components", { timeout: 60_000 }, () => {
           const box = results.getBoundingClientRect();
           return {
             parent: results.parentElement.className,
-            matches: root.querySelectorAll(".match").length,
-            oneLine: [...root.querySelectorAll(".match")].every((button) => {
-              const name = button.querySelector(".name").getBoundingClientRect();
-              const field = button.querySelector(".field").getBoundingClientRect();
-              const snippet = button.querySelector(".snippet");
-              return Math.abs(name.bottom - field.bottom) < 3 && (!snippet || lines(snippet) === 1);
+            matches: root.querySelectorAll(".row-main").length,
+            oneLine: [...root.querySelectorAll(".row-main")].every((button) => {
+              const name = button.querySelector(".row-name").getBoundingClientRect();
+              const field = button.querySelector(".row-status")?.getBoundingClientRect();
+              const snippet = button.querySelector(".row-part");
+              return (!field || Math.abs(name.bottom - field.bottom) < 4) && (!snippet || lines(snippet) === 1);
             }),
-            outside: [...root.querySelectorAll(".status, button, .name, .field, .snippet")].filter((part) => {
+            outside: [...root.querySelectorAll(".status, button, .row-name, .row-status, .row-part")].filter((part) => {
               const rect = part.getBoundingClientRect();
               return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
             }).length,
@@ -2311,7 +2472,7 @@ describe("components", { timeout: 60_000 }, () => {
       ["pagination", pagination],
       ["controls", pagination.shadowRoot.querySelector(".pagination")],
       ...[...root.querySelectorAll("sl-entry")].flatMap((entry) =>
-        ["button", ".name", ".status", ".meta", ".size", ".clock"].map((selector) => [
+        ["button", ".row-icon", ".row-name", ".row-status", ".size", ".type", "time"].map((selector) => [
           entry.item.name + " " + selector,
           entry.shadowRoot.querySelector(selector),
         ]),
@@ -2320,7 +2481,7 @@ describe("components", { timeout: 60_000 }, () => {
     return parts.filter(([, element]) => element !== null);
   }`;
 
-  test("the document list's specimen renders every state within 390px, its sizes and clocks whole, in every profile", async () => {
+  test("the document list's specimen renders every state within 390px, its sizes and dates whole, its rows from edge to edge, in every profile", async () => {
     const measure = `() => {
       const list = document.querySelector(".narrow .states");
       const lines = ${LINES};
@@ -2339,17 +2500,24 @@ describe("components", { timeout: 60_000 }, () => {
             .map(([name]) => name),
           spills: entries.flatMap((entry) => {
             const button = entry.shadowRoot.querySelector("button").getBoundingClientRect();
-            return [".name", ".status", ".meta"]
-              .filter((selector) => outside(entry.shadowRoot.querySelector(selector).getBoundingClientRect(), button))
-              .map((selector) => entry.item.name + " " + selector);
+            return [...entry.shadowRoot.querySelectorAll(".row-name, .row-status, .row-part")]
+              .filter((part) => outside(part.getBoundingClientRect(), button))
+              .map((part) => entry.item.name + " " + part.className);
           }),
           broken: entries.flatMap((entry) =>
-            [".size", ".clock"]
+            [".size", "time"]
               .map((selector) => entry.shadowRoot.querySelector(selector))
               .filter((part) => part !== null && lines(part) > 1)
               .map((part) => part.textContent),
           ),
-          starts: [...new Set(entries.map((entry) => Math.round(entry.getBoundingClientRect().left)))],
+          starts: [...new Set(entries.map((entry) =>
+            Math.round(entry.shadowRoot.querySelector(".row-icon").getBoundingClientRect().left)))],
+          edges: entries.every((entry) => {
+            const rect = entry.getBoundingClientRect();
+            const region = root.querySelector("sl-pagination").shadowRoot.querySelector(".page");
+            return Math.abs(rect.left - box.left) <= 0.5 &&
+              Math.abs(rect.width - region.clientWidth) <= 0.5;
+          }),
           edge: Math.round(
             root.querySelector("sl-pagination").shadowRoot.querySelector(".page-size").getBoundingClientRect().left,
           ),
@@ -2366,29 +2534,31 @@ describe("components", { timeout: 60_000 }, () => {
         spills: string[];
         broken: string[];
         starts: number[];
+        edges: boolean;
         edge: number;
       }>
     >("document-list", measure)) {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        22,
-        `${profile}: nine states twice, the three fits, and the focus state`,
+        26,
+        `${profile}: eleven states twice, the three fits, and the focus state`,
       );
       for (const [
         index,
-        { narrow, status, paginations, outside, spills, broken, starts, edge },
+        { narrow, status, paginations, outside, spills, broken, starts, edges, edge },
       ] of shown.entries()) {
         const where = `${profile}, list ${index}${narrow ? " at 390px" : ""}`;
         assert.ok(status, `${where}: a status line`);
         assert.equal(paginations, 1, `${where}: one pagination`);
         assert.deepEqual(outside, [], `${where}: parts outside the list`);
         assert.deepEqual(spills, [], `${where}: parts outside their entry`);
-        assert.deepEqual(broken, [], `${where}: a size or a clock broken across lines`);
+        assert.deepEqual(broken, [], `${where}: a size or a date broken across lines`);
         assert.ok(
           starts.every((start) => start === edge),
-          `${where}: entries start at ${starts}, the pagination's controls at ${edge}`,
+          `${where}: rows' content starts at ${starts}, the pagination's controls at ${edge}`,
         );
+        assert.ok(edges, `${where}: a row short of the list's edges`);
       }
       assert.ok(
         shown.some(({ starts }) => starts.length > 0),
@@ -2414,10 +2584,10 @@ describe("components", { timeout: 60_000 }, () => {
           const controls = element.shadowRoot.querySelector("sl-pagination").shadowRoot;
           return {
             parent: element.parentElement.className,
-            head: Math.abs(rect(entry, ".name").bottom - rect(entry, ".status").bottom) < 3,
+            head: Math.abs(rect(entry, ".row-name").bottom - rect(entry, ".row-status").bottom) < 4,
             meta:
-              rect(entry, ".meta").height <=
-              Math.max(...[...entry.querySelector(".meta").children].map((part) => part.getBoundingClientRect().height)) + 0.5,
+              rect(entry, ".row-quiet").height <=
+              Math.max(...[...entry.querySelector(".row-quiet").children].map((part) => part.getBoundingClientRect().height)) + 0.5,
             controls: Math.abs(rect(controls, "select").top - rect(controls, ".page-step:last-child").top) < 8,
             entries: element.shadowRoot.querySelectorAll("sl-entry").length,
             outside: parts(element).filter(([, part]) => {
@@ -2440,7 +2610,7 @@ describe("components", { timeout: 60_000 }, () => {
         const where = `${parent} under ${profile}`;
         assert.equal(entries, 1, `${where}: the one short document`);
         assert.ok(head, `${where}: the name and its status wrap`);
-        assert.ok(meta, `${where}: the meta wraps`);
+        assert.ok(meta, `${where}: the quiet line wraps`);
         assert.ok(controls, `${where}: the controls wrap`);
         assert.equal(outside, 0, `${where}: parts outside the list`);
         assert.ok(

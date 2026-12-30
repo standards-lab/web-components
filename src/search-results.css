@@ -1,9 +1,9 @@
 /*
  * The search results' shadow-root sheet: a flex column of the utilities' status line over the
- * bare list of matches, the one region that scrolls when the host is held, each a button of the
- * name and field, on the utilities' head row, over the snippet.
- * Unlayered, above the foundation's reset, elements, and utilities sheets; it reads only the
- * baseline tokens.
+ * bare list of matches, the one region that scrolls when the host is held, each match the row
+ * sheet's row, edge to edge. It reads --row-inset, the rows' inline inset, for the status line too.
+ * Unlayered, above the foundation's reset, elements, and utilities sheets, and the row's; it reads
+ * only the baseline tokens.
  * See docs/layout.md
  */
 
@@ -14,7 +14,7 @@
 }
 .status {
   margin: 0;
-  padding-inline: var(--focus-reach);
+  padding-inline: var(--row-inset, var(--space-xs));
   font-family: var(--font-ui);
   overflow-wrap: anywhere;
 }
@@ -26,29 +26,7 @@
 }
 .matches {
   flex: 1 1 auto;
-  display: grid;
-  gap: var(--space-2xs);
   min-block-size: 0;
   margin: var(--space-xs) 0 0;
   overflow: auto;
-  padding: var(--focus-reach);
-  scroll-padding: var(--focus-reach);
-}
-.match {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3xs);
-  inline-size: 100%;
-  padding-block: var(--space-2xs);
-  text-align: start;
-}
-.name {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.field {
-  font-family: var(--font-ui);
-}
-.snippet {
-  overflow-wrap: anywhere;
 }

@@ -296,6 +296,107 @@ describe("call decisions", { timeout: 60_000 }, () => {
     assert.deepEqual(fit.sideways, [], "parts that scroll sideways");
   });
 
+  const warning =
+    "May act outside Archive/Harbor works/Northern quay/Crane repairs/Inspection reports of the second crane";
+
+  test("a call's warning shows whole in a filled tag beside its tool, its frame in the danger color, and is part of its accessible name; none, blank, or not text marks nothing", async () => {
+    await mount({
+      calls: [
+        { ...fetched, warning: "Acts outside notes/drafts", conditions: ["Network on"] },
+        shell,
+        { ...search, warning: "  " },
+        { ...search, id: "call_4", warning: "" },
+        { ...search, id: "call_5", warning: { text: "Acts" } },
+        { ...search, id: "call_6", warning: null },
+      ],
+    });
+    const marks: {
+      tag: string | null;
+      beside: boolean | null;
+      border: string;
+      shadow: string;
+      fill: string | null;
+      ink: string | null;
+    }[] = await page.evaluate(`(() => {
+      const root = document.querySelector("sl-call-decisions").shadowRoot;
+      return [...root.querySelectorAll("li")].map((li) => {
+        const tag = li.querySelector(".warning");
+        const tool = li.querySelector(".tool").getBoundingClientRect();
+        const box = tag?.getBoundingClientRect();
+        const frame = getComputedStyle(li.querySelector("fieldset"));
+        return {
+          tag: tag?.textContent ?? null,
+          beside: box ? box.left >= tool.right && box.top < tool.bottom && box.bottom > tool.top : null,
+          border: frame.borderTopColor,
+          shadow: frame.boxShadow,
+          fill: tag && getComputedStyle(tag).backgroundColor,
+          ink: tag && getComputedStyle(tag).color,
+        };
+      });
+    })()`);
+    const { danger, ground, border }: Record<string, string> = await page.evaluate(`(() => {
+      const resolve = (value) => {
+        const probe = document.body.appendChild(document.createElement("span"));
+        probe.style.color = value;
+        const resolved = getComputedStyle(probe).color;
+        probe.remove();
+        return resolved;
+      };
+      return {
+        danger: resolve("var(--color-danger, var(--red))"),
+        ground: resolve("var(--bg)"),
+        border: resolve("var(--border)"),
+      };
+    })()`);
+    const [marked, ...plain] = marks;
+    assert.ok(marked.shadow.startsWith(danger), `the frame is heavier: ${marked.shadow}`);
+    assert.deepEqual(
+      { ...marked, shadow: null },
+      {
+        tag: "Acts outside notes/drafts",
+        beside: true,
+        border: danger,
+        shadow: null,
+        fill: danger,
+        ink: ground,
+      },
+    );
+    for (const [index, mark] of plain.entries()) {
+      assert.deepEqual(
+        mark,
+        { tag: null, beside: null, border, shadow: "none", fill: null, ink: null },
+        `call ${index + 1}`,
+      );
+    }
+    const { nodes }: { nodes: AXNode[] } = await page.cdp("Accessibility.getFullAXTree", {});
+    const groups = nodes
+      .filter((node) => !node.ignored && node.role?.value === "group")
+      .map((node) => node.name?.value);
+    assert.deepEqual(groups.slice(0, 3), [
+      "fetch_url Acts outside notes/drafts Network on Sub-agent Tape survey",
+      "shell",
+      "search_documents",
+    ]);
+  });
+
+  test("a warning set on a shown call marks it in place, keeping the focused choice", async () => {
+    await mount({ calls: [search] });
+    const kept: boolean[] = await page.evaluate(`(async () => {
+      const element = document.querySelector("sl-call-decisions");
+      const root = element.shadowRoot;
+      const once = root.querySelector("input.once");
+      once.focus();
+      const states = [];
+      for (const warning of ["Acts outside notes", undefined]) {
+        element.calls = [{ ...${JSON.stringify(search)}, warning }];
+        await element.updateComplete;
+        states.push(root.activeElement === once && Boolean(root.querySelector(".warning")) === Boolean(warning));
+      }
+      return states;
+    })()`);
+    assert.deepEqual(kept, [true, true]);
+  });
+
   const lines = (
     calls: Record<string, unknown>[],
     width = 390,
@@ -342,7 +443,7 @@ describe("call decisions", { timeout: 60_000 }, () => {
       };
       return {
         host: bounds.width,
-        parts: [...root.querySelectorAll(".tool, .option > span")].map(split),
+        parts: [...root.querySelectorAll(".tool, .warning, .option > span")].map(split),
         outside: [...root.querySelectorAll("*")].filter((part) => {
           const r = part.getBoundingClientRect();
           return r.width > 0 && (r.left < bounds.left - 0.5 || r.right > bounds.right + 0.5);
@@ -384,6 +485,35 @@ describe("call decisions", { timeout: 60_000 }, () => {
       new RegExp(`^${tool}\\b`),
       "the group's name is the tool",
     );
+  });
+
+  test("at every width a warning shows whole, breaking after a slash or between words, and a word longer than the line breaks inside", async () => {
+    const tool = "fetch_release_changelog_and_compare_with_previous_tag";
+    for (const width of [1280, 600, 390, 345, 300]) {
+      for (const call of [
+        { ...fetched, warning },
+        { ...fetched, tool, warning },
+      ]) {
+        const fit = await lines([call], width);
+        const tag = fit.parts[1]!;
+        assert.equal(tag.text, warning);
+        assert.equal(tag.lines.join(""), warning);
+        assert.ok(width > 400 || tag.lines.length > 1, `at ${width}px, it wraps`);
+        for (const line of tag.lines.slice(0, -1)) {
+          assert.match(line, /[/ ]$/, `at ${width}px: ${JSON.stringify(tag.lines)}`);
+        }
+        assert.deepEqual(fit.outside, [], `at ${width}px, parts outside the element`);
+        assert.deepEqual(fit.sideways, [], `at ${width}px, parts that scroll sideways`);
+      }
+    }
+    const path = "Writes/minutes.2026/crane.repairs/inspection/annexes/schedules";
+    const spaceless = (await lines([{ ...fetched, warning: path }], 300)).parts[1]!.lines;
+    assert.ok(spaceless.length > 1, "a path with no space wraps");
+    for (const line of spaceless.slice(0, -1)) assert.match(line, /\/$/, JSON.stringify(spaceless));
+    const long = await lines([{ ...fetched, warning: "a".repeat(300) }]);
+    assert.ok(long.parts[1]!.lines.length > 1, "a word longer than the line breaks inside");
+    assert.deepEqual(long.outside, []);
+    assert.deepEqual(long.sideways, []);
   });
 
   test("at 390px, a short tool name stays on one line, and a 300-character name without a separator breaks inside rather than scroll sideways", async () => {

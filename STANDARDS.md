@@ -68,6 +68,7 @@ The architecture pages that apply, in the architecture repository:
   reasoning; each export carries a one-line doc comment. A shared sheet's CSS custom properties,
   classes, and layers are its exports, and each carries its comment; a component's shadow-root
   sheet exports only the custom properties its header names, and its classes are internal.
+  `row.css`, which components adopt and apps link, is a shared sheet.
 - Sources use `.ts` relative specifiers, which tsc rewrites.
 - The browser tier tests `dist/`, and no server transforms what it serves.
 - Tests are TypeScript run under Node's type stripping, erasable syntax only, type-checked by

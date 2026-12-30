@@ -4,6 +4,78 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.0] - 2026-12-30
+
+This minor release gives every list one row, which a page can use for its own lists too. A call that
+waits on a decision can carry a warning, the chat thread can open at any of its items, the composer
+takes the focus, and a stage can be partly done. Lists look different, so read "Changed" before
+taking it.
+
+### Added
+
+- `row.css` gives a page's own lists the row that `sl-entry`, `sl-document-list`, and
+  `sl-search-results` show, by documented classes, with places for controls at a row's end and for a
+  line beneath.
+  [The row](https://github.com/standards-lab/web-components/blob/main/docs/components.md#the-row)
+  shows the markup.
+- `--row-inset`, set on a list or an ancestor, is the inline space between a row's edge and what it
+  holds, so rows line up with the page around them. In `sl-document-list` it moves the summary, the
+  status line, and the controls too, and in `sl-search-results` the status line.
+- A file in `sl-entry` and a document in `sl-document-list` take `type_label`, words shown in place
+  of the content type, and `details`, a list of short texts shown before the date. A directory takes
+  `details` too.
+- A match in `sl-search-results` takes `content_type`, which chooses its icon. Without it, the icon
+  is a plain file's.
+- `content-icon.js` exports `contentIcon(contentType)`, the icon a file's row shows.
+- `sl-pagination` takes `--pagination-inset`, the inline inset of its summary, `before` slot, and
+  controls, and `--pagination-reach`, the room around its children for their focus rings.
+- A call in `sl-call-decisions` may carry `warning`, a short text in the host's own words. The
+  call's frame is then in the danger color, and a filled tag beside the tool's name shows the text
+  whole, breaking after a slash, between words, and after a hyphen. The warning is part of the
+  call's accessible name. A blank one, or none, shows the call as before.
+- `sl-chat-thread` has `showItem(index)`, which opens a held thread at the item at that place in
+  `items` instead of at its end. Called directly after `items` is set, it brings the item's start to
+  the top of the thread's frame, or as near it as the end allows. It answers whether it did: false
+  for an item that isn't there or isn't shown, or a thread not held to a height.
+- `sl-composer`'s `focus()` puts the cursor in its field, also before the first render, and takes
+  the browser's focus options. Before, it did nothing.
+- `sl-stage-timeline` has the state `incomplete`, for a stage that ended with only part of its work
+  done: orange, a dash as its marker, and "Incomplete" as its label. It shows its `completedAt`,
+  duration, attempt, note, and `reason`, and isn't the current step.
+
+### Changed
+
+- **`sl-entry`, `sl-document-list`, and `sl-search-results` look different.** An entry or a match
+  has an icon and no frame: a thin line ends it, from edge to edge, with no gap to the next. Its
+  name is in regular weight and in the body font, and its status stands directly after the name with
+  a dot before it. A selected entry has a tint and a bar at its start in place of the accent frame,
+  and its focus ring is inside it. Check a layout that relied on the frames or on the space between
+  them, and remove any gap a page sets between its own entries.
+- **A match in the content no longer says "in content"**, on the screen or in its button's name. A
+  match in the name says "in name" directly after it. A test that finds a match by "in content" must
+  change.
+- **An entry shows no time of day**, only its date, on the screen and in its button's name. The
+  whole time is in the `time` element's `datetime`. A test that finds an entry by its time must
+  change.
+- **A page with an import map must map** `file-16`, `file-directory-16`, `image-16`, `table-16`,
+  `unmute-16`, and `video-16`, each under `@standards-lab/web-icons/octicon/`, or `entry.js`,
+  `document-list.js`, and `search-results.js` don't load. The last needs all but
+  `file-directory-16`. web-icons 0.1.0, the peer already required, has them. A map that lists lit's
+  modules one by one also adds `lit/directives/unsafe-html.js`.
+- A page that puts entries in its own `sl-pagination` sets `--pagination-inset: var(--space-xs)` and
+  `--pagination-reach: 0px` on it, so the entries' lines reach its edges and its summary and controls
+  line up with their content.
+- **A page that already calls `focus()` on `sl-composer`** now moves the focus to its field. Before,
+  the call did nothing.
+- `StageState` has a fifth member, `"incomplete"`. TypeScript that covers the type exhaustively, a
+  `Record<StageState, …>` or a `switch` with a `never` default, must add it. A page that sets none of
+  its stages to it needs nothing else.
+- The package takes marked 18.4.5, which reads some Markdown more closely to GitHub's rules, so a
+  few sources render differently. A bare URL's link leaves out an unmatched `]` at its end; a bare
+  URL with an underscore in either of its host's last two segments stays text; a table takes tabs in
+  its delimiter row and ends at a line that holds only an HTML tag; a task item takes a tab between
+  its brackets; and a fenced code block in a list item keeps its leading tabs.
+
 ## [0.16.0] - 2026-12-15
 
 This minor release lets the artifact viewer show a page that the host made from a file, such as a
@@ -572,6 +644,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.17.0]: https://github.com/standards-lab/web-components/releases/tag/v0.17.0
 [0.16.0]: https://github.com/standards-lab/web-components/releases/tag/v0.16.0
 [0.15.0]: https://github.com/standards-lab/web-components/releases/tag/v0.15.0
 [0.14.0]: https://github.com/standards-lab/web-components/releases/tag/v0.14.0

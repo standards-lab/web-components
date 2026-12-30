@@ -1,57 +1,10 @@
 /*
- * The entry's shadow-root sheet: the button's head of the name and status on the utilities' head
- * row, its meta line, the status tones, and the selected frame.
- * Unlayered, above the foundation's reset, elements, and utilities sheets; it reads only the
- * baseline tokens.
+ * The entry's shadow-root sheet: a block host. The row sheet, row.css, which the entry adopts
+ * before this one, draws the rest, and reads --row-inset.
+ * Unlayered, above the foundation's reset, elements, and utilities sheets, and the row's.
  * See docs/layout.md
  */
 
 :host {
   display: block;
-}
-.entry {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: baseline;
-  gap: var(--space-3xs) var(--space-xs);
-  inline-size: 100%;
-  margin-block: var(--space-3xs);
-  text-align: start;
-}
-:host([selected]) .entry:not(:focus-visible) {
-  border-color: var(--color-accent, var(--magenta));
-  box-shadow: inset 0 0 0 var(--line-s) var(--color-accent, var(--magenta));
-}
-.name {
-  font-size: var(--text-m);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-:host([status-tone="active"]) .status {
-  color: var(--color-accent, var(--magenta));
-}
-:host([status-tone="complete"]) .status {
-  color: var(--green);
-}
-:host([status-tone="incomplete"]) .status {
-  color: var(--orange);
-}
-:host([status-tone="failed"]) .status {
-  color: var(--red);
-}
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-3xs) var(--space-xs);
-  min-inline-size: 0;
-}
-.type {
-  min-inline-size: 0;
-  overflow-wrap: break-word;
-}
-time {
-  min-inline-size: 0;
-  overflow-wrap: break-word;
 }

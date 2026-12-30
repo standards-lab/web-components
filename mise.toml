@@ -4,20 +4,20 @@
 task.run_auto_install = false
 
 [tools]
-"github:standards-lab/claude-plugins" = { version = "0.27.0", version_prefix = "marathon/v" }
+"github:standards-lab/claude-plugins" = { version = "0.29.0", version_prefix = "marathon/v" }
 actionlint = "1.7.12"
-node = "26.15.0"
-pnpm = "12.29.0"
+node = "26.15.1"
+pnpm = "12.31.0"
 shellcheck = "0.12.0"
 "github:microsoft/typescript-go" = { version = "7.0.2", version_prefix = "typescript/v", bin_path = "package/lib" }
 
 [tools."http:chrome-headless-shell"]
-version = "159.0.8154.107"
+version = "159.0.8154.112"
 version_list_url = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json"
 version_json_path = ".channels.Stable.version"
 
 [tools."http:chrome-headless-shell".platforms]
-linux-x64 = { url = "https://storage.googleapis.com/chrome-for-testing-public/{{ version }}/linux64/chrome-headless-shell-linux64.zip", checksum = "sha256:1d9dc38e80e56bf5e2924cb884b0a28323657c10def0a600649c95b48a245fad", size = "131925368" }
+linux-x64 = { url = "https://storage.googleapis.com/chrome-for-testing-public/{{ version }}/linux64/chrome-headless-shell-linux64.zip", checksum = "sha256:698e182d4e1144476a76e1453057a7cd8b4a5532270ff8813942df620b02a802", size = "131970436" }
 
 [tasks.build]
 description = "Build src/ into dist/: tsc's emit, with the .css beside it"

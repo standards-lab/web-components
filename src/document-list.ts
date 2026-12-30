@@ -29,10 +29,12 @@ export type DocumentListState = "loading" | "error" | "ready";
 
 /**
  * A document as the list shows it: its id, name, content type, and size in bytes, as its upload
- * declared them; when it was accepted, an RFC 3339 string; a status, the state of the run its
- * upload started; and, optionally, the status's tone, the hue its entry shows it in, muted when
- * absent or null. An API's document fits it with its run's status, and the tone the app reads from
- * it, set beside it; its other fields, the run's id among them, the list ignores.
+ * declared them; when it was accepted, an RFC 3339 string; and a status, the state of the run its
+ * upload started. Optionally, the status's tone, the hue its entry shows it in, muted when absent
+ * or null; `type_label`, words shown in place of the content type; and `details`, short texts shown
+ * before the date, a blank one of either showing nothing. An API's document fits it with its run's
+ * status, and the tone the app reads from it, set beside it; its other fields, the run's id among
+ * them, the list ignores.
  */
 export interface DocumentItem {
   id: string;
@@ -42,14 +44,16 @@ export interface DocumentItem {
   created_at: string;
   status: string;
   status_tone?: StatusTone | null;
+  type_label?: string | null;
+  details?: readonly string[] | null;
 }
 
 const entryItems = new WeakMap<DocumentItem, FileItem>();
 function entryItem(item: DocumentItem): FileItem {
   let file = entryItems.get(item);
   if (file === undefined) {
-    const { id, name, content_type, size, created_at, status } = item;
-    file = { id, name, content_type, size, status, updated_at: created_at };
+    const { created_at, id, name, content_type, size, status, type_label, details } = item;
+    file = { id, name, content_type, size, status, type_label, details, updated_at: created_at };
     entryItems.set(item, file);
   }
   return file;
@@ -72,6 +76,10 @@ function entryItem(item: DocumentItem): FileItem {
  * pagination's `before` slot, a line tall even when blank, for the same reason. While loading,
  * documents already given stay listed, marked busy, so a page change doesn't empty and refill the
  * list; an error lists none.
+ *
+ * The rows run from edge to edge of the list, and the summary, the status line, and the controls
+ * start and end where the rows' content does, at `--row-inset`, which a page sets on the list or an
+ * ancestor to line them all up with itself.
  *
  * Held to a height, by a size on the host or a sized flex or grid parent, the entries scroll
  * inside the pagination while its summary, the status line, and its controls stay in view;
