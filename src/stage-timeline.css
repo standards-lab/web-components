@@ -62,7 +62,11 @@
 }
 .active .marker {
   border-color: var(--color-accent, var(--magenta));
-  background-color: color-mix(in srgb, var(--color-accent, var(--magenta)) 12%, transparent);
+  background-color: color-mix(
+    in srgb,
+    var(--color-accent, var(--magenta)) var(--tint),
+    transparent
+  );
   color: var(--color-accent, var(--magenta));
   font-weight: 600;
 }

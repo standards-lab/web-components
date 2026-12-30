@@ -13,8 +13,9 @@ layout each one promises.
   `glyph-button.css` (the drawer's Close and the chat thread's glyph actions), `dialog.css` (the
   drawer's header row), `motion.css` (the drawer's slide, the dropzone's drag-over change, the chat
   thread's pulse, and the stage timeline's ring), and `meta.css` and `structure.css` (the settings'
-  preview card). A component that draws rows adopts `row.css` after those. Its own sheet is unlayered, so it sits above all of them, and it gives a native
-  control no look of its own beyond its layout.
+  preview card). A component that draws rows adopts `row.css` after those. Its own sheet is
+  unlayered, so it sits above all of them, and it gives a native control no look of its own beyond
+  its layout.
 - A sheet reads only the foundation's baseline tokens, which a shadow root inherits from the page's
   entry. A component in progress takes `--color-accent`, the foundation's hook for what is current
   or in progress, falling back to `--magenta`; an interaction takes `--color-primary`, falling
@@ -294,10 +295,9 @@ layout each one promises.
 ## Call decisions
 
 - Each call is a native fieldset, which takes the elements sheet's frame, and its legend, the tool,
-  sits on the frame's top border. The conditions' row and the owner are
-  the first lines inside the frame, in that order. The calls stack in a grid of one
-  `minmax(0, 1fr)` column, as the fieldset's own parts do, so a long line wraps to the frame rather
-  than widen it.
+  sits on the frame's top border. The conditions' row and the owner are the first lines inside the
+  frame, in that order. The calls stack in a grid of one `minmax(0, 1fr)` column, as the fieldset's
+  own parts do, so a long line wraps to the frame rather than widen it.
 - A warned call's frame takes the danger color, and an inset shadow a line wide makes it heavier
   without moving anything. Its legend floats, which takes it off the border, so the frame is unbroken
   around the tool and the warning's tag however many lines the tag takes. The two are a flex row that

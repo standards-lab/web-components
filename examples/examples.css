@@ -64,7 +64,7 @@
     --pagination-reach: 0px;
   }
 
-  /* The page's own rows, after the narrow copy's step from them. */
+  /* The narrow copy of the page's own rows, a step below the first. */
   .own-rows + .own-rows {
     margin-block-start: var(--space-l);
   }

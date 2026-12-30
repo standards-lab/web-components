@@ -125,15 +125,13 @@ function optionOf(call: PendingCall, choice: Choice): Option | undefined {
   return filled(call.always) ? "always" : undefined;
 }
 
-function breakable(text: string) {
-  const parts = text.split(/(?<=[_.-])/);
-  return parts.map((part, i) => (i === 0 ? part : html`<wbr aria-hidden="true" />${part}`));
-}
+const IN_NAME = /(?<=[_.-])/;
 
-function warningWords(text: string) {
-  return text
-    .split(/(?<=\/)(?=[^\s/])/)
-    .map((part, i) => (i === 0 ? part : html`<wbr aria-hidden="true" />${part}`));
+const IN_PATH = /(?<=\/)(?=[^\s/])/;
+
+function breakable(text: string, at: RegExp) {
+  const parts = text.split(at);
+  return parts.map((part, i) => (i === 0 ? part : html`<wbr aria-hidden="true" />${part}`));
 }
 
 function pretty(text: string): string {
@@ -218,7 +216,7 @@ export class CallDecisions extends LitElement {
         .checked=${live(chosen === option)}
         @change=${() => this.#choose(call.id, choice)}
       />
-      <span>${breakable(label ?? "")}</span>
+      <span>${breakable(label ?? "", IN_NAME)}</span>
     </label>`;
   }
 
@@ -236,11 +234,11 @@ export class CallDecisions extends LitElement {
         aria-labelledby="${group}-tool ${group}-warning ${group}-conditions ${group}-owner"
       >
         <legend>
-          <code class="tool" id="${group}-tool">${breakable(call.tool)}</code>
+          <code class="tool" id="${group}-tool">${breakable(call.tool, IN_NAME)}</code>
           ${
             warned
               ? html`<strong class="warning" id="${group}-warning"
-                  >${warningWords(call.warning!)}</strong
+                  >${breakable(call.warning!, IN_PATH)}</strong
                 >`
               : nothing
           }
