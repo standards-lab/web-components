@@ -320,6 +320,7 @@ const focusedStates: Record<string, DescribedState[]> = {
   ],
   "call-decisions": focused("call-decisions", [
     ["conditions", "the call decisions' conditions", "A call with a condition"],
+    ["warning", "the call decisions' warnings", "A call with a warning"],
   ]),
 };
 

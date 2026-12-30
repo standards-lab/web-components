@@ -546,30 +546,33 @@ without `preview` nothing changes.
   The module exports `Command` and its events' detail types. It imports the `command-palette-16`,
   `paperclip-16`, and `x-16` icons, so its page maps all three.
 - `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a person's decision for.
-  Each call is a group named by its tool. Its optional `conditions`, short labels such as "Network
-  on", follow in order as chips in a row that wraps between them. Each chip stays on one line and
-  is cut with an ellipsis, its whole text in its title, only when wider than the call; a call with
-  no conditions shows no chip and reserves no room. An optional owner label, such as a sub-agent's
-  name, follows on its own line, apart from the chips, then an optional summary above the
-  arguments, such as the description a model wrote for the person approving. Arguments that are
-  valid JSON show formatted from their own tokens by the foundation's `format.js`, and any other
-  text shows as it is. Each call takes one choice from a radio group of Allow once, Always allow,
-  and Deny. Always allow is offered only when the host gives the call an `always` label, which
-  becomes the option's text, such as "Always allow run_command"; Deny opens a note field. The
-  element holds no choice: the host sets `choices`, a map from each call's id to its `Choice`,
-  `{decision?, always, note}`. Each change dispatches `choose` with the call's id and its choice as
-  it now stands, and the controls keep showing the host's choices until the host sets the change.
-  Under the calls, a polite status counts the chosen calls ("2 of 3 chosen"), and Send decisions,
-  enabled once every call is chosen, dispatches `decide`; while `busy`, nothing can be changed or
-  sent. A call without an id or a tool, or with an id an earlier call has, shows nothing, and
-  neither does a blank condition, owner, summary, or always label; an Always allow choice on a call
-  without an always label counts as none. A long summary wraps inside the element. The arguments
-  follow the reader's code-lines preference as the chat thread's code blocks do: by default they
-  wrap, breaking a long unbroken command anywhere, and while the root's `data-code-lines` is
-  `scroll`, each line stays whole and the block scrolls sideways in its own box. With no call to
-  show, the element shows nothing. It exports its call, choice, and event detail types and its
-  label text, and binds no key. The host places it, such as at the end of a chat thread in its
-  `after` slot.
+  Each call is a group named by its tool. An optional `warning`, a short text in the host's own
+  words such as "Writes outside notes/drafts", marks a call that needs a closer look: the call's
+  frame takes the danger color, and a filled tag beside the tool shows the text whole, breaking
+  after a slash or between words. The warning is part of the call's accessible name. Its optional
+  `conditions`, short labels such as "Network on", follow in order as chips in a row that wraps
+  between them. Each chip stays on one line and is cut with an ellipsis, its whole text in its
+  title, only when wider than the call; a call with no conditions shows no chip and reserves no
+  room. An optional owner label, such as a sub-agent's name, follows on its own line, apart from the
+  chips, then an optional summary above the arguments, such as the description a model wrote for the
+  person approving. Arguments that are valid JSON show formatted from their own tokens by the
+  foundation's `format.js`, and any other text shows as it is. Each call takes one choice from a
+  radio group of Allow once, Always allow, and Deny. Always allow is offered only when the host
+  gives the call an `always` label, which becomes the option's text, such as "Always allow
+  run_command"; Deny opens a note field. The element holds no choice: the host sets `choices`, a map
+  from each call's id to its `Choice`, `{decision?, always, note}`. Each change dispatches `choose`
+  with the call's id and its choice as it now stands, and the controls keep showing the host's
+  choices until the host sets the change. Under the calls, a polite status counts the chosen calls
+  ("2 of 3 chosen"), and Send decisions, enabled once every call is chosen, dispatches `decide`;
+  while `busy`, nothing can be changed or sent. A call without an id or a tool, or with an id an
+  earlier call has, shows nothing, and neither does a blank warning, condition, owner, summary, or
+  always label; an Always allow choice on a call without an always label counts as none. A long
+  summary wraps inside the element. The arguments follow the reader's code-lines preference as the
+  chat thread's code blocks do: by default they wrap, breaking a long unbroken command anywhere, and
+  while the root's `data-code-lines` is `scroll`, each line stays whole and the block scrolls
+  sideways in its own box. With no call to show, the element shows nothing. It exports its call,
+  choice, and event detail types and its label text, and binds no key. The host places it, such as
+  at the end of a chat thread in its `after` slot.
 
 ## Ingest
 

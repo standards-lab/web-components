@@ -6,6 +6,12 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 
 ## [Unreleased]
 
+### Added
+
+- A call in `sl-call-decisions` may carry `warning`, a short text in the host's own words. The call's
+  frame is then in the danger color, and a filled tag beside the tool's name shows the text whole.
+  The warning is part of the call's accessible name. A blank one, or none, shows the call as before.
+
 ### Changed
 
 - The package takes marked 18.4.5, which reads some Markdown more closely to GitHub's rules, so a

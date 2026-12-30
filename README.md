@@ -78,8 +78,8 @@ the foundation's `page.css`:
   control, its attached files as chips while `accept` names a type, and the command a person
   picks from `commands`.
 - `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a decision for, each
-  shown with its conditions as chips and allowed once, always allowed, or denied with a note, and
-  the control that sends them.
+  shown with its warning as a tag and its conditions as chips, and allowed once, always allowed, or
+  denied with a note, and the control that sends them.
 - `./upload-dropzone.js`: `sl-upload-dropzone`, a zone that takes files, and the app's uploads.
 - `./stage-timeline.js`: `sl-stage-timeline`, a run's stages as an ordered list of steps.
 - `./*.css`: each component's sheet, which its module imports itself.

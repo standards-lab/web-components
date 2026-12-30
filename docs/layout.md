@@ -282,11 +282,17 @@ layout each one promises.
 
 ## Call decisions
 
-- Each call is a native fieldset, which takes the elements sheet's frame, and its legend is the
-  tool alone, so the legend stays on the frame's top border. The conditions' row and the owner are
+- Each call is a native fieldset, which takes the elements sheet's frame, and its legend, the tool,
+  sits on the frame's top border. The conditions' row and the owner are
   the first lines inside the frame, in that order. The calls stack in a grid of one
   `minmax(0, 1fr)` column, as the fieldset's own parts do, so a long line wraps to the frame rather
   than widen it.
+- A warned call's frame takes the danger color, and an inset shadow a line wide makes it heavier
+  without moving anything. Its legend floats, which takes it off the border, so the frame is unbroken
+  around the tool and the warning's tag however many lines the tag takes. The two are a flex row that
+  wraps, so the tag moves under the tool whole before it breaks; it breaks at its spaces and at the
+  `wbr` the module puts after each slash, and inside a word only when that word alone is wider than
+  the line.
 - The arguments are a pre with the foundation's `.code-lines` class, which the element's sheet
   doesn't override: by default it wraps its lines and breaks a long unbroken command anywhere, so
   it never scrolls sideways, and under the reader's `scroll` preference it keeps each line whole

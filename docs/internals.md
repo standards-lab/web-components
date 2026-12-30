@@ -130,9 +130,9 @@ each sheet is laid out as it is.
   choices.
 - `choices` is a `Map`, so a call id such as `constructor` or `__proto__` reads no inherited value.
 - The count is a `role="status"` paragraph, announced politely as it changes.
-- The legend holds the tool alone; the conditions and the owner follow it inside the frame. The
-  fieldset's `aria-labelledby` names the group by the tool, the conditions, and the owner, in that
-  order, so the conditions and the owner stay in the call's group name. The conditions sit in a box
+- The legend holds the tool and the warning; the conditions and the owner follow it inside the
+  frame. The fieldset's `aria-labelledby` names the group by the tool, the warning, the conditions,
+  and the owner, in that order, so each stays in the call's group name. The conditions sit in a box
   of their own, apart from the owner, which names whose call it is; a call with no condition
   renders no box.
 
