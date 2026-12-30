@@ -53,7 +53,9 @@ the foundation's `page.css`:
 ```
 
 - `./status-badge.js`: `sl-status-badge`, a label that dispatches `badge-select`.
-- `./entry.js`: `sl-entry`, one directory or file of a document hierarchy, as a button.
+- `./entry.js`: `sl-entry`, one directory or file, as a row.
+- `./row.css`: [the row](https://github.com/standards-lab/web-components/blob/main/docs/components.md#the-row)
+  for a page's lists.
 - `./pagination.js`: `sl-pagination`, a page of entries between its summary and its controls.
 - `./drawer.js`: `sl-drawer`, its children docked inline on a wide viewport, in a modal drawer
   below, or in the modal drawer at every width with `modal`; `frameless` docks them with no frame
@@ -69,8 +71,8 @@ the foundation's `page.css`:
   [renders HTML, SVG, and a host's `page`](https://github.com/standards-lab/web-components/blob/main/docs/components.md#rendering-html-and-svg),
   and needs the page's `frame-src`.
 - `./event-log.js`: `sl-event-log`, events as a log in the order given.
-- `./search-results.js`: `sl-search-results`, a search's matches under a status line.
-- `./document-list.js`: `sl-document-list`, a page of documents, an `sl-entry` per document.
+- `./search-results.js`: `sl-search-results`, a search's matches.
+- `./document-list.js`: `sl-document-list`, a page of documents, an `sl-entry` each.
 - `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, with captioned images and
   audio clips, message labels, saved artifacts, compactions, and its `after` slot's children; its
   code blocks follow the reader's code-lines preference.

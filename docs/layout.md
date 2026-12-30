@@ -13,7 +13,7 @@ layout each one promises.
   `glyph-button.css` (the drawer's Close and the chat thread's glyph actions), `dialog.css` (the
   drawer's header row), `motion.css` (the drawer's slide, the dropzone's drag-over change, the chat
   thread's pulse, and the stage timeline's ring), and `meta.css` and `structure.css` (the settings'
-  preview card). Its own sheet is unlayered, so it sits above all of them, and it gives a native
+  preview card). A component that draws rows adopts `row.css` after those. Its own sheet is unlayered, so it sits above all of them, and it gives a native
   control no look of its own beyond its layout.
 - A sheet reads only the foundation's baseline tokens, which a shadow root inherits from the page's
   entry. A component in progress takes `--color-accent`, the foundation's hook for what is current
@@ -34,25 +34,23 @@ layout each one promises.
   the scheme's colors, shows only on an axis that overflows. The size is settled as the content
   renders, so a scrollbar never appears later over content already shown, and a gutter kept on a
   region that fits would only narrow it.
-- A component that draws no frame (the search results, the document list, the stage timeline) is
-  a stack of native buttons or steps that the elements sheet already borders; a frame around them
-  would nest one frame in another. The stage timeline is as tall as its content with no cap, and a
-  consumer that wants it held scrolls its own box.
+- A component that draws no frame (the search results, the document list, the stage timeline) is a
+  stack of rows or steps, each row ended by its own line. The stage timeline is as tall as its
+  content with no cap, and a consumer that wants it held scrolls its own box.
 - A frameless list that pages or searches (the pagination, the document list through it, and the
   search results) is a flex column with `min-block-size: 0`. Its list is the one region that
   scrolls, a flex child with `min-block-size: 0` and `overflow: auto`, and its summary, status
   line, and controls are its other rows. A consumer that constrains the host's block size, by a
   size on the host or a sized flex or grid parent, holds the component there, and the list scrolls
   between rows that stay in view; unconstrained, the component is as tall as its content.
-- That region's padding is the foundation's `--focus-reach`, and its scroll padding too, so a
-  focused button's outline, which the scroller clips, stays whole at its edges and when focus
-  scrolls it into view. The rows above and below take the same inline padding, so their text
-  starts at the list's buttons' edge.
-- A row whose label sits at the line's end (the artifact viewer's header, the entry's head, a
-  search match's head) is a wrapping flex row: the name is `flex: 1 1 16ch` up to `max-content`, and
-  the label's auto inline-start margin takes the space the name leaves, so the label leaves the
-  name's line only when the two don't fit side by side, and a short name never wraps it in a parent
-  sized to the content.
+- The pagination's region is padded by the foundation's `--focus-reach`, and scroll-padded too, so
+  a focused child's outline, which the scroller clips, stays whole at its edges and when focus
+  scrolls it into view; the rows above and below take the same inline padding. A region that holds
+  only the row sheet's rows needs none, since each draws its outline inside itself.
+- A row whose label sits at the line's end (the artifact viewer's header, a search match's head) is
+  a wrapping flex row: the name is `flex: 1 1 16ch` up to `max-content`, and the label's auto
+  inline-start margin takes the space the name leaves, so the label leaves the name's line only when
+  the two don't fit side by side, and a short name never wraps it in a parent sized to the content.
 - A slot that must not change width as its text changes (the composer's action, the stage
   timeline's label, time, duration, and attempt) stacks every text it may show in one grid cell,
   the ones not shown `visibility: hidden`, so it is as wide as the widest.
@@ -225,25 +223,38 @@ layout each one promises.
   attempt slots, so at a narrow width the line may take a second row before either fills, and a
   stage that ticks or reaches a later attempt moves nothing.
 
+## The row
+
+- A row's line is its own block-end border, so the last row has one too, and two rows need no rule
+  between them. The line, the tint, and the bar are the row's, whose width is the list's; the inset
+  is the padding of what is in it.
+- The bar is painted over the row's start and laid out nowhere, so selecting a row moves nothing.
+  `.row-main` is positioned after it, so the focus ring is drawn over the bar and stays whole.
+- The outline's offset is its own width, inward, so a scroller that clips at the rows' edges cuts
+  nothing off it.
+- The words flow: the name, then the status as an inline block, so a status that doesn't fit after
+  the name's last word moves to the next line whole, its dot with it, and wraps only when wider than
+  the line.
+- Each part of the quiet line holds the dot before it, in its own inline-start padding. The line is
+  drawn that padding's width too far to the start and clipped there, so the dot of the first part on
+  each wrapped line is cut away, and no line begins or ends with one.
+- The icon's tile is a control's height, so it keeps to the density, and stands at the name's first
+  line however long the name is.
+- The controls at a row's end move under its words where the words would have less than 22rem.
+
 ## Entry
 
 - The layout is intrinsic, with no container query, so the entry sizes to its content in any parent,
-  a shrink-to-fit one too. Its supported minimum width is 16rem; below it the status and the whole
-  clock may run past a narrower column.
-- Selected, the border takes the accent color and an inset shadow a line wide doubles its weight, so
-  the mark is a heavier frame, not a hue alone, and moves nothing. While focus is visible, the focus
-  ring is the one mark: the frame gives way to the normal border and returns when focus leaves.
-- The name's `16ch` basis is a little more than "brand-guide.pdf".
-- The content type breaks at the `wbr` the module puts after each slash, dot, hyphen, and plus, with
-  `overflow-wrap: break-word` rather than `anywhere`, so its min-content width is its longest part
-  and a shrinking meta wraps it at its punctuation rather than letter by letter.
-- The size and the clock never break; the date breaks at its own spaces, so a narrow entry wraps the
-  time after its date and keeps it inside its box.
+  a shrink-to-fit one too. Its supported minimum width is 16rem.
+- The content type breaks at the `wbr` the module puts after each slash, dot, hyphen, and plus, and
+  inside a segment only when that alone is wider than the line. The size and the date never break.
 
 ## Document list
 
 - The status line and the list are the list's own, slotted into the pagination, so this sheet
-  styles them; the entries and the pagination style themselves.
+  styles them; the entries and the pagination style themselves. It hands the pagination the rows'
+  inset and no room for a ring, so the rows reach the list's edges and the summary and the controls
+  line up with their content.
 - With no summary to join, and in the error state, the status sits in the pagination's `before`
   slot, a row above the scrolling page, so it stays in view as the entries scroll.
 - In the pagination's status slot, the status runs on after the summary's text, inheriting its type
@@ -313,6 +324,8 @@ layout each one promises.
 
 - The summary, the `before` slot, the page of the default slot's children, and the controls' row
   are the column's rows; only the page scrolls, and the controls' rule spans the host's width.
+- The inset and the reach are two properties, since a page whose children draw their rings outside
+  needs the room whatever its inset is.
 - The page size label and the page count never break; a narrow pagination wraps its groups instead.
 - The page field is `content-box`, so the elements sheet's padding and border add to its `3ch`
   minimum rather than come out of it: up to page 999 it keeps one width, and past it the field grows

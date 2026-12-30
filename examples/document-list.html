@@ -17,7 +17,13 @@
           "@lit/reactive-element": "/deps/@lit/reactive-element/reactive-element.js",
           "@lit/reactive-element/": "/deps/@lit/reactive-element/",
           "marked": "/deps/marked/lib/marked.esm.js",
-          "@standards-lab/web-foundation/": "/deps/@standards-lab/web-foundation/dist/"
+          "@standards-lab/web-foundation/": "/deps/@standards-lab/web-foundation/dist/",
+          "@standards-lab/web-icons/octicon/file-16": "/deps/@standards-lab/web-icons/dist/octicon/file-16.js",
+          "@standards-lab/web-icons/octicon/file-directory-16": "/deps/@standards-lab/web-icons/dist/octicon/file-directory-16.js",
+          "@standards-lab/web-icons/octicon/image-16": "/deps/@standards-lab/web-icons/dist/octicon/image-16.js",
+          "@standards-lab/web-icons/octicon/table-16": "/deps/@standards-lab/web-icons/dist/octicon/table-16.js",
+          "@standards-lab/web-icons/octicon/unmute-16": "/deps/@standards-lab/web-icons/dist/octicon/unmute-16.js",
+          "@standards-lab/web-icons/octicon/video-16": "/deps/@standards-lab/web-icons/dist/octicon/video-16.js"
         }
       }
     </script>
@@ -92,6 +98,16 @@
         },
         ...documents.slice(0, 1),
       ];
+      const labelled = [
+        { ...documents[1], type_label: "Word", details: ["in Agreements/2026", "version 2"] },
+        { ...documents[2], type_label: "PDF", status: "" },
+        { ...documents[0], name: "delivery-times.csv", content_type: "text/csv", type_label: "Table" },
+      ];
+      const hundred = Array.from({ length: 100 }, (_, i) => ({
+        ...documents[i % documents.length],
+        id: `hundred-${i + 1}`,
+        name: `${i + 1}-${documents[i % documents.length].name}`,
+      }));
 
       const list = (fields) => () =>
         make("sl-document-list", { page: 1, size: 3, total: 8, more: true, pageSizes: [3, 6, 12], ...fields });
@@ -108,7 +124,7 @@
           },
           { label: "A page: 1 of 3", build: list({ items: first }) },
           {
-            label: "Selected: retainer.docx, marked by its frame and aria-current",
+            label: "Selected: retainer.docx, marked by its tint, its bar, and aria-current",
             build: list({ items: first, selected: first[1].id }),
           },
           {
@@ -129,8 +145,21 @@
             label: "Status tones: a run failed at stage 3 of 5 in red, one complete in green, one underway",
             build: list({ items: toned, page: 2, more: true }),
           },
+          {
+            label: "Types in the host's words, details before the date, and a blank status",
+            build: list({ items: labelled }),
+          },
+          {
+            label: "A hundred documents in a list held to a height, set to line up with its page",
+            build: () => {
+              const held = list({ items: hundred, size: 100, total: 240, pageSizes: [100] })();
+              held.className = "held";
+              held.style.setProperty("--row-inset", "0px");
+              return held;
+            },
+          },
         ],
-        { label: "Selected and focused by Tab: the first entry, the ring alone, the frame withheld", build: list({ items: first, selected: first[0].id }) },
+        { label: "Selected and focused by Tab: the first entry, the ring whole, inside its row", build: list({ items: first, selected: first[0].id }) },
       );
       const fit = (label, parent) => ({
         label,
@@ -151,7 +180,7 @@
       <h1>Document list</h1>
       <p>
         <code>sl-document-list</code>, a page of documents, an <code>sl-entry</code> each, in an
-        <code>sl-pagination</code>, the selected one framed, in each of its states.
+        <code>sl-pagination</code>, the selected one marked, in each of its states.
       </p>
 
       <section id="states">

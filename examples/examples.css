@@ -58,6 +58,17 @@
     border: 0;
   }
 
+  /* A pagination of rows, which run from edge to edge: its own lines at the rows' inset. */
+  .of-rows {
+    --pagination-inset: var(--space-xs);
+    --pagination-reach: 0px;
+  }
+
+  /* The page's own rows, after the narrow copy's step from them. */
+  .own-rows + .own-rows {
+    margin-block-start: var(--space-l);
+  }
+
   /* A component held to a block size, so its content scrolls inside it. */
   .held {
     block-size: 16rem;

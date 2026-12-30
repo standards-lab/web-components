@@ -284,7 +284,6 @@ function lookCase(report, { listing }) {
     ["next", parts.next(listing)],
     ["select", parts.sizeSelect(listing)],
     ["input", parts.pageInput(listing)],
-    ["entry", parts.opener(parts.entries(listing)[0])],
   ];
   const ok = controls.every(([, control]) => look(control) === baselineLook(control));
   const actual = controls.map(([name, control]) => `${name} ${look(control)}`).join("; ");

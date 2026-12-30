@@ -9,20 +9,30 @@ the tests measure as they do.
 ## Controls
 
 - `./status-badge.js`: `sl-status-badge`, a label; a click dispatches `badge-select`.
-- `./entry.js`: `sl-entry`, one directory or file of a document hierarchy, as a button, its name the
-  primary text and its status a quiet label, over a meta line of a file's size and content type and
-  the time, its kind named to assistive technology alone; it dispatches `open`, and `selected`,
-  reflected, frames it in the accent color, moving nothing. `status-tone` (`statusTone`), reflected,
-  shows the status in the components' status hues: `active` the accent hook's, `complete` green,
-  `incomplete` orange, `failed` red; with none it stays muted. It formats a file's size and its
-  updated time with the foundation's `formatBytes` and `formatDateTime`. It sizes to its content in
-  any parent, a shrink-to-fit one too, and stays inside its box down to 16rem, its supported minimum
-  width.
+- `./entry.js`: `sl-entry`, one directory or file of a document hierarchy, as [the row](#the-row),
+  whole a button that dispatches `open`. It shows an icon by the content type, its name, its status
+  directly after the name, and a quiet line: a file's size and type, the item's `details`, short
+  texts of the host's, and the date it was updated, its whole time in the `datetime` attribute.
+  `type_label` on a file shows in place of its content type. A blank status, label, or detail shows
+  nothing. Its kind is named to assistive technology alone. `selected`, reflected, tints it and
+  draws a bar at its start, moving nothing. `status-tone` (`statusTone`), reflected, shows the
+  status in the components' status hues: `active` the accent hook's, `complete` green, `incomplete`
+  orange, `failed` red; with none it stays muted. It formats the size and the date with the
+  foundation's `formatBytes` and `formatDate`. It sizes to its content in any parent, a
+  shrink-to-fit one too, and stays inside its box down to 16rem, its supported minimum width.
+- `./content-icon.js`: `contentIcon(contentType)`, the svg text of web-icons' icon for a file's
+  content type, as an entry shows it: `image-16`, `unmute-16` for audio, `video-16`, `table-16` for
+  a CSV, TSV, or spreadsheet, and `file-16` for every other type and for none.
 - `./pagination.js`: `sl-pagination`, a page of entries between its summary and its controls, a
   `status` slot running on after the summary's text, and a `before` slot on lines of its own
   between the summary and the entries; it dispatches `page-change` and `page-size-change`. Held to
   a height, the entries scroll while the summary, the `before` slot, and the controls stay in
-  view; unheld, it is as tall as its content.
+  view; unheld, it is as tall as its content. `--pagination-inset` is the inline inset of the
+  summary, the `before` slot, and the controls, and `--pagination-reach` the room around the entries
+  for a focus ring that reaches past its child; each is the foundation's `--focus-reach` when unset.
+  An entry draws its ring inside itself, so a page that puts entries in a pagination sets the first
+  to the rows' inset, `var(--space-xs)` when `--row-inset` is unset, and the second to `0px`, and the
+  rows run from edge to edge.
 - `./drawer.js`: `sl-drawer`, its children in the default slot, in one of two shadow wrappers by
   the viewport. At `dock`, a CSS length, 48rem by default, and wider, read in the media query
   `(width < <dock>)` so that exactly `dock` docks, they sit in an `aside` docked inline as an
@@ -156,15 +166,16 @@ the tests measure as they do.
   match's id, and has loading and error states. Held to a height, the matches scroll under the
   status line, which stays in view; unheld, the results are as tall as their content. It exports
   its match type and binds no key.
-- `./document-list.js`: `sl-document-list`, a page of documents composed of the components above,
-  an `sl-entry` per document inside one `sl-pagination`, whose properties it takes under the same
-  names and hands through; it frames the selected document's entry, hands a document's
-  `status_tone` to its entry as its status tone, and has empty, loading, and error states, said
-  on the pagination's summary line when it shows one. The entry's `open` and the pagination's
-  `page-change` and `page-size-change` reach its listener as their parts sent them; it dispatches
-  none of its own. Held to a height, the entries scroll inside the pagination while its summary,
-  the status line, and its controls stay in view; unheld, it is as tall as its content. It exports
-  its document type and binds no key.
+- `./document-list.js`: `sl-document-list`, a page of documents composed of the components above, an
+  `sl-entry` per document inside one `sl-pagination`, whose properties it takes under the same names
+  and hands through; it marks the selected document's entry, hands a document's `status_tone`,
+  `type_label`, and `details` to its entry, and has empty, loading, and error states, said on the
+  pagination's summary line when it shows one. The entry's `open` and the pagination's `page-change`
+  and `page-size-change` reach its listener as their parts sent them; it dispatches none of its own.
+  Its rows run from edge to edge, and `--row-inset` moves their content, the summary, the status
+  line, and the controls together. Held to a height, the entries scroll inside the pagination while
+  its summary, the status line, and its controls stay in view; unheld, it is as tall as its content.
+  It exports its document type and binds no key.
 
 ### Rendering HTML and SVG
 
@@ -592,7 +603,43 @@ without `preview` nothing changes.
 
 ## Sheets
 
-- `./*.css`: each component's sheet, which its module imports itself.
+- `./row.css`: the row, below, which a page may link.
+- `./*.css`: each other sheet is a component's, which its module imports itself.
+
+### The row
+
+`row.css` gives a list of the page's own the row that the entry and the document list show. Link it
+after the foundation's entry; it is in the layer `components`, so a page's later layers win over it.
+Its header documents every class.
+
+```html
+<ul class="list-bare" aria-label="Uploads">
+  <li class="row">
+    <button type="button" class="row-main">
+      <span class="row-icon"><!-- contentIcon("application/pdf") --></span>
+      <span class="row-words">
+        <span class="row-name">annex.pdf</span>
+        <span class="row-status row-status-failed">Not uploaded</span>
+        <span class="row-quiet">
+          <span class="row-part">3.1 MB</span>
+          <span class="row-part">PDF</span>
+        </span>
+      </span>
+    </button>
+    <div class="row-actions"><button type="button">Try again</button></div>
+    <div class="row-under">The connection was lost.</div>
+  </li>
+</ul>
+```
+
+- `.row-main` may be a button, a link, or a `div` for a row that opens nothing; only the first two
+  tint the row when pointed at.
+- The icon, the status, the quiet line, `.row-actions`, and `.row-under` are optional. Leave out the
+  element of a blank status or part, or its dot shows.
+- `.row-selected` on the row marks the selected one to the eye. Say it to assistive technology with
+  `aria-current` on the item.
+- `--row-inset`, set on the list or an ancestor, is the inline space between a row's edge and what
+  it holds: `--space-xs` when unset. The line and the tint keep the row's whole width.
 
 ## Examples
 

@@ -17,7 +17,13 @@
           "@lit/reactive-element": "/deps/@lit/reactive-element/reactive-element.js",
           "@lit/reactive-element/": "/deps/@lit/reactive-element/",
           "marked": "/deps/marked/lib/marked.esm.js",
-          "@standards-lab/web-foundation/": "/deps/@standards-lab/web-foundation/dist/"
+          "@standards-lab/web-foundation/": "/deps/@standards-lab/web-foundation/dist/",
+          "@standards-lab/web-icons/octicon/file-16": "/deps/@standards-lab/web-icons/dist/octicon/file-16.js",
+          "@standards-lab/web-icons/octicon/file-directory-16": "/deps/@standards-lab/web-icons/dist/octicon/file-directory-16.js",
+          "@standards-lab/web-icons/octicon/image-16": "/deps/@standards-lab/web-icons/dist/octicon/image-16.js",
+          "@standards-lab/web-icons/octicon/table-16": "/deps/@standards-lab/web-icons/dist/octicon/table-16.js",
+          "@standards-lab/web-icons/octicon/unmute-16": "/deps/@standards-lab/web-icons/dist/octicon/unmute-16.js",
+          "@standards-lab/web-icons/octicon/video-16": "/deps/@standards-lab/web-icons/dist/octicon/video-16.js"
         }
       }
     </script>
@@ -33,7 +39,7 @@
         () =>
           make(
             "sl-pagination",
-            { page: 1, size: 3, total: 9, more: false, pageSizes, ...fields },
+            { page: 1, size: 3, total: 9, more: false, pageSizes, className: "of-rows", ...fields },
             items.map((item) => make("sl-entry", { item })),
           );
       specimens(

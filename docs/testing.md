@@ -75,22 +75,24 @@ the behavior and layout each one holds to.
   contract alone. Its overflow case measures every part the eye sees, leaving out the entry's
   visually hidden kind, which overflows its one-pixel box by design; its contract cases read what
   renders, since a value the element never took in still reads back from its field.
-- The restyle case edits the elements sheet once and finds both shadow roots' buttons repainted,
-  since a CSS module script is one `CSSStyleSheet` per document. A `var()` with no token computes to
-  transparent, so the opaque `rgb()` it reads first shows the tokens loaded.
+- The restyle case edits the elements sheet once and finds both shadow roots' buttons repainted, the
+  entry's by its text color, since the row sheet sets its background. A CSS module script is one
+  `CSSStyleSheet` per document. A `var()` with no token computes to transparent, so the opaque
+  `rgb()` it reads first shows the tokens loaded.
 - The adopted-sheets case compares each component's sheets by identity: a CSS module script is one
   sheet per URL, the foundation's as the page's import map resolves it and each component's own
   beside its module.
-- The profiles case reads each component's look from a part the profiles change: a component's
-  first button where it has one; the artifact viewer's scrolled content and its Markdown heading's
-  font, since the region's body font is one the type profiles share; the chat thread's user message
-  and its role label's font; the stage timeline's complete marker, its step's column gap, and its
-  label's font; the event log's list and its time's font; and the docked drawer's aside, its body's
-  padding, and its slotted button's font, since it sets none itself.
-- A line count is the number of distinct tops among a Range's client rects over the element's
-  text. The entry's meta lines are measured from its parts' boxes instead, since the parts share a
-  baseline, not a top, and the date and clock sit in spans of their own. The dropzone's bytes sent
-  are an inline block whose box's top counts apart from its text's, so they are measured by height.
+- The profiles case reads each component's look from a part the profiles change: a component's first
+  button where it has one, whose font is the body's in an entry; the artifact viewer's scrolled
+  content and its Markdown heading's font, since the region's body font is one the type profiles
+  share; the chat thread's user message and its role label's font; the stage timeline's complete
+  marker, its step's column gap, and its label's font; the event log's list and its time's font; and
+  the docked drawer's aside, its body's padding, and its slotted button's font, since it sets none
+  itself.
+- A line count is the number of distinct tops among a Range's client rects over the element's text.
+  The entry's quiet lines are read from its parts' boxes instead, which also say whether the dot
+  before a part is drawn or cut away. The dropzone's bytes sent are an inline block whose box's top
+  counts apart from its text's, so they are measured by height.
 - The dropzone eases its border's color, so the hook case finishes that transition before reading
   it.
 - Where a compaction's line wraps depends on the interface font's width, so its case takes the two

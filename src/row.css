@@ -1,0 +1,188 @@
+/*
+ * The row: one item of a list, a line under each and no frame. The entry and the search results
+ * adopt this sheet, and a page links it after the foundation's entry to give a list of its own the
+ * same row. It is in the layer `components`, over the foundation's and under a page's later ones,
+ * and reads only the baseline tokens.
+ *
+ * Its classes, by where each goes:
+ *
+ *   .row                   the row, any block, such as an li of a .list-bare; no gap between two
+ *     .row-selected        the selected row: a tint of the accent and a bar at its inline start
+ *   .row-main              in the row, first: what opens it, a button or a link, or a plain div
+ *     .row-icon            an svg in a tile, a control's height each way
+ *     .row-words           the name, the status, and the quiet line
+ *       .row-name          the name, breaking anywhere only when it must
+ *       .row-status        words directly after the name, a dot before them; leave out a blank one
+ *         .row-status-active, .row-status-complete, .row-status-incomplete, .row-status-failed
+ *                          the status's hue; muted without one
+ *       .row-quiet         one quiet line under the name
+ *         .row-part        each of its parts, a middle dot between two on one line
+ *   .row-actions           in the row, after .row-main: controls at its end, or under it if narrow
+ *   .row-under             in the row, last: a line beneath, as wide as the row
+ *
+ * Its custom property:
+ *
+ *   --row-inset            the inline space between the row's edge and what it holds, --space-xs
+ *                          when unset; set on the list or an ancestor, it lines rows up with a page
+ *
+ * The line and the tint keep the row's whole width whatever the inset, and the focus ring of
+ * .row-main is drawn inside it, so a list that scrolls needs no room around its rows.
+ * See docs/layout.md
+ */
+
+@layer components {
+  .row {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    border-block-end: var(--line-s) solid var(--border);
+  }
+  .row:has(> :is(button:enabled, a).row-main:hover) {
+    background-color: var(--bg-2);
+  }
+  .row-selected {
+    background-color: color-mix(
+      in srgb,
+      var(--color-accent, var(--magenta)) var(--tint),
+      transparent
+    );
+  }
+  .row-selected:has(> :is(button:enabled, a).row-main:hover) {
+    background-color: color-mix(
+      in srgb,
+      var(--color-accent, var(--magenta)) var(--tint),
+      var(--bg-2)
+    );
+  }
+  .row-selected::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: calc(2 * var(--line-m));
+    background-color: var(--color-accent, var(--magenta));
+  }
+
+  .row-main {
+    position: relative;
+    flex: 1 1 0;
+    display: flex;
+    align-items: start;
+    gap: var(--space-xs);
+    min-inline-size: 0;
+    padding: var(--space-2xs) var(--row-inset, var(--space-xs));
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font: inherit;
+    text-align: start;
+  }
+  a.row-main {
+    color: inherit;
+    text-decoration: none;
+  }
+  .row-main:focus-visible {
+    outline-offset: calc(-1 * var(--line-m));
+  }
+  .row:has(> .row-actions) > .row-main {
+    flex-basis: 22rem;
+  }
+
+  .row-icon {
+    flex: none;
+    display: grid;
+    place-content: center;
+    inline-size: var(--control-block-size);
+    block-size: var(--control-block-size);
+    margin-block-start: var(--space-3xs);
+    border-radius: var(--radius-md);
+    background-color: var(--bg-2);
+    color: var(--fg-2);
+  }
+  .row-icon > svg {
+    font-size: var(--text-l);
+  }
+  :is(button:enabled, a).row-main:hover > .row-icon {
+    background-color: var(--border);
+  }
+
+  .row-words {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .row-name:has(+ .row-status) {
+    margin-inline-end: var(--space-3xs);
+  }
+
+  .row-status {
+    display: inline-block;
+    max-inline-size: 100%;
+    font-size: var(--text-s);
+    color: var(--fg-2);
+  }
+  .row-status::before {
+    content: "";
+    display: inline-block;
+    inline-size: var(--space-2xs);
+    block-size: var(--space-2xs);
+    margin-inline-end: var(--space-3xs);
+    border-radius: var(--radius-full);
+    background-color: currentColor;
+  }
+  .row-status-active {
+    color: var(--color-accent, var(--magenta));
+  }
+  .row-status-complete {
+    color: var(--green);
+  }
+  .row-status-incomplete {
+    color: var(--orange);
+  }
+  .row-status-failed {
+    color: var(--red);
+  }
+
+  .row-quiet {
+    --row-between: var(--space-s);
+    display: flex;
+    flex-wrap: wrap;
+    margin-inline-start: calc(-1 * var(--row-between));
+    clip-path: inset(0 0 0 var(--row-between));
+    font-size: var(--text-s);
+    color: var(--fg-2);
+  }
+  .row-quiet:dir(rtl) {
+    clip-path: inset(0 var(--row-between) 0 0);
+  }
+  .row-part {
+    position: relative;
+    max-inline-size: 100%;
+    padding-inline-start: var(--row-between);
+  }
+  .row-part::before {
+    content: "·" / "";
+    position: absolute;
+    inset-inline-start: 0;
+    inline-size: var(--row-between);
+    text-align: center;
+  }
+
+  .row-actions {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2xs);
+    max-inline-size: 100%;
+    margin-inline-start: auto;
+    padding-block: var(--space-2xs);
+    padding-inline-end: var(--row-inset, var(--space-xs));
+  }
+  .row-under {
+    flex: 1 0 100%;
+    min-inline-size: 0;
+    padding: 0 var(--row-inset, var(--space-xs)) var(--space-2xs);
+    overflow-wrap: anywhere;
+  }
+}

@@ -1,5 +1,5 @@
 // The restyle case: one edit to the elements sheet repaints the buttons in both components' shadow
-// roots.
+// roots, the control's background and the row's text color, which the row sheet leaves to it.
 
 import elements from "@standards-lab/web-foundation/baseline/elements.css" with { type: "css" };
 import { directories } from "../../../examples/documents.js";
@@ -14,7 +14,8 @@ function edit() {
     (rule) => rule instanceof CSSLayerBlockRule && rule.name === "foundation.elements",
   );
   if (!(layer instanceof CSSLayerBlockRule)) throw new Error("no foundation.elements block");
-  layer.insertRule(`:where(button) { background-color: ${edited}; }`, layer.cssRules.length);
+  const rule = `:where(button) { background-color: ${edited}; color: ${edited}; }`;
+  layer.insertRule(rule, layer.cssRules.length);
 }
 
 /** @param {string} background */
@@ -28,11 +29,10 @@ function computed(background) {
 }
 
 /** @param {HTMLButtonElement[]} buttons */
-const backgrounds = (buttons) =>
-  buttons.map((button) => {
-    for (const animation of button.getAnimations()) animation.finish();
-    return getComputedStyle(button).backgroundColor;
-  });
+const paints = ([control, row]) => {
+  for (const animation of control.getAnimations()) animation.finish();
+  return [getComputedStyle(control).backgroundColor, getComputedStyle(row).color];
+};
 
 /** Renders a pagination holding one entry, edits the sheet, and writes the verdict to #verdict. */
 export async function run() {
@@ -54,15 +54,15 @@ export async function run() {
   if (!buttons.every((button) => button instanceof HTMLButtonElement)) {
     throw new Error("a button didn't render in a shadow root");
   }
-  const expected = computed("var(--bg-2)");
-  const before = backgrounds(buttons);
+  const expected = [computed("var(--bg-2)"), computed("var(--fg)")];
+  const before = paints(buttons);
   edit();
-  const after = backgrounds(buttons);
+  const after = paints(buttons);
 
-  const tokensLoaded = expected.startsWith("rgb(");
+  const tokensLoaded = expected.every((value) => value.startsWith("rgb("));
   const ok =
     tokensLoaded &&
-    before.every((value) => value === expected) &&
+    before.every((value, i) => value === expected[i]) &&
     after.every((value) => value === edited);
   const line = `pagination ${before[0]} -> ${after[0]}, entry ${before[1]} -> ${after[1]}`;
   const verdict = document.getElementById("verdict");

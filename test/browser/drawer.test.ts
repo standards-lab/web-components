@@ -504,7 +504,8 @@ describe("drawer", { timeout: 60_000 }, () => {
           const top = frame.top + wrapper.clientTop;
           return {
             name: active.getRootNode().host.localName + " " + active.localName + " " + active.className,
-            visible: reach > 0 && active.matches(":focus-visible"),
+            visible: parseFloat(style.outlineWidth) > 0 && style.outlineStyle !== "none" &&
+              active.matches(":focus-visible"),
             outline: [box.left - reach, box.top - reach, box.right + reach, box.bottom + reach],
             clip: [
               Math.max(body.left, left), Math.max(body.top, top),

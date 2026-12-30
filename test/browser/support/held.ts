@@ -103,8 +103,12 @@ export function inside(inner: Edges, outer: Edges): boolean {
   );
 }
 
-/** Asserts unheld as tall as its content; held, its region scrolls and the rest stays in view. */
-export function assertHeld({ natural, unheld, held, grid, reach }: Held, name: string): void {
+/**
+ * Asserts unheld as tall as its content; held, its region scrolls and the rest stays in view, each
+ * item `room` inside the region: a focus reach, or 0 where the items draw their ring inside.
+ */
+export function assertHeld(measured: Held, name: string, room = measured.reach): void {
+  const { natural, unheld, held, grid, reach } = measured;
   assert.ok(reach > 0, `the focus reach resolves to ${reach}px`);
   assert.ok(
     unheld.host[1] - unheld.host[0] === natural && unheld.scrollHeight <= unheld.clientHeight,
@@ -128,8 +132,8 @@ export function assertHeld({ natural, unheld, held, grid, reach }: Held, name: s
     }
     for (const item of placed.items) {
       assert.ok(
-        item[2] - placed.region[2] >= reach - 0.5 && placed.region[3] - item[3] >= reach - 0.5,
-        `${name} ${where}: an item ${item} a focus reach inside its region ${placed.region}`,
+        item[2] - placed.region[2] >= room - 0.5 && placed.region[3] - item[3] >= room - 0.5,
+        `${name} ${where}: an item ${item} ${room}px inside its region ${placed.region}`,
       );
     }
   }

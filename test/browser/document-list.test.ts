@@ -125,12 +125,12 @@ describe("document list", { timeout: 60_000 }, () => {
           line: parseFloat(getComputedStyle(status).lineHeight),
           entries: [...root.querySelectorAll("ul > li")].map((li) => {
             const entry = li.querySelector("sl-entry");
-            const frame = getComputedStyle(entry.shadowRoot.querySelector("button")).boxShadow;
+            const bar = getComputedStyle(entry.shadowRoot.querySelector(".row"), "::before").content;
             const rect = entry.getBoundingClientRect();
             return {
               item: entry.item,
               current: li.getAttribute("aria-current"),
-              mark: entry.selected && entry.hasAttribute("selected") && frame.includes("inset"),
+              mark: entry.selected && entry.hasAttribute("selected") && bar !== "none",
               text: entry.shadowRoot.querySelector("button").textContent.replace(/\\s+/g, " ").trim(),
               box: [rect.left, rect.top, rect.width, rect.height],
             };
@@ -207,7 +207,7 @@ describe("document list", { timeout: 60_000 }, () => {
       fixed,
       "li",
     );
-    assertHeld(held, "the list");
+    assertHeld(held, "the list", 0);
   });
 
   test("held with no summary to join, the status line on its own line stays in view with the controls", async () => {
@@ -220,7 +220,7 @@ describe("document list", { timeout: 60_000 }, () => {
       fixed,
       "li",
     );
-    assertHeld(held, "the list continued by cursor");
+    assertHeld(held, "the list continued by cursor", 0);
   });
 
   test("one pagination holds the status line and the list, and an entry per document, its item mapped from it", async () => {
@@ -248,6 +248,82 @@ describe("document list", { timeout: 60_000 }, () => {
     );
   });
 
+  test("a document's type label and details pass through to its entry, shown before the date; blank ones show nothing", async () => {
+    const worded = [
+      { ...documents[1], type_label: "Word", details: ["in Legal", " ", "version 2"] },
+      { ...documents[0], type_label: "", details: [""], status: "" },
+    ];
+    await mount({ ...paging, items: worded });
+    assert.deepEqual(
+      (await read()).entries.map(({ text }) => text),
+      [
+        "retainer.docx complete file 41.2 kB Word in Legal version 2 Oct 27, 2026",
+        "terms.md file 3.1 kB text/markdown Oct 27, 2026",
+      ],
+    );
+  });
+
+  test("a line ends each row from edge to edge, with no frame and no gap, and --row-inset lines the rows' content up with the summary and the controls", async () => {
+    await mount({ ...paging, items: documents });
+    for (const inset of ["", "0px", "40px"]) {
+      const shown: {
+        list: number[];
+        rows: { box: number[]; border: string[]; icon: number }[];
+        starts: Record<string, number>;
+        wanted: number;
+      } = await page.evaluate(`(async () => {
+        const list = document.querySelector("sl-document-list");
+        list.style.setProperty("--row-inset", ${JSON.stringify(inset)});
+        await window.settled(list);
+        const pagination = list.shadowRoot.querySelector("sl-pagination").shadowRoot;
+        const box = (element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect();
+          return [left, right, top, bottom];
+        };
+        const range = document.createRange();
+        range.selectNodeContents(pagination.querySelector(".summary"));
+        const probe = document.querySelector("main").appendChild(document.createElement("div"));
+        probe.style.inlineSize = ${JSON.stringify(inset || "var(--space-xs)")};
+        const wanted = probe.getBoundingClientRect().width;
+        probe.remove();
+        return {
+          list: box(list),
+          rows: [...list.shadowRoot.querySelectorAll("sl-entry")].map((entry) => {
+            const row = entry.shadowRoot.querySelector(".row");
+            const style = getComputedStyle(row);
+            const button = getComputedStyle(row.querySelector("button"));
+            return {
+              box: box(row),
+              border: [style.borderBlockStartWidth, style.borderInlineStartWidth,
+                style.borderBlockEndWidth, button.borderTopWidth],
+              icon: box(row.querySelector(".row-icon"))[0],
+            };
+          }),
+          starts: {
+            summary: range.getBoundingClientRect().left,
+            controls: box(pagination.querySelector(".page-size"))[0],
+          },
+          wanted,
+        };
+      })()`);
+      const where = `--row-inset ${inset || "unset"}`;
+      const { list, rows, starts, wanted } = shown;
+      const near = (a: number, b: number) => Math.abs(a - b) <= 0.5;
+      for (const [index, { box, border, icon }] of rows.entries()) {
+        assert.ok(
+          near(box[0], list[0]) && near(box[1], list[1]),
+          `${where}: a row short of an edge`,
+        );
+        assert.deepEqual(border, ["0px", "0px", "1px", "0px"], `${where}: the line alone`);
+        assert.ok(near(icon, list[0] + wanted), `${where}: an icon at ${icon}, not ${wanted}`);
+        if (index > 0) assert.ok(near(box[2], rows[index - 1].box[3]), `${where}: a gap`);
+      }
+      for (const [part, start] of Object.entries(starts)) {
+        assert.ok(near(start, list[0] + wanted), `${where}: the ${part} at ${start}`);
+      }
+    }
+  });
+
   test("a document's status tone passes through to its entry, which shows its status in the tone's hue; none leaves it muted", async () => {
     const toned = [
       { ...documents[0], status: "failed 3/5", status_tone: "failed" },
@@ -268,7 +344,7 @@ describe("document list", { timeout: 60_000 }, () => {
             return resolved;
           };
           const hues = { green: resolve("var(--green)"), red: resolve("var(--red)"), muted: resolve("var(--fg-2)") };
-          const status = root.querySelector(".status");
+          const status = root.querySelector(".row-status");
           const color = getComputedStyle(status).color;
           return [entry.statusTone, status.textContent,
             Object.keys(hues).find((hue) => hues[hue] === color) ?? color];
@@ -327,7 +403,7 @@ describe("document list", { timeout: 60_000 }, () => {
     assert.deepEqual(passed, [2, 6, 14, true, [6, 12], true]);
   });
 
-  test("the selected document's item is aria-current and its entry framed; the others neither", async () => {
+  test("the selected document's item is aria-current and its entry marked; the others neither", async () => {
     await mount({ ...paging, items: documents, selected: "doc-2" });
     const { entries } = await read();
     assert.deepEqual(
@@ -340,7 +416,7 @@ describe("document list", { timeout: 60_000 }, () => {
     );
   });
 
-  test("selecting another document moves the frame and no entry", async () => {
+  test("selecting another document moves the mark and no entry", async () => {
     await mount({ ...paging, items: documents });
     const before = await read();
     assert.ok(before.entries.every(({ current, mark }) => current === null && !mark));
