@@ -7,6 +7,7 @@ import { serve } from "@standards-lab/web-tooling/server.js";
 import type { Server } from "@standards-lab/web-tooling/server.js";
 
 import { assertHeld, measureHeld } from "./support/held.ts";
+import { assertRows } from "./support/rows.ts";
 import { served } from "./support/served.ts";
 
 interface Shown {
@@ -249,52 +250,7 @@ describe("search results", { timeout: 60_000 }, () => {
 
   test("a line ends each match from edge to edge, with no gap, and --row-inset lines the matches' content up with the status line", async () => {
     await mount({ query: "report", items: matches });
-    for (const inset of ["", "0px", "40px"]) {
-      const shown: {
-        list: number[];
-        rows: { box: number[]; border: string[]; icon: number }[];
-        status: number;
-        wanted: number;
-      } = await page.evaluate(`(async () => {
-        const results = document.querySelector("sl-search-results");
-        results.style.setProperty("--row-inset", ${JSON.stringify(inset)});
-        const box = (element) => {
-          const { left, right, top, bottom } = element.getBoundingClientRect();
-          return [left, right, top, bottom];
-        };
-        const probe = document.querySelector("main").appendChild(document.createElement("div"));
-        probe.style.inlineSize = ${JSON.stringify(inset || "var(--space-xs)")};
-        const wanted = probe.getBoundingClientRect().width;
-        probe.remove();
-        return {
-          list: box(results),
-          rows: [...results.shadowRoot.querySelectorAll("li")].map((row) => {
-            const style = getComputedStyle(row);
-            return {
-              box: box(row),
-              border: [style.borderBlockStartWidth, style.borderInlineStartWidth,
-                style.borderBlockEndWidth, getComputedStyle(row.querySelector("button")).borderTopWidth],
-              icon: box(row.querySelector(".row-icon"))[0],
-            };
-          }),
-          status: box(results.shadowRoot.querySelector(".status .label"))[0],
-          wanted,
-        };
-      })()`);
-      const where = `--row-inset ${inset || "unset"}`;
-      const { list, rows, status, wanted } = shown;
-      const near = (a: number, b: number) => Math.abs(a - b) <= 0.5;
-      for (const [index, { box, border, icon }] of rows.entries()) {
-        assert.ok(
-          near(box[0], list[0]) && near(box[1], list[1]),
-          `${where}: a row short of an edge`,
-        );
-        assert.deepEqual(border, ["0px", "0px", "1px", "0px"], `${where}: the line alone`);
-        assert.ok(near(icon, list[0] + wanted), `${where}: an icon at ${icon}, not ${wanted}`);
-        if (index > 0) assert.ok(near(box[2], rows[index - 1].box[3]), `${where}: a gap`);
-      }
-      assert.ok(near(status, list[0] + wanted), `${where}: the status line at ${status}`);
-    }
+    await assertRows(page, "sl-search-results", ".row", { "status line": ".status .label" });
   });
 
   test("a total above the matches given says how many of it are shown; unset, no more, or no matches, the count is theirs", async () => {

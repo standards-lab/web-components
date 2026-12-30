@@ -7,6 +7,7 @@ import { serve } from "@standards-lab/web-tooling/server.js";
 import type { Server } from "@standards-lab/web-tooling/server.js";
 
 import { assertHeld, measureHeld } from "./support/held.ts";
+import { assertRows } from "./support/rows.ts";
 import { served } from "./support/served.ts";
 
 interface Heard {
@@ -265,63 +266,10 @@ describe("document list", { timeout: 60_000 }, () => {
 
   test("a line ends each row from edge to edge, with no frame and no gap, and --row-inset lines the rows' content up with the summary and the controls", async () => {
     await mount({ ...paging, items: documents });
-    for (const inset of ["", "0px", "40px"]) {
-      const shown: {
-        list: number[];
-        rows: { box: number[]; border: string[]; icon: number }[];
-        starts: Record<string, number>;
-        wanted: number;
-      } = await page.evaluate(`(async () => {
-        const list = document.querySelector("sl-document-list");
-        list.style.setProperty("--row-inset", ${JSON.stringify(inset)});
-        await window.settled(list);
-        const pagination = list.shadowRoot.querySelector("sl-pagination").shadowRoot;
-        const box = (element) => {
-          const { left, right, top, bottom } = element.getBoundingClientRect();
-          return [left, right, top, bottom];
-        };
-        const range = document.createRange();
-        range.selectNodeContents(pagination.querySelector(".summary"));
-        const probe = document.querySelector("main").appendChild(document.createElement("div"));
-        probe.style.inlineSize = ${JSON.stringify(inset || "var(--space-xs)")};
-        const wanted = probe.getBoundingClientRect().width;
-        probe.remove();
-        return {
-          list: box(list),
-          rows: [...list.shadowRoot.querySelectorAll("sl-entry")].map((entry) => {
-            const row = entry.shadowRoot.querySelector(".row");
-            const style = getComputedStyle(row);
-            const button = getComputedStyle(row.querySelector("button"));
-            return {
-              box: box(row),
-              border: [style.borderBlockStartWidth, style.borderInlineStartWidth,
-                style.borderBlockEndWidth, button.borderTopWidth],
-              icon: box(row.querySelector(".row-icon"))[0],
-            };
-          }),
-          starts: {
-            summary: range.getBoundingClientRect().left,
-            controls: box(pagination.querySelector(".page-size"))[0],
-          },
-          wanted,
-        };
-      })()`);
-      const where = `--row-inset ${inset || "unset"}`;
-      const { list, rows, starts, wanted } = shown;
-      const near = (a: number, b: number) => Math.abs(a - b) <= 0.5;
-      for (const [index, { box, border, icon }] of rows.entries()) {
-        assert.ok(
-          near(box[0], list[0]) && near(box[1], list[1]),
-          `${where}: a row short of an edge`,
-        );
-        assert.deepEqual(border, ["0px", "0px", "1px", "0px"], `${where}: the line alone`);
-        assert.ok(near(icon, list[0] + wanted), `${where}: an icon at ${icon}, not ${wanted}`);
-        if (index > 0) assert.ok(near(box[2], rows[index - 1].box[3]), `${where}: a gap`);
-      }
-      for (const [part, start] of Object.entries(starts)) {
-        assert.ok(near(start, list[0] + wanted), `${where}: the ${part} at ${start}`);
-      }
-    }
+    await assertRows(page, "sl-document-list", "sl-entry >>> .row", {
+      summary: "sl-pagination >>> .summary",
+      controls: "sl-pagination >>> .page-size",
+    });
   });
 
   test("a document's status tone passes through to its entry, which shows its status in the tone's hue; none leaves it muted", async () => {
