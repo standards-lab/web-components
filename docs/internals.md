@@ -378,7 +378,7 @@ each sheet is laid out as it is.
   widens its own slot. Every stage reserves both slots, so a narrow timeline's detail line may
   wrap to a second line before either fills.
 - An active stage's elapsed time is clamped at zero, so a start a little ahead of the page's clock
-  shows `0:00:00`; a complete or failed stage whose start comes after its end shows no duration.
+  shows `0:00:00`; a stage whose start comes after its end shows no duration.
 - The timer is one `setInterval` of a second that requests an update; `updated` and
   `connectedCallback` start it when an active stage has a valid start and it isn't running, and
   `updated` and `disconnectedCallback` stop it otherwise. Each render reads the clock once, so every

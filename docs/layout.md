@@ -213,14 +213,14 @@ layout each one promises.
 ## Stage timeline
 
 - Each step is a grid of the marker's column and the text's, its rows the name, the detail line, a
-  note, a failed stage's reason, and a gap; the connector spans the last four in the marker's
-  column, so it runs past a step's note and reason. The last step has no connector and no gap.
+  note, a reason, and a gap; the connector spans the last four in the marker's column, so it runs
+  past a step's note and reason. The last step has no connector and no gap.
 - A pending stage's name recedes by color alone, so it keeps its width.
 - The active marker's ring is painted, never laid out, so it moves nothing; under reduced motion the
   tinted marker alone reads as in progress.
-- A note and a failed stage's reason each contain their inline size, so they wrap to the column the
-  names and detail lines set and never widen the timeline. Their muted color leaves the failure's
-  hue to the label.
+- A note and a reason each contain their inline size, so they wrap to the column the names and
+  detail lines set and never widen the timeline. Their muted color leaves the state's hue to the
+  label.
 - The detail line wraps between its slots, never inside one: every stage reserves the duration and
   attempt slots, so at a narrow width the line may take a second row before either fills, and a
   stage that ticks or reaches a later attempt moves nothing.

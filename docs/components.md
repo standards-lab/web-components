@@ -592,18 +592,19 @@ without `preview` nothing changes.
   picker button, and the app's uploads below it, each with its progress and a cancel control or
   its finished state; it dispatches `files-select` with an array of the files, and
   `upload-cancel` with an upload's id. It exports its upload type and binds no key.
-- `./stage-timeline.js`: `sl-stage-timeline`, a run's stages as a connected, ordered list of
-  steps in their positions' order, each its name, its state's label and marker, and its time by
-  the foundation's `formatDateTime`, a complete stage's `completedAt` or a failed one's `failedAt`.
-  Given a `startedAt`, a complete or failed stage shows its duration to that time, and an active
-  one the time elapsed, ticking each second, by the foundation's `formatDuration` in its digital
-  style; a start that doesn't parse, or that comes after a complete or failed stage's end, shows
-  none. An `attempt` above 1 shows as "Attempt n". A `note` shows on its own row under the detail
-  line, and a failed stage's `reason` under that;
-  both are part of the step for assistive technology and wrap to the timeline's width without
-  widening it. The active stage is the current step, and a stage that advances or ticks changes in
-  place, moving nothing. It runs one timer, only while connected and an active stage has a valid
-  start. It exports its stage type, holds nothing focusable, and sends no event.
+- `./stage-timeline.js`: `sl-stage-timeline`, a run's stages as a connected, ordered list of steps
+  in their positions' order, each its name, its state's label and marker, and its time by the
+  foundation's `formatDateTime`, a complete or an incomplete stage's `completedAt` or a failed one's
+  `failedAt`. A stage's `state` is `pending`, `active`, `complete`, `incomplete`, for one that ended
+  with only part of its work done, or `failed`. Given a `startedAt`, a complete, incomplete, or
+  failed stage shows its duration to that time, and an active one the time elapsed, ticking each
+  second, by the foundation's `formatDuration` in its digital style; a start that doesn't parse, or
+  that comes after an ended stage's end, shows none. An `attempt` above 1 shows as "Attempt n". A
+  `note` shows on its own row under the detail line, and a failed or an incomplete stage's `reason`
+  under that; both are part of the step for assistive technology and wrap to the timeline's width
+  without widening it. The active stage is the current step, and a stage that advances or ticks
+  changes in place, moving nothing. It runs one timer, only while connected and an active stage has
+  a valid start. It exports its stage type, holds nothing focusable, and sends no event.
 
 ## Sheets
 

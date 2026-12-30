@@ -72,15 +72,14 @@ the foundation's `page.css`:
 - `./search-results.js`: `sl-search-results`, a search's matches under a status line.
 - `./document-list.js`: `sl-document-list`, a page of documents, an `sl-entry` per document.
 - `./chat-thread.js`: `sl-chat-thread`, a conversation's items in order, with captioned images and
-  audio clips, message labels, saved artifacts, compactions, and its `after` slot's children; it
-  opens at its end, or at an item by `showItem`, and its code blocks follow the reader's code-lines
-  preference.
+  audio clips, message labels, saved artifacts, compactions, and its `after` slot's children; its
+  code blocks follow the reader's code-lines preference.
 - `./composer.js`: `sl-composer`, a multi-line text field at least `min-rows` lines tall, its send
   control, its attached files as chips while `accept` names a type, and the command a person
   picks from `commands`.
 - `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a decision for, each
-  shown with its warning as a tag and its conditions as chips, and allowed once, always allowed, or
-  denied with a note, and the control that sends them.
+  shown with its conditions as chips and allowed once, always allowed, or denied with a note, and
+  the control that sends them.
 - `./upload-dropzone.js`: `sl-upload-dropzone`, a zone that takes files, and the app's uploads.
 - `./stage-timeline.js`: `sl-stage-timeline`, a run's stages as an ordered list of steps.
 - `./*.css`: each component's sheet, which its module imports itself.

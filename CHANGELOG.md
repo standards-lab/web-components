@@ -17,9 +17,15 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
   for an item that isn't there or isn't shown, or a thread not held to a height.
 - `sl-composer`'s `focus()` puts the cursor in its field, also before the first render, and takes
   the browser's focus options. Before, it did nothing.
+- `sl-stage-timeline` has the state `incomplete`, for a stage that ended with only part of its work
+  done: orange, a dash as its marker, and "Incomplete" as its label. It shows its `completedAt`,
+  duration, attempt, note, and `reason`, and isn't the current step.
 
 ### Changed
 
+- `StageState` has a fifth member, `"incomplete"`. TypeScript that covers the type exhaustively, a
+  `Record<StageState, …>` or a `switch` with a `never` default, must add it. A page that sets none of
+  its stages to it needs nothing else.
 - The package takes marked 18.4.5, which reads some Markdown more closely to GitHub's rules, so a
   few sources render differently. A bare URL's link ends before an unmatched `]`; a URL whose last
   two host segments hold an underscore stays text; a table takes tabs in its delimiter row and ends
