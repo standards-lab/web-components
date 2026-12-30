@@ -65,6 +65,8 @@ taking it.
 - A page that puts entries in its own `sl-pagination` sets `--pagination-inset: var(--space-xs)` and
   `--pagination-reach: 0px` on it, so the entries' lines reach its edges and its summary and controls
   line up with their content.
+- **A page that already calls `focus()` on `sl-composer`** now moves the focus to its field. Before,
+  the call did nothing.
 - `StageState` has a fifth member, `"incomplete"`. TypeScript that covers the type exhaustively, a
   `Record<StageState, …>` or a `switch` with a `never` default, must add it. A page that sets none of
   its stages to it needs nothing else.
