@@ -4,7 +4,7 @@
 task.run_auto_install = false
 
 [tools]
-"github:standards-lab/claude-plugins" = { version = "0.28.0", version_prefix = "marathon/v" }
+"github:standards-lab/claude-plugins" = { version = "0.29.0", version_prefix = "marathon/v" }
 actionlint = "1.7.12"
 node = "26.15.1"
 pnpm = "12.31.0"

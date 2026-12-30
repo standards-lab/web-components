@@ -4,7 +4,12 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.17.0] - 2026-12-30
+
+This minor release gives every list one row, which a page can use for its own lists too. A call that
+waits on a decision can carry a warning, the chat thread can open at any of its items, the composer
+takes the focus, and a stage can be partly done. Lists look different, so read "Changed" before
+taking it.
 
 ### Added
 
@@ -634,6 +639,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.17.0]: https://github.com/standards-lab/web-components/releases/tag/v0.17.0
 [0.16.0]: https://github.com/standards-lab/web-components/releases/tag/v0.16.0
 [0.15.0]: https://github.com/standards-lab/web-components/releases/tag/v0.15.0
 [0.14.0]: https://github.com/standards-lab/web-components/releases/tag/v0.14.0
