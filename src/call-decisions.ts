@@ -149,9 +149,9 @@ function pretty(text: string): string {
  * opens a note field. A call with a `warning` has its frame in the danger color, and the warning in
  * a filled tag beside its tool, whole, breaking after a slash or a hyphen or between words; the
  * warning is part of the call's accessible name, and one set or cleared later changes the call in
- * place. A call without an id or a tool, or with an id an earlier call has, shows nothing; a blank warning,
- * condition, owner, summary, always label, or arguments shows nothing of its own, and a call with
- * no conditions shows no chips. The arguments' long lines wrap, or, while the root's
+ * place. A call without an id or a tool, or with an id an earlier call has, shows nothing; a blank
+ * warning, condition, owner, summary, always label, or arguments shows nothing of its own, and a
+ * call with no conditions shows no chips. The arguments' long lines wrap, or, while the root's
  * `data-code-lines` is `scroll`, stay whole and scroll sideways: the element mirrors the root's
  * attribute onto itself and follows its changes.
  *
