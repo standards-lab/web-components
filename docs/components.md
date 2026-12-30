@@ -158,14 +158,16 @@ the tests measure as they do.
   pretty-printed in a native details, collapsed; events appended leave those shown in place, and a
   constrained log scrolls inside, following the newest only from its end. It exports its event
   type, a CloudEvents subset, and sends no event.
-- `./search-results.js`: `sl-search-results`, a search's matches under a status line, each a
-  native button of its document's name, the field it matched in, and its snippet, marked
-  case-insensitively as text for the query the matches were set with; its count names that query
-  too, and says how many of a paged search's `total` it shows, while any are shown, and with none,
-  "No matches" names the query the empty matches were set with; it dispatches `open` with a
-  match's id, and has loading and error states. Held to a height, the matches scroll under the
-  status line, which stays in view; unheld, the results are as tall as their content. It exports
-  its match type and binds no key.
+- `./search-results.js`: `sl-search-results`, a search's matches under a status line, each [the
+  row](#the-row), whole a native button: an icon by the match's `content_type`, a plain file's
+  without it; its document's name; "in name" after the name for a match in it, and nothing for one
+  in the content; and its snippet. The query is marked case-insensitively as text for the query the
+  matches were set with; its count names that query too, and says how many of a paged search's
+  `total` it shows, while any are shown, and with none, "No matches" names the query the empty
+  matches were set with; it dispatches `open` with a match's id, and has loading and error states.
+  Held to a height, the matches scroll under the status line, which stays in view; unheld, the
+  results are as tall as their content. Its rows run from edge to edge, and `--row-inset` moves
+  their content and the status line together. It exports its match type and binds no key.
 - `./document-list.js`: `sl-document-list`, a page of documents composed of the components above, an
   `sl-entry` per document inside one `sl-pagination`, whose properties it takes under the same names
   and hands through; it marks the selected document's entry, hands a document's `status_tone`,
@@ -608,9 +610,9 @@ without `preview` nothing changes.
 
 ### The row
 
-`row.css` gives a list of the page's own the row that the entry and the document list show. Link it
-after the foundation's entry; it is in the layer `components`, so a page's later layers win over it.
-Its header documents every class.
+`row.css` gives a list of the page's own the row that the entry, the document list, and the search
+results show. Link it after the foundation's entry; it is in the layer `components`, so a page's
+later layers win over it. Its header documents every class.
 
 ```html
 <ul class="list-bare" aria-label="Uploads">

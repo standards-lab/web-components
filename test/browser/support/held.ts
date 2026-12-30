@@ -9,11 +9,15 @@ import type { Page } from "@standards-lab/web-tooling/browser.js";
 /** A box's edges, rounded to the half pixel, `[top, bottom, left, right]`. */
 export type Edges = [number, number, number, number];
 
-/** One host's measure: the host's box, the component's, the region's, and each fixed part's. */
+/**
+ * One host's measure: the host's box, the component's, the region's, with its overflow, and each
+ * fixed part's.
+ */
 export interface Placed {
   host: Edges;
   element: Edges;
   region: Edges;
+  overflow: string;
   scrollHeight: number;
   clientHeight: number;
   fixed: [string, Edges][];
@@ -68,6 +72,7 @@ export async function measureHeld(
         host: edges(host),
         element: edges(element),
         region: edges(scroller),
+        overflow: getComputedStyle(scroller).overflowY,
         scrollHeight: scroller.scrollHeight,
         clientHeight: scroller.clientHeight,
         fixed: ${JSON.stringify(fixed)}
@@ -124,7 +129,7 @@ export function assertHeld(measured: Held, name: string, room = measured.reach):
       `${name} ${where}: ${placed.element} inside the host ${placed.host}`,
     );
     assert.ok(
-      placed.scrollHeight > placed.clientHeight,
+      placed.overflow === "auto" && placed.scrollHeight > placed.clientHeight,
       `${name} ${where}: the region scrolls, ${placed.scrollHeight} > ${placed.clientHeight}`,
     );
     for (const [part, box] of placed.fixed) {

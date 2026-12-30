@@ -1,17 +1,20 @@
-// The search results, Lit with a shadow root: a search's matches, each a document's name and the
-// snippet around where the query matched, the query's occurrences marked, under a status line
-// that says where the search stands. Each match is a native button that sends `open` with its
-// document's id. The match is a structural shape of its own, which a search API's match fits as
-// it is; the component knows no SDK and no domain. It binds no key.
+// The search results, Lit with a shadow root: a search's matches, each a row of a document's name
+// and the snippet around where the query matched, the query's occurrences marked, under a status
+// line that says where the search stands. Each row is a native button that sends `open` with its
+// document's id. The match is a structural shape of its own, which a search API's match fits as it
+// is; the component knows no SDK and no domain. It binds no key.
 // See docs/internals.md
 
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
 import elements from "@standards-lab/web-foundation/baseline/elements.css" with { type: "css" };
 import reset from "@standards-lab/web-foundation/baseline/reset.css" with { type: "css" };
 import utilities from "@standards-lab/web-foundation/utilities.css" with { type: "css" };
 import { define, emit } from "@standards-lab/web-foundation/dom.js";
+import { contentIcon } from "./content-icon.ts";
+import row from "./row.css" with { type: "css" };
 import styles from "./search-results.css" with { type: "css" };
 
 /** The tag the element defines. */
@@ -29,23 +32,20 @@ export type MatchField = "name" | "content";
 /**
  * A match as the results show it: the document's id and name, the field the query matched in, and
  * the snippet of that field's text around the match, an ellipsis (U+2026) at an end it cuts short.
+ * `content_type`, the document's, chooses the match's icon, a plain file's without it.
  */
 export interface SearchMatch {
   id: string;
   name: string;
   field: MatchField;
   snippet: string;
+  content_type?: string | null;
 }
 
 /** `open`'s detail: the id of the matched document to open. */
 export interface SearchOpenDetail {
   id: string;
 }
-
-const fields: Record<MatchField, string> = {
-  name: "in name",
-  content: "in content",
-};
 
 function needleOf(query: string): string[] {
   return Array.from((query ?? "").trim().replace(/\s+/g, " "));
@@ -96,12 +96,13 @@ function count(shown: number, total: number): string {
  * Shows a search's matches under its status line. The status line says where the search stands: a
  * prompt before any query is answered, searching, the count of matches for the query they answer,
  * no matches for the query an empty answer was for, or that the search failed, with `message`
- * saying why. Each match is a button, as wide as the results: its document's name, with the field
- * it matched in at the line's end, and under them the snippet around the match; a match in the name
- * whose snippet only repeats the name shows the name alone. The query's occurrences in the name and
- * the snippet are marked, case-insensitively. Activating a match sends `open` with its id. A paged
- * search sets `total`, how many match in all, and the count says how many of them are shown; with
- * no matches shown, the total counts nothing, and the line says there are none, as without it.
+ * saying why. Each match is the row sheet's row, whole a button: the icon of its document's type,
+ * the document's name, "in name" after it for a match in the name, and under them the snippet
+ * around the match; a match in the name whose snippet only repeats the name shows the name alone.
+ * The query's occurrences in the name and the snippet are marked, case-insensitively. Activating a
+ * match sends `open` with its id. A paged search sets `total`, how many match in all, and the count
+ * says how many of them are shown; with no matches shown, the total counts nothing, and the line
+ * says there are none, as without it.
  *
  * The status line is the results' one live region, polite, and stays in place across every
  * state, so each change of its text is read: a count once the matches arrive, a failure's reason.
@@ -123,11 +124,15 @@ function count(shown: number, total: number): string {
  * and needs no second query property; one that filters the matches shown by a new query sets them
  * again with it.
  *
+ * The rows run from edge to edge of the results, and the status line starts where their content
+ * does, at `--row-inset`, which a page sets on the results or an ancestor to line them up with
+ * itself.
+ *
  * Held to a height, by a size on the host or a sized flex or grid parent, the matches scroll
  * under the status line, which stays in view; unheld, the results are as tall as their content.
  */
 export class SearchResults extends LitElement {
-  static styles = [reset, elements, utilities, styles];
+  static styles = [reset, elements, utilities, row, styles];
 
   static properties = {
     query: { type: String },
@@ -190,13 +195,20 @@ export class SearchResults extends LitElement {
   }
 
   #match(match: SearchMatch, needle: readonly string[]) {
-    return html`<li>
-      <button type="button" class="match" data-field=${match.field} @click=${() => this.#open(match)}>
-        <span class="head head-row">
-          <span class="name head-name">${withMarks(match.name, needle)}</span>
-          <span class="field head-end text-quiet-xs text-nowrap">${fields[match.field] ?? match.field}</span>
+    return html`<li class="row">
+      <button type="button" class="row-main" @click=${() => this.#open(match)}>
+        <span class="row-icon">${unsafeHTML(contentIcon(match.content_type))}</span>
+        <span class="row-words">
+          <span class="row-name">${withMarks(match.name, needle)}</span>
+          ${match.field === "name" ? html`<span class="row-status">in name</span>` : nothing}
+          ${
+            repeatsName(match)
+              ? nothing
+              : html`<span class="row-quiet"
+                  ><span class="row-part">${withMarks(joined(match.snippet), needle)}</span></span
+                >`
+          }
         </span>
-        ${repeatsName(match) ? nothing : html`<span class="snippet text-quiet-s">${withMarks(joined(match.snippet), needle)}</span>`}
       </button>
     </li>`;
   }

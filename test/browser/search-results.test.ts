@@ -15,7 +15,7 @@ interface Shown {
   list: [string | null, string | null] | null;
   matches: {
     type: string;
-    field: string;
+    field: string | null;
     name: string | null;
     snippet: string | null;
     text: string;
@@ -69,11 +69,11 @@ describe("search results", { timeout: 60_000 }, () => {
           state: results.getAttribute("state"),
           status: [status.getAttribute("role"), status.textContent.replace(/\\s+/g, " ").trim()],
           list: list && [list.getAttribute("aria-label"), list.getAttribute("aria-busy")],
-          matches: [...root.querySelectorAll("li > button.match")].map((button) => ({
+          matches: [...root.querySelectorAll("li.row > button.row-main")].map((button) => ({
             type: button.type,
-            field: button.querySelector(".field").textContent,
-            name: runs(button.querySelector(".name")),
-            snippet: runs(button.querySelector(".snippet")),
+            field: button.querySelector(".row-status")?.textContent ?? null,
+            name: runs(button.querySelector(".row-name")),
+            snippet: runs(button.querySelector(".row-part")),
             text: button.textContent.replace(/\\s+/g, " ").trim(),
             elements: [...button.querySelectorAll("*")].map((element) => element.localName),
           })),
@@ -121,7 +121,7 @@ describe("search results", { timeout: 60_000 }, () => {
   test("held shorter than their content, the matches scroll under the status line, which stays in view; unheld, they are as tall as their content", async () => {
     await mount({ query: "report", items: matches });
     const held = await measureHeld(page, "sl-search-results", ".matches", [".status"], "li");
-    assertHeld(held, "the results");
+    assertHeld(held, "the results", 0);
   });
 
   test("idle, before any query, the status line prompts, and no list shows", async () => {
@@ -192,7 +192,7 @@ describe("search results", { timeout: 60_000 }, () => {
     ]);
   });
 
-  test("each match is a native button: its name, its field's label, and its snippet, the query marked in either case", async () => {
+  test('each match is a native button: its name, "in name" for a match in it and nothing for one in the content, and its snippet, the query marked in either case', async () => {
     await mount({ query: "report", items: matches });
     const { status, list, matches: shown } = await read();
     assert.deepEqual(status, ["status", "3 matches for “report”"]);
@@ -202,22 +202,99 @@ describe("search results", { timeout: 60_000 }, () => {
       [
         {
           type: "button",
-          field: "in content",
+          field: null,
           name: "quarterly-[report].md",
           snippet: "…+revenue rose. This [report] covers the regions+…",
         },
         { type: "button", field: "in name", name: "[Report] template.docx", snippet: null },
         {
           type: "button",
-          field: "in content",
+          field: null,
           name: "notes.md",
           snippet: "…+a weekly [REPORT], not a monthly [report].",
         },
       ],
     );
-    assert.ok(shown.every(({ text }, index) => text.startsWith(matches[index].name)));
+    assert.deepEqual(
+      shown.map(({ text }) => text.replaceAll("\u2060", "")),
+      [
+        "quarterly-report.md …revenue rose. This report covers the regions…",
+        "Report template.docx in name",
+        "notes.md …a weekly REPORT, not a monthly report.",
+      ],
+      "nothing said of a match in the content",
+    );
     await mount({ query: "report", items: matches.slice(0, 1) });
     assert.deepEqual((await read()).status, ["status", "1 match for “report”"]);
+  });
+
+  test("a match's icon follows its content type, a plain file's without one", async () => {
+    const types = ["text/csv", "image/png", "application/pdf", null, undefined];
+    await mount({
+      query: "report",
+      items: types.map((content_type, i) => ({ ...matches[0], id: `t-${i}`, content_type })),
+    });
+    const icons: string[] = await page.evaluate(`(async () => {
+      const drawn = new Map();
+      for (const name of ["file-16", "image-16", "table-16"]) {
+        const holder = document.createElement("div");
+        holder.innerHTML = (await import("@standards-lab/web-icons/octicon/" + name)).default;
+        drawn.set(holder.innerHTML, name);
+      }
+      return [...document.querySelector("sl-search-results").shadowRoot.querySelectorAll(".row-icon > svg")]
+        .map((svg) => drawn.get(svg.outerHTML));
+    })()`);
+    assert.deepEqual(icons, ["table-16", "image-16", "file-16", "file-16", "file-16"]);
+  });
+
+  test("a line ends each match from edge to edge, with no gap, and --row-inset lines the matches' content up with the status line", async () => {
+    await mount({ query: "report", items: matches });
+    for (const inset of ["", "0px", "40px"]) {
+      const shown: {
+        list: number[];
+        rows: { box: number[]; border: string[]; icon: number }[];
+        status: number;
+        wanted: number;
+      } = await page.evaluate(`(async () => {
+        const results = document.querySelector("sl-search-results");
+        results.style.setProperty("--row-inset", ${JSON.stringify(inset)});
+        const box = (element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect();
+          return [left, right, top, bottom];
+        };
+        const probe = document.querySelector("main").appendChild(document.createElement("div"));
+        probe.style.inlineSize = ${JSON.stringify(inset || "var(--space-xs)")};
+        const wanted = probe.getBoundingClientRect().width;
+        probe.remove();
+        return {
+          list: box(results),
+          rows: [...results.shadowRoot.querySelectorAll("li")].map((row) => {
+            const style = getComputedStyle(row);
+            return {
+              box: box(row),
+              border: [style.borderBlockStartWidth, style.borderInlineStartWidth,
+                style.borderBlockEndWidth, getComputedStyle(row.querySelector("button")).borderTopWidth],
+              icon: box(row.querySelector(".row-icon"))[0],
+            };
+          }),
+          status: box(results.shadowRoot.querySelector(".status .label"))[0],
+          wanted,
+        };
+      })()`);
+      const where = `--row-inset ${inset || "unset"}`;
+      const { list, rows, status, wanted } = shown;
+      const near = (a: number, b: number) => Math.abs(a - b) <= 0.5;
+      for (const [index, { box, border, icon }] of rows.entries()) {
+        assert.ok(
+          near(box[0], list[0]) && near(box[1], list[1]),
+          `${where}: a row short of an edge`,
+        );
+        assert.deepEqual(border, ["0px", "0px", "1px", "0px"], `${where}: the line alone`);
+        assert.ok(near(icon, list[0] + wanted), `${where}: an icon at ${icon}, not ${wanted}`);
+        if (index > 0) assert.ok(near(box[2], rows[index - 1].box[3]), `${where}: a gap`);
+      }
+      assert.ok(near(status, list[0] + wanted), `${where}: the status line at ${status}`);
+    }
   });
 
   test("a total above the matches given says how many of it are shown; unset, no more, or no matches, the count is theirs", async () => {
@@ -386,7 +463,17 @@ describe("search results", { timeout: 60_000 }, () => {
       match.snippet,
       "<i>aab</i> and [<b>(a+b)*</b>] and [<B>(A+B)*</B>], never ab or aab",
     );
-    assert.deepEqual(match.elements, ["span", "span", "span", "span", "mark", "mark"]);
+    assert.deepEqual(match.elements, [
+      "span",
+      "svg",
+      "path",
+      "span",
+      "span",
+      "span",
+      "span",
+      "mark",
+      "mark",
+    ]);
     await mount({
       query: ".*",
       items: [{ id: "y", name: "a.b", field: "content", snippet: "x.*y .* z" }],
@@ -438,7 +525,7 @@ describe("search results", { timeout: 60_000 }, () => {
       const results = document.querySelector("sl-search-results");
       results.style.inlineSize = "12rem";
       await results.updateComplete;
-      const snippet = results.shadowRoot.querySelector(".snippet");
+      const snippet = results.shadowRoot.querySelector(".row-part");
       const range = document.createRange();
       const text = document.createTreeWalker(snippet, NodeFilter.SHOW_TEXT).nextNode();
       range.setStart(text, 0);

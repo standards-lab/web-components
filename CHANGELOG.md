@@ -8,32 +8,40 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 
 ### Added
 
-- `row.css` gives a page's own lists the row that `sl-entry` and `sl-document-list` show, by
-  documented classes, with places for controls at a row's end and for a line beneath.
+- `row.css` gives a page's own lists the row that `sl-entry`, `sl-document-list`, and
+  `sl-search-results` show, by documented classes, with places for controls at a row's end and for a
+  line beneath.
   [The row](https://github.com/standards-lab/web-components/blob/main/docs/components.md#the-row)
   shows the markup.
 - `--row-inset`, set on a list or an ancestor, is the inline space between a row's edge and what it
   holds, so rows line up with the page around them. In `sl-document-list` it moves the summary, the
-  status line, and the controls too.
+  status line, and the controls too, and in `sl-search-results` the status line.
 - A file in `sl-entry` and a document in `sl-document-list` take `type_label`, words shown in place
   of the content type, and `details`, a list of short texts shown before the date. A directory takes
   `details` too.
+- A match in `sl-search-results` takes `content_type`, which chooses its icon. Without it, the icon
+  is a plain file's.
 - `content-icon.js` exports `contentIcon(contentType)`, the icon a file's row shows.
 - `sl-pagination` takes `--pagination-inset`, the inline inset of its summary, `before` slot, and
   controls, and `--pagination-reach`, the room around its children for their focus rings.
 
 ### Changed
 
-- **`sl-entry` and `sl-document-list` look different.** An entry has an icon and no frame: a thin
-  line ends it, from edge to edge, with no gap to the next. Its name is in regular weight and in the
-  body font, and its status stands directly after the name with a dot before it. A selected entry has
-  a tint and a bar at its start in place of the accent frame, and its focus ring is inside it. Check
-  a layout that relied on the entries' frames or on the space between them.
+- **`sl-entry`, `sl-document-list`, and `sl-search-results` look different.** An entry or a match
+  has an icon and no frame: a thin line ends it, from edge to edge, with no gap to the next. Its
+  name is in regular weight and in the body font, and its status stands directly after the name with
+  a dot before it. A selected entry has a tint and a bar at its start in place of the accent frame,
+  and its focus ring is inside it. Check a layout that relied on the frames or on the space between
+  them.
+- **A match in the content no longer says "in content"**, on the screen or in its button's name. A
+  match in the name says "in name" directly after it. A test that finds a match by "in content" must
+  change.
 - **An entry shows no time of day**, only its date. The whole time is in the `time` element's
   `datetime`.
 - **A page whose import map lists each icon must add** `file-16`, `file-directory-16`, `image-16`,
   `table-16`, `unmute-16`, and `video-16`, each under `@standards-lab/web-icons/octicon/`, or
-  `entry.js` and `document-list.js` don't load. web-icons 0.1.0, the peer already required, has them.
+  `entry.js`, `document-list.js`, and `search-results.js` don't load. The last needs all but
+  `file-directory-16`. web-icons 0.1.0, the peer already required, has them.
 - A page that puts entries in its own `sl-pagination` sets `--pagination-inset: var(--space-xs)` and
   `--pagination-reach: 0px` on it, so the entries' lines reach its edges and its summary and controls
   line up with their content.

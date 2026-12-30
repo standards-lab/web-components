@@ -17,7 +17,12 @@
           "@lit/reactive-element": "/deps/@lit/reactive-element/reactive-element.js",
           "@lit/reactive-element/": "/deps/@lit/reactive-element/",
           "marked": "/deps/marked/lib/marked.esm.js",
-          "@standards-lab/web-foundation/": "/deps/@standards-lab/web-foundation/dist/"
+          "@standards-lab/web-foundation/": "/deps/@standards-lab/web-foundation/dist/",
+          "@standards-lab/web-icons/octicon/file-16": "/deps/@standards-lab/web-icons/dist/octicon/file-16.js",
+          "@standards-lab/web-icons/octicon/image-16": "/deps/@standards-lab/web-icons/dist/octicon/image-16.js",
+          "@standards-lab/web-icons/octicon/table-16": "/deps/@standards-lab/web-icons/dist/octicon/table-16.js",
+          "@standards-lab/web-icons/octicon/unmute-16": "/deps/@standards-lab/web-icons/dist/octicon/unmute-16.js",
+          "@standards-lab/web-icons/octicon/video-16": "/deps/@standards-lab/web-icons/dist/octicon/video-16.js"
         }
       }
     </script>
@@ -30,6 +35,7 @@
         {
           id: "0193a5c1-2f60-7a8b-8c9d-0e1f2a3b4c5d",
           name: "quarterly-report.md",
+          content_type: "text/markdown",
           field: "content",
           snippet: "…revenue rose 12% over the quarter. This report covers the three regions and their…",
         },
@@ -46,10 +52,27 @@
           snippet: "…asked for a weekly status Report, not a monthly one; the team agreed to try it for…",
         },
       ];
+      const typed = [
+        ["interview-harbor.ogg", "audio/ogg", "…so the report was read aloud to everyone at the table…"],
+        ["walk-through.mp4", "video/mp4", "…and here you see the page of the report that he means…"],
+        ["report-cover.png", "image/png", "report-cover.png"],
+        ["delivery-times.csv", "text/csv", "…report,date,hours…"],
+        ["report", undefined, "…the report itself…"],
+      ].map(([name, content_type, snippet], i) => ({
+        id: `typed-${i}`,
+        name,
+        content_type,
+        field: snippet === name ? "name" : "content",
+        snippet,
+      }));
+      const hundred = Array.from({ length: 100 }, (_, i) => ({
+        ...matches[i % matches.length],
+        id: `hundred-${i + 1}`,
+      }));
       const long = [
         {
           id: "0193a5c7-0a1b-7c2d-8e3f-4a5b6c7d8e9f",
-          name: "2026-10-29-site-survey-north-campus-building-c-mechanical-and-electrical-findings-report.md",
+          name: "report-of-the-joint-meeting-between-the-northern-office-and-the-suppliers-about-deliveries-in-winter-and-the-second-agreement.docx",
           field: "content",
           snippet:
             "…the chiller plant on the roof of building C was last serviced in March; this report recommends a full…",
@@ -101,6 +124,19 @@
             label: "Matches: in content and in a name, the query marked in either case",
             build: results({ query: "report", items: matches }),
           },
+          {
+            label: "Icons by content type: a sound, a video, a picture, a table, and a file with none",
+            build: results({ query: "report", items: typed }),
+          },
+          {
+            label: "A hundred matches held to a height, set to line up with their page",
+            build: () => {
+              const held = results({ query: "report", items: hundred, total: 240 })();
+              held.className = "held";
+              held.style.setProperty("--row-inset", "0px");
+              return held;
+            },
+          },
           { label: "One match", build: results({ query: "report", items: matches.slice(0, 1) }) },
           {
             label: "A paged search's first page: its matches of the total",
@@ -116,7 +152,7 @@
             }),
           },
           {
-            label: "A long name and long snippets, wrapping, their ellipses kept",
+            label: "A name of 130 characters and long snippets, wrapping, their ellipses kept",
             build: results({ query: "report", items: long }),
           },
           {

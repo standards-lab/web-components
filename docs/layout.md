@@ -47,10 +47,10 @@ layout each one promises.
   a focused child's outline, which the scroller clips, stays whole at its edges and when focus
   scrolls it into view; the rows above and below take the same inline padding. A region that holds
   only the row sheet's rows needs none, since each draws its outline inside itself.
-- A row whose label sits at the line's end (the artifact viewer's header, a search match's head) is
-  a wrapping flex row: the name is `flex: 1 1 16ch` up to `max-content`, and the label's auto
-  inline-start margin takes the space the name leaves, so the label leaves the name's line only when
-  the two don't fit side by side, and a short name never wraps it in a parent sized to the content.
+- A row whose label sits at the line's end (the artifact viewer's header) is a wrapping flex row:
+  the name is `flex: 1 1 16ch` up to `max-content`, and the label's auto inline-start margin takes
+  the space the name leaves, so the label leaves the name's line only when the two don't fit side by
+  side, and a short name never wraps it in a parent sized to the content.
 - A slot that must not change width as its text changes (the composer's action, the stage
   timeline's label, time, duration, and attempt) stacks every text it may show in one grid cell,
   the ones not shown `visibility: hidden`, so it is as wide as the widest.

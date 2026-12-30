@@ -192,6 +192,7 @@ describe("components", { timeout: 60_000 }, () => {
           "sl-upload-dropzone": [...base, "utilities", "motion", "own"],
           "sl-chat-thread": [...base, "utilities", "glyph-button", "motion", "own"],
           "sl-composer": [...base, "utilities", "glyph-button", "own"],
+          "sl-search-results": [...base, "utilities", "row", "own"],
           "sl-entry": [...base, "utilities", "row", "own"],
           "sl-status-badge": [...base, "own"],
           "sl-settings": [...base, "meta", "structure", "utilities", "own"],
@@ -631,7 +632,7 @@ describe("components", { timeout: 60_000 }, () => {
             tag,
             (shown) => shown.scheme === scheme && shown.space === "compact",
           );
-          if (["sl-shortcuts", "sl-entry", "sl-document-list"].includes(tag)) {
+          if (["sl-shortcuts", "sl-entry", "sl-document-list", "sl-search-results"].includes(tag)) {
             for (const look of [mono, sans]) {
               assert.equal(look.font, look.body, `${tag}, ${scheme}: its text in the body font`);
             }
@@ -2351,14 +2352,14 @@ describe("components", { timeout: 60_000 }, () => {
 
   const SEARCHES = `(section) => [...document.querySelectorAll(section + " sl-search-results")]`;
 
-  test("the search results' specimen renders every state within 390px, their field labels whole, in every profile", async () => {
+  test('the search results\' specimen renders every state within 390px, "in name" whole and directly after its name, in every profile', async () => {
     const measure = `() => {
       const list = document.querySelector(".narrow .states");
       const lines = ${LINES};
       const shown = (${SEARCHES})("main").map((results) => {
         const root = results.shadowRoot;
         const box = results.getBoundingClientRect();
-        const parts = [...root.querySelectorAll(".status, ul, li, button, .head, .name, .field, .snippet, mark")];
+        const parts = [...root.querySelectorAll(".status, ul, li, button, .row-icon, .row-name, .row-status, .row-part, mark")];
         return {
           narrow: results.closest(".narrow") !== null,
           fit: results.closest("#fit") !== null,
@@ -2369,17 +2370,14 @@ describe("components", { timeout: 60_000 }, () => {
               return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
             })
             .map((part) => part.localName + "." + part.className),
-          broken: [...root.querySelectorAll(".field")]
+          broken: [...root.querySelectorAll(".row-status")]
             .filter((part) => lines(part) > 1)
             .map((part) => part.textContent),
-          beside: [...root.querySelectorAll(".match")]
-            .filter((button) => button.querySelector(".name").textContent.length < 24)
-            .map((button) => {
-              const name = button.querySelector(".name").getBoundingClientRect();
-              const field = button.querySelector(".field").getBoundingClientRect();
-              const head = button.querySelector(".head").getBoundingClientRect();
-              return Math.abs(name.bottom - field.bottom) < 3 && Math.abs(field.right - head.right) < 1;
-            }),
+          beside: [...root.querySelectorAll(".row-status")].map((field) => {
+            const name = [...field.parentElement.querySelector(".row-name").getClientRects()].at(-1);
+            const { left, bottom } = field.getBoundingClientRect();
+            return Math.abs(name.bottom - bottom) < 4 && left > name.right && left - name.right < 16;
+          }),
         };
       });
       return { overflow: list.scrollWidth - list.clientWidth, shown };
@@ -2397,21 +2395,21 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        26,
-        `${profile}: eleven states twice, the three fits, and the focus state`,
+        30,
+        `${profile}: thirteen states twice, the three fits, and the focus state`,
       );
       for (const [index, { narrow, fit, status, outside, broken, beside }] of shown.entries()) {
         const where = `${profile}, results ${index}${narrow ? " at 390px" : ""}`;
         assert.ok(status, `${where}: a status line`);
         assert.deepEqual(outside, [], `${where}: parts outside the results`);
-        assert.deepEqual(broken, [], `${where}: a field label broken across lines`);
+        assert.deepEqual(broken, [], `${where}: "in name" broken across lines`);
         if (!narrow && !fit) {
-          assert.ok(beside.every(Boolean), `${where}: a short name's field label off its line`);
+          assert.ok(beside.every(Boolean), `${where}: "in name" away from its name`);
         }
       }
       assert.ok(
         shown.some(({ narrow, fit, beside }) => !narrow && !fit && beside.length > 0),
-        `${profile}: a short name at full width`,
+        `${profile}: a match in a name at full width`,
       );
     }
   });
@@ -2429,14 +2427,14 @@ describe("components", { timeout: 60_000 }, () => {
           const box = results.getBoundingClientRect();
           return {
             parent: results.parentElement.className,
-            matches: root.querySelectorAll(".match").length,
-            oneLine: [...root.querySelectorAll(".match")].every((button) => {
-              const name = button.querySelector(".name").getBoundingClientRect();
-              const field = button.querySelector(".field").getBoundingClientRect();
-              const snippet = button.querySelector(".snippet");
-              return Math.abs(name.bottom - field.bottom) < 3 && (!snippet || lines(snippet) === 1);
+            matches: root.querySelectorAll(".row-main").length,
+            oneLine: [...root.querySelectorAll(".row-main")].every((button) => {
+              const name = button.querySelector(".row-name").getBoundingClientRect();
+              const field = button.querySelector(".row-status")?.getBoundingClientRect();
+              const snippet = button.querySelector(".row-part");
+              return (!field || Math.abs(name.bottom - field.bottom) < 4) && (!snippet || lines(snippet) === 1);
             }),
-            outside: [...root.querySelectorAll(".status, button, .name, .field, .snippet")].filter((part) => {
+            outside: [...root.querySelectorAll(".status, button, .row-name, .row-status, .row-part")].filter((part) => {
               const rect = part.getBoundingClientRect();
               return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
             }).length,
