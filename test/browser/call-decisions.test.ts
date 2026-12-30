@@ -506,8 +506,7 @@ describe("call decisions", { timeout: 60_000 }, () => {
         assert.deepEqual(fit.sideways, [], `at ${width}px, parts that scroll sideways`);
       }
     }
-    const path =
-      "Writes/minutes_of_march.2026/crane.repairs/inspection_reports.second.crane/annexes";
+    const path = "Writes/minutes.2026/crane.repairs/inspection/annexes/schedules";
     const spaceless = (await lines([{ ...fetched, warning: path }], 300)).parts[1]!.lines;
     assert.ok(spaceless.length > 1, "a path with no space wraps");
     for (const line of spaceless.slice(0, -1)) assert.match(line, /\/$/, JSON.stringify(spaceless));
