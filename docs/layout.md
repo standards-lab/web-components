@@ -44,10 +44,11 @@ layout each one promises.
   line, and controls are its other rows. A consumer that constrains the host's block size, by a
   size on the host or a sized flex or grid parent, holds the component there, and the list scrolls
   between rows that stay in view; unconstrained, the component is as tall as its content.
-- The pagination's region is padded by the foundation's `--focus-reach`, and scroll-padded too, so
-  a focused child's outline, which the scroller clips, stays whole at its edges and when focus
-  scrolls it into view; the rows above and below take the same inline padding. A region that holds
-  only the row sheet's rows needs none, since each draws its outline inside itself.
+- The pagination's region is padded by `--pagination-reach`, the foundation's `--focus-reach` when
+  unset, and scroll-padded too, so a focused child's outline, which the scroller clips, stays whole
+  at its edges and when focus scrolls it into view; the rows above and below take
+  `--pagination-inset`, the same length when unset. A region that holds only the row sheet's rows
+  needs none, since each draws its outline inside itself.
 - A row whose label sits at the line's end (the artifact viewer's header) is a wrapping flex row:
   the name is `flex: 1 1 16ch` up to `max-content`, and the label's auto inline-start margin takes
   the space the name leaves, so the label leaves the name's line only when the two don't fit side by
@@ -241,7 +242,8 @@ layout each one promises.
   each wrapped line is cut away, and no line begins or ends with one.
 - The icon's tile is a control's height, so it keeps to the density, and stands at the name's first
   line however long the name is.
-- The controls at a row's end move under its words where the words would have less than 22rem.
+- The controls at a row's end move under its `.row-main` where that, its icon and inset included,
+  would have less than 22rem.
 
 ## Entry
 
@@ -299,11 +301,11 @@ layout each one promises.
   frame, in that order. The calls stack in a grid of one `minmax(0, 1fr)` column, as the fieldset's
   own parts do, so a long line wraps to the frame rather than widen it.
 - A warned call's frame takes the danger color, and an inset shadow a line wide makes it heavier
-  without moving anything. Its legend floats, which takes it off the border, so the frame is unbroken
-  around the tool and the warning's tag however many lines the tag takes. The two are a flex row that
-  wraps, so the tag moves under the tool whole before it breaks; it breaks at its spaces and at the
-  `wbr` the module puts after each slash, and inside a word only when that word alone is wider than
-  the line.
+  without moving anything. Its legend floats, which takes it off the border, so the frame is
+  unbroken around the tool and the warning's tag however many lines the tag takes. The two are a
+  flex row that wraps, so the tag moves under the tool whole before it breaks; it breaks at its
+  spaces, after its hyphens, as the browser breaks any text, and at the `wbr` the module puts after
+  each slash. It breaks inside a word only when that word alone is wider than the line.
 - The arguments are a pre with the foundation's `.code-lines` class, which the element's sheet
   doesn't override: by default it wraps its lines and breaks a long unbroken command anywhere, so
   it never scrolls sideways, and under the reader's `scroll` preference it keeps each line whole

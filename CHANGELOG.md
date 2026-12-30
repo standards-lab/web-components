@@ -29,9 +29,10 @@ taking it.
 - `content-icon.js` exports `contentIcon(contentType)`, the icon a file's row shows.
 - `sl-pagination` takes `--pagination-inset`, the inline inset of its summary, `before` slot, and
   controls, and `--pagination-reach`, the room around its children for their focus rings.
-- A call in `sl-call-decisions` may carry `warning`, a short text in the host's own words. The call's
-  frame is then in the danger color, and a filled tag beside the tool's name shows the text whole.
-  The warning is part of the call's accessible name. A blank one, or none, shows the call as before.
+- A call in `sl-call-decisions` may carry `warning`, a short text in the host's own words. The
+  call's frame is then in the danger color, and a filled tag beside the tool's name shows the text
+  whole, breaking after a slash, between words, and after a hyphen. The warning is part of the
+  call's accessible name. A blank one, or none, shows the call as before.
 - `sl-chat-thread` has `showItem(index)`, which opens a held thread at the item at that place in
   `items` instead of at its end. Called directly after `items` is set, it brings the item's start to
   the top of the thread's frame, or as near it as the end allows. It answers whether it did: false
@@ -49,16 +50,18 @@ taking it.
   name is in regular weight and in the body font, and its status stands directly after the name with
   a dot before it. A selected entry has a tint and a bar at its start in place of the accent frame,
   and its focus ring is inside it. Check a layout that relied on the frames or on the space between
-  them.
+  them, and remove any gap a page sets between its own entries.
 - **A match in the content no longer says "in content"**, on the screen or in its button's name. A
   match in the name says "in name" directly after it. A test that finds a match by "in content" must
   change.
-- **An entry shows no time of day**, only its date. The whole time is in the `time` element's
-  `datetime`.
-- **A page whose import map lists each icon must add** `file-16`, `file-directory-16`, `image-16`,
-  `table-16`, `unmute-16`, and `video-16`, each under `@standards-lab/web-icons/octicon/`, or
-  `entry.js`, `document-list.js`, and `search-results.js` don't load. The last needs all but
-  `file-directory-16`. web-icons 0.1.0, the peer already required, has them.
+- **An entry shows no time of day**, only its date, on the screen and in its button's name. The
+  whole time is in the `time` element's `datetime`. A test that finds an entry by its time must
+  change.
+- **A page with an import map must map** `file-16`, `file-directory-16`, `image-16`, `table-16`,
+  `unmute-16`, and `video-16`, each under `@standards-lab/web-icons/octicon/`, or `entry.js`,
+  `document-list.js`, and `search-results.js` don't load. The last needs all but
+  `file-directory-16`. web-icons 0.1.0, the peer already required, has them. A map that lists lit's
+  modules one by one also adds `lit/directives/unsafe-html.js`.
 - A page that puts entries in its own `sl-pagination` sets `--pagination-inset: var(--space-xs)` and
   `--pagination-reach: 0px` on it, so the entries' lines reach its edges and its summary and controls
   line up with their content.
@@ -66,10 +69,10 @@ taking it.
   `Record<StageState, …>` or a `switch` with a `never` default, must add it. A page that sets none of
   its stages to it needs nothing else.
 - The package takes marked 18.4.5, which reads some Markdown more closely to GitHub's rules, so a
-  few sources render differently. A bare URL's link ends before an unmatched `]`; a URL whose last
-  two host segments hold an underscore stays text; a table takes tabs in its delimiter row and ends
-  at a line that holds only an HTML tag; a task item takes a tab between its brackets; and a fenced
-  code block in a list item keeps its leading tabs.
+  few sources render differently. A bare URL's link leaves out an unmatched `]` at its end; a bare
+  URL with an underscore in either of its host's last two segments stays text; a table takes tabs in
+  its delimiter row and ends at a line that holds only an HTML tag; a task item takes a tab between
+  its brackets; and a fenced code block in a list item keeps its leading tabs.
 
 ## [0.16.0] - 2026-12-15
 

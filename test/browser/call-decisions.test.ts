@@ -487,7 +487,7 @@ describe("call decisions", { timeout: 60_000 }, () => {
     );
   });
 
-  test("at every width a warning shows whole, breaking only after a slash or between words, and a word longer than the line breaks inside", async () => {
+  test("at every width a warning shows whole, breaking after a slash or between words, and a word longer than the line breaks inside", async () => {
     const tool = "fetch_release_changelog_and_compare_with_previous_tag";
     for (const width of [1280, 600, 390, 345, 300]) {
       for (const call of [

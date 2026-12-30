@@ -147,9 +147,9 @@ function pretty(text: string): string {
  * from its own tokens and any other text as it is, and its choices: Allow once, Always allow
  * labelled by the call's `always` when it gives one, which breaks the same way, and Deny, which
  * opens a note field. A call with a `warning` has its frame in the danger color, and the warning in
- * a filled tag beside its tool, whole, breaking after a slash or between words; the warning is part
- * of the call's accessible name, and one set or cleared later changes the call in place. A call
- * without an id or a tool, or with an id an earlier call has, shows nothing; a blank warning,
+ * a filled tag beside its tool, whole, breaking after a slash or a hyphen or between words; the
+ * warning is part of the call's accessible name, and one set or cleared later changes the call in
+ * place. A call without an id or a tool, or with an id an earlier call has, shows nothing; a blank warning,
  * condition, owner, summary, always label, or arguments shows nothing of its own, and a call with
  * no conditions shows no chips. The arguments' long lines wrap, or, while the root's
  * `data-code-lines` is `scroll`, stay whole and scroll sideways: the element mirrors the root's

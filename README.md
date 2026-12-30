@@ -17,7 +17,7 @@ The build lives only in the tag's tree, so the tag installs with no build step, 
 has no scripts. It depends on lit 3.3.3 and marked 18.4.5, and takes the foundation as a peer at
 `^0.6.0` and the icons at `^0.1.0`: a consumer declares each beside the components, so the page
 and the components share one copy of each, and a restyle of the foundation's sheets by package
-name reaches the components' shadow roots too. Install all three by their tags:
+name reaches the components' shadow roots. Install all three by tag:
 
 ```
 pnpm add github:standards-lab/web-components#v0.17.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
@@ -26,23 +26,22 @@ npm install --allow-git=root github:standards-lab/web-components#v0.17.0 github:
 ```
 
 npm 12 refuses git dependencies unless `--allow-git` allows them; `root` allows the ones the
-project itself declares, which all three packages are. Leaving either peer undeclared fails the
+project declares, which all three packages are. Leaving either peer undeclared fails the
 install. Each GitHub release also carries the tarball.
 
 ### Safari
 
-No Safari release loads CSS module scripts, which the components import, so a page that uses
-them requires a build: Vite with vite-plugin-standard-css-modules works in every browser. The
-package keeps the standard syntax, with no pack-time rewrite.
+No Safari release loads CSS module scripts, which the components import, so a page that uses them
+requires a build: Vite with vite-plugin-standard-css-modules works in every browser. The package
+keeps the standard syntax, unrewritten.
 
 ## Use
 
-The package is `@standards-lab/web-components`. Each module defines its element when it is
-imported, and the element's shadow root adopts the foundation's reset and elements sheets, then
-the foundation's meta, structure, utilities, glyph-button, dialog, and motion sheets where it uses
-them, then its own layout-only sheet. The modules import `lit`, the foundation, and the icons by
-package name and their sheets as CSS module scripts, so a page reaches them through an import map or a bundler, and links
-the foundation's `page.css`:
+Each module defines its element when it is imported, and the element's shadow root adopts the
+foundation's reset and elements sheets, then the foundation's meta, structure, utilities,
+glyph-button, dialog, and motion sheets where it uses them, then `row.css` for rows, then its own layout-only sheet. The modules import `lit`, the foundation, and the icons by package name
+and their sheets as CSS module scripts, so a page reaches them through an import map or a bundler,
+and links the foundation's `page.css`:
 
 ```html
 <link rel="stylesheet" href="node_modules/@standards-lab/web-foundation/dist/page.css" />
@@ -56,6 +55,7 @@ the foundation's `page.css`:
 - `./entry.js`: `sl-entry`, one directory or file, as a row.
 - `./row.css`: [the row](https://github.com/standards-lab/web-components/blob/main/docs/components.md#the-row)
   for a page's lists.
+- `./content-icon.js`: `contentIcon(contentType)`, a file's icon.
 - `./pagination.js`: `sl-pagination`, a page of entries between its summary and its controls.
 - `./drawer.js`: `sl-drawer`, its children docked inline on a wide viewport, in a modal drawer
   below, or in the modal drawer at every width with `modal`; `frameless` docks them with no frame

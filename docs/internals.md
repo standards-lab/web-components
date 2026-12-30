@@ -321,8 +321,6 @@ each sheet is laid out as it is.
 
 - Each `wbr` in the content type is `aria-hidden`: Chrome's accessibility tree reads a `wbr` as a
   space, so the button's name would say "text/ plain".
-- The time is split into its date and its clock, each in a span, only when the locale writes the
-  date first and the clock last; otherwise it is the whole text, unsplit.
 
 ## Event log
 

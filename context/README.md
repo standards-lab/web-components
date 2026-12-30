@@ -22,7 +22,8 @@ The package's lineage is in the workspace's [references catalog](https://github.
 - **Inspection** (built): [the artifact viewer, event log, search results, and document
   list](../docs/components.md#inspection).
 - **Controls** (built): [the status badge, entry, pagination, and
-  drawer](../docs/components.md#controls).
+  drawer](../docs/components.md#controls), and [the row](../docs/components.md#the-row) for a page's
+  own lists.
 - **Settings and Help** (built): [the reader's settings and the keyboard shortcuts
   list](../docs/components.md#controls), and [the page pattern that opens
   them](../README.md#settings-and-help).

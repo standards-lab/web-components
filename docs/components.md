@@ -9,30 +9,31 @@ the tests measure as they do.
 ## Controls
 
 - `./status-badge.js`: `sl-status-badge`, a label; a click dispatches `badge-select`.
-- `./entry.js`: `sl-entry`, one directory or file of a document hierarchy, as [the row](#the-row),
-  whole a button that dispatches `open`. It shows an icon by the content type, its name, its status
-  directly after the name, and a quiet line: a file's size and type, the item's `details`, short
-  texts of the host's, and the date it was updated, its whole time in the `datetime` attribute.
-  `type_label` on a file shows in place of its content type. A blank status, label, or detail shows
-  nothing. Its kind is named to assistive technology alone. `selected`, reflected, tints it and
-  draws a bar at its start, moving nothing. `status-tone` (`statusTone`), reflected, shows the
-  status in the components' status hues: `active` the accent hook's, `complete` green, `incomplete`
-  orange, `failed` red; with none it stays muted. It formats the size and the date with the
-  foundation's `formatBytes` and `formatDate`. It sizes to its content in any parent, a
-  shrink-to-fit one too, and stays inside its box down to 16rem, its supported minimum width.
+- `./entry.js`: `sl-entry`, one directory or file of a document hierarchy, as [the row](#the-row).
+  The whole row is a button that dispatches `open`. It shows a directory's icon or, for a file, the
+  one its content type gives; its name; its status, directly after the name; and a quiet line. The
+  quiet line holds a file's size and type, the item's `details`, which are short texts of the host's
+  own, and the date it was updated, whose whole time is in the `datetime` attribute. `type_label` on
+  a file shows in place of its content type. A blank status, label, or detail shows nothing. Its
+  kind is named to assistive technology alone. `selected`, reflected, tints it and draws a bar at
+  its start, moving nothing. `status-tone` (`statusTone`), reflected, shows the status in the
+  components' status hues: `active` the accent hook's, `complete` green, `incomplete` orange,
+  `failed` red; with none it stays muted. It formats the size and the date with the foundation's
+  `formatBytes` and `formatDate`. It sizes to its content in any parent, a shrink-to-fit one too,
+  and stays inside its box down to 16rem, its supported minimum width.
 - `./content-icon.js`: `contentIcon(contentType)`, the svg text of web-icons' icon for a file's
-  content type, as an entry shows it: `image-16`, `unmute-16` for audio, `video-16`, `table-16` for
-  a CSV, TSV, or spreadsheet, and `file-16` for every other type and for none.
+  content type, as an entry shows it: `image-16` for an image, `unmute-16` for audio, `video-16` for
+  video, `table-16` for a CSV, TSV, or spreadsheet, and `file-16` for every other type and for none.
 - `./pagination.js`: `sl-pagination`, a page of entries between its summary and its controls, a
-  `status` slot running on after the summary's text, and a `before` slot on lines of its own
-  between the summary and the entries; it dispatches `page-change` and `page-size-change`. Held to
-  a height, the entries scroll while the summary, the `before` slot, and the controls stay in
-  view; unheld, it is as tall as its content. `--pagination-inset` is the inline inset of the
-  summary, the `before` slot, and the controls, and `--pagination-reach` the room around the entries
-  for a focus ring that reaches past its child; each is the foundation's `--focus-reach` when unset.
-  An entry draws its ring inside itself, so a page that puts entries in a pagination sets the first
-  to the rows' inset, `var(--space-xs)` when `--row-inset` is unset, and the second to `0px`, and the
-  rows run from edge to edge.
+  `status` slot running on after the summary's text, and a `before` slot on lines of its own between
+  the summary and the entries; it dispatches `page-change` and `page-size-change`. Held to a height,
+  the entries scroll while the summary, the `before` slot, and the controls stay in view; unheld, it
+  is as tall as its content. `--pagination-inset` is the inline inset of the summary, the `before`
+  slot, and the controls, and `--pagination-reach` the room around the entries for a focus ring that
+  reaches past its child; each is the foundation's `--focus-reach` when unset. An entry draws its
+  ring inside itself, so a page that puts entries in a pagination sets `--pagination-reach` to
+  `0px`, which runs the rows from edge to edge, and `--pagination-inset` to the rows' inset,
+  `var(--space-xs)` when `--row-inset` is unset.
 - `./drawer.js`: `sl-drawer`, its children in the default slot, in one of two shadow wrappers by
   the viewport. At `dock`, a CSS length, 48rem by default, and wider, read in the media query
   `(width < <dock>)` so that exactly `dock` docks, they sit in an `aside` docked inline as an
@@ -158,16 +159,17 @@ the tests measure as they do.
   pretty-printed in a native details, collapsed; events appended leave those shown in place, and a
   constrained log scrolls inside, following the newest only from its end. It exports its event
   type, a CloudEvents subset, and sends no event.
-- `./search-results.js`: `sl-search-results`, a search's matches under a status line, each [the
-  row](#the-row), whole a native button: an icon by the match's `content_type`, a plain file's
-  without it; its document's name; "in name" after the name for a match in it, and nothing for one
-  in the content; and its snippet. The query is marked case-insensitively as text for the query the
-  matches were set with; its count names that query too, and says how many of a paged search's
-  `total` it shows, while any are shown, and with none, "No matches" names the query the empty
-  matches were set with; it dispatches `open` with a match's id, and has loading and error states.
-  Held to a height, the matches scroll under the status line, which stays in view; unheld, the
-  results are as tall as their content. Its rows run from edge to edge, and `--row-inset` moves
-  their content and the status line together. It exports its match type and binds no key.
+- `./search-results.js`: `sl-search-results`, a search's matches under a status line, each shown as
+  [the row](#the-row). The whole row is a native button. It shows the icon the match's
+  `content_type` gives, a plain file's without one; its document's name; "in name" after the name
+  when the match is there, and nothing when it is in the content; and its snippet. The query the
+  matches were set with is marked in the name and the snippet, case-insensitively and as text. The
+  count names that query too, and says how many of a paged search's `total` it shows, while any are
+  shown, and with none, "No matches" names the query the empty matches were set with; it dispatches
+  `open` with a match's id, and has loading and error states. Held to a height, the matches scroll
+  under the status line, which stays in view; unheld, the results are as tall as their content. Its
+  rows run from edge to edge, and `--row-inset` moves their content and the status line together. It
+  exports its match type and binds no key.
 - `./document-list.js`: `sl-document-list`, a page of documents composed of the components above, an
   `sl-entry` per document inside one `sl-pagination`, whose properties it takes under the same names
   and hands through; it marks the selected document's entry, hands a document's `status_tone`,
@@ -573,31 +575,32 @@ without `preview` nothing changes.
 - `./call-decisions.js`: `sl-call-decisions`, the calls an agent waits on a person's decision for.
   Each call is a group named by its tool. An optional `warning`, a short text in the host's own
   words such as "Writes outside notes/drafts", marks a call that needs a closer look: the call's
-  frame takes the danger color, and a filled tag beside the tool shows the text whole, breaking
-  after a slash or between words. The warning is part of the call's accessible name. Its optional
-  `conditions`, short labels such as "Network on", follow in order as chips in a row that wraps
-  between them. Each chip stays on one line and is cut with an ellipsis, its whole text in its
-  title, only when wider than the call; a call with no conditions shows no chip and reserves no
-  room. An optional owner label, such as a sub-agent's name, follows on its own line, apart from the
-  chips, then an optional summary above the arguments, such as the description a model wrote for the
-  person approving. Arguments that are valid JSON show formatted from their own tokens by the
-  foundation's `format.js`, and any other text shows as it is. Each call takes one choice from a
-  radio group of Allow once, Always allow, and Deny. Always allow is offered only when the host
-  gives the call an `always` label, which becomes the option's text, such as "Always allow
-  run_command"; Deny opens a note field. The element holds no choice: the host sets `choices`, a map
-  from each call's id to its `Choice`, `{decision?, always, note}`. Each change dispatches `choose`
-  with the call's id and its choice as it now stands, and the controls keep showing the host's
-  choices until the host sets the change. Under the calls, a polite status counts the chosen calls
-  ("2 of 3 chosen"), and Send decisions, enabled once every call is chosen, dispatches `decide`;
-  while `busy`, nothing can be changed or sent. A call without an id or a tool, or with an id an
-  earlier call has, shows nothing, and neither does a blank warning, condition, owner, summary, or
-  always label; an Always allow choice on a call without an always label counts as none. A long
-  summary wraps inside the element. The arguments follow the reader's code-lines preference as the
-  chat thread's code blocks do: by default they wrap, breaking a long unbroken command anywhere, and
-  while the root's `data-code-lines` is `scroll`, each line stays whole and the block scrolls
-  sideways in its own box. With no call to show, the element shows nothing. It exports its call,
-  choice, and event detail types and its label text, and binds no key. The host places it, such as
-  at the end of a chat thread in its `after` slot.
+  frame takes the danger color, and a filled tag beside the tool shows the text whole. A warning
+  that doesn't fit one line breaks after a slash, between words, and after a hyphen, as the browser
+  does, and inside a word only when that word alone is wider than the line. The warning is part of
+  the call's accessible name. Its optional `conditions`, short labels such as "Network on", follow
+  in order as chips in a row that wraps between them. Each chip stays on one line and is cut with an
+  ellipsis, its whole text in its title, only when wider than the call; a call with no conditions
+  shows no chip and reserves no room. An optional owner label, such as a sub-agent's name, follows
+  on its own line, apart from the chips, then an optional summary above the arguments, such as the
+  description a model wrote for the person approving. Arguments that are valid JSON show formatted
+  from their own tokens by the foundation's `format.js`, and any other text shows as it is. Each
+  call takes one choice from a radio group of Allow once, Always allow, and Deny. Always allow is
+  offered only when the host gives the call an `always` label, which becomes the option's text, such
+  as "Always allow run_command"; Deny opens a note field. The element holds no choice: the host sets
+  `choices`, a map from each call's id to its `Choice`, `{decision?, always, note}`. Each change
+  dispatches `choose` with the call's id and its choice as it now stands, and the controls keep
+  showing the host's choices until the host sets the change. Under the calls, a polite status counts
+  the chosen calls ("2 of 3 chosen"), and Send decisions, enabled once every call is chosen,
+  dispatches `decide`; while `busy`, nothing can be changed or sent. A call without an id or a tool,
+  or with an id an earlier call has, shows nothing, and neither does a blank warning, condition,
+  owner, summary, or always label; an Always allow choice on a call without an always label counts
+  as none. A long summary wraps inside the element. The arguments follow the reader's code-lines
+  preference as the chat thread's code blocks do: by default they wrap, breaking a long unbroken
+  command anywhere, and while the root's `data-code-lines` is `scroll`, each line stays whole and
+  the block scrolls sideways in its own box. With no call to show, the element shows nothing. It
+  exports its call, choice, and event detail types and its label text, and binds no key. The host
+  places it, such as at the end of a chat thread in its `after` slot.
 
 ## Ingest
 
@@ -621,7 +624,7 @@ without `preview` nothing changes.
 
 ## Sheets
 
-- `./row.css`: the row, below, which a page may link.
+- `./row.css`: [the row](#the-row), which a page may link.
 - `./*.css`: each other sheet is a component's, which its module imports itself.
 
 ### The row
