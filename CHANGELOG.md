@@ -4,6 +4,16 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The package takes marked 18.4.5, which reads some Markdown more closely to GitHub's rules, so a
+  few sources render differently. A bare URL's link ends before an unmatched `]`; a URL whose last
+  two host segments hold an underscore stays text; a table takes tabs in its delimiter row and ends
+  at a line that holds only an HTML tag; a task item takes a tab between its brackets; and a fenced
+  code block in a list item keeps its leading tabs.
+
 ## [0.16.0] - 2026-12-15
 
 This minor release lets the artifact viewer show a page that the host made from a file, such as a
