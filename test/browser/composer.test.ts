@@ -425,6 +425,71 @@ describe("composer", { timeout: 60_000 }, () => {
     assert.deepEqual([enabled.disabled, enabled.fieldDisabled], [false, false]);
   });
 
+  test("focus() puts the cursor in the field, also before the first render, and takes the browser's options", async () => {
+    const places: { focused: string | null; typed: boolean; scrolled: boolean }[] =
+      await page.evaluate(`(async () => {
+        const pane = document.createElement("div");
+        pane.style.cssText = "block-size: 4rem; overflow: auto";
+        const space = document.createElement("div");
+        space.style.blockSize = "40rem";
+        document.querySelector("main").replaceChildren(pane);
+        const places = [];
+        for (const options of [undefined, { preventScroll: true }]) {
+          const composer = document.createElement("sl-composer");
+          composer.value = "Draft";
+          pane.replaceChildren(space, composer);
+          pane.scrollTop = 0;
+          composer.focus(options);
+          const field = composer.shadowRoot.activeElement;
+          places.push({
+            focused: field?.localName ?? null,
+            typed: document.execCommand("insertText", false, "x") && composer.value.includes("x"),
+            scrolled: pane.scrollTop > 0,
+          });
+          await composer.updateComplete;
+          field.blur();
+          pane.scrollTop = 0;
+          composer.focus(options);
+          places.push({
+            focused: composer.shadowRoot.activeElement?.localName ?? null,
+            typed: document.execCommand("insertText", false, "y") && composer.value.includes("y"),
+            scrolled: pane.scrollTop > 0,
+          });
+        }
+        return places;
+      })()`);
+    const inField = { focused: "textarea", typed: true };
+    assert.deepEqual(places, [
+      { ...inField, scrolled: true },
+      { ...inField, scrolled: true },
+      { ...inField, scrolled: false },
+      { ...inField, scrolled: false },
+    ]);
+  });
+
+  test("focus() on a disabled composer, before its first render or after, or on one outside the document, moves no focus; once enabled it takes it", async () => {
+    const focused: string[] = await page.evaluate(`(async () => {
+      const button = document.createElement("button");
+      const composer = document.createElement("sl-composer");
+      composer.focus();
+      document.querySelector("main").replaceChildren(button, composer);
+      button.focus();
+      const focused = [];
+      const read = () => focused.push(document.activeElement.localName);
+      composer.disabled = true;
+      composer.focus();
+      read();
+      await composer.updateComplete;
+      composer.focus();
+      read();
+      composer.disabled = false;
+      composer.focus();
+      read();
+      return focused;
+    })()`);
+    assert.deepEqual(focused, ["button", "button", "sl-composer"]);
+  });
+
   test("Enter and Shift+Enter insert a newline, Escape does nothing, and none sends an event", async () => {
     await focusField();
     await type("one");

@@ -11,6 +11,12 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 - A call in `sl-call-decisions` may carry `warning`, a short text in the host's own words. The call's
   frame is then in the danger color, and a filled tag beside the tool's name shows the text whole.
   The warning is part of the call's accessible name. A blank one, or none, shows the call as before.
+- `sl-chat-thread` has `showItem(index)`, which opens a held thread at the item at that place in
+  `items` instead of at its end. Called directly after `items` is set, it brings the item's start to
+  the top of the thread's frame, or as near it as the end allows. It answers whether it did: false
+  for an item that isn't there or isn't shown, or a thread not held to a height.
+- `sl-composer`'s `focus()` puts the cursor in its field, also before the first render, and takes
+  the browser's focus options. Before, it did nothing.
 
 ### Changed
 

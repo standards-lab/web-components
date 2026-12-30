@@ -7,6 +7,7 @@
 // as a field of `go-ai:input_audio`, go-ai's Open Responses client extension.
 // It shows images and audio clips, with captions, from base64 data or from a URL of the page's own
 // origin. A press of a message's action sends `action`, and of an output's artifact `artifact`.
+// `showItem` opens the thread at one of its items instead of its end.
 // Content slotted as `after` follows the items inside the frame, and the code blocks' long lines
 // follow the reader's code-lines preference. The thread holds no app state.
 // See docs/internals.md
@@ -353,6 +354,20 @@ function end(frame: HTMLElement) {
   frame.scrollTop = frame.scrollHeight;
 }
 
+function held(frame: HTMLElement): boolean {
+  const content = Math.max(
+    ...[...frame.children].map((child) => {
+      const { offsetTop, offsetHeight } = child as HTMLElement;
+      return offsetTop + offsetHeight;
+    }),
+  );
+  return Math.abs(frame.clientHeight - content) > 1;
+}
+
+function place(frame: HTMLElement, item: HTMLElement) {
+  frame.scrollTop = item.offsetTop;
+}
+
 function natural(image: HTMLImageElement): string {
   return `${image.naturalWidth}x${image.naturalHeight}`;
 }
@@ -470,6 +485,11 @@ function natural(image: HTMLImageElement): string {
  * preference. The thread follows only in its own frame: unconstrained, it is as tall as its content
  * and its consumer's scroll moves it, which the thread never scrolls, so a consumer that wants it
  * followed holds it to a height.
+ *
+ * `showItem(index)` brings an item's start to the top of the frame instead, for a host that opens a
+ * conversation at one of its turns. Everything above goes on from there: a reply that grows leaves
+ * the reader in place unless they are at the frame's end, and a message they send brings them to
+ * it.
  */
 export class ChatThread extends LitElement {
   static styles = [reset, elements, utilities, glyphButton, motion, styles];
@@ -513,10 +533,17 @@ export class ChatThread extends LitElement {
 
   #ended = false;
 
+  #places: number[] = [];
+
+  #shown: HTMLElement | null = null;
+
   #resized = new ResizeObserver(() => {
     const frame = this.renderRoot.querySelector<HTMLElement>(".frame");
     if (!frame) return;
-    if (this.#grew() && this.#atEnd(frame)) end(frame);
+    if (this.#grew()) {
+      if (this.#shown) place(frame, this.#shown);
+      else if (this.#atEnd(frame)) end(frame);
+    }
     this.#seen(frame);
   });
 
@@ -543,6 +570,33 @@ export class ChatThread extends LitElement {
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.#resized.disconnect();
+  }
+
+  /**
+   * Brings the start of the item at `index` in `items` to the top of the frame, or as near it as
+   * the end of the conversation allows, at once and without animation. Called directly after
+   * `items` is set, it renders them first and wins over opening at the end. It moves no focus and
+   * scrolls no box but the frame. True when it did; false for an index with no item, an item that
+   * isn't shown, such as a function call without `verbose`, a thread that isn't in the document, or
+   * one whose frame is only as tall as its content, as one not held to a height is.
+   */
+  showItem(index: number): boolean {
+    if (!this.isConnected) return false;
+    this.performUpdate();
+    const frame = this.renderRoot.querySelector<HTMLElement>(".frame")!;
+    this.#reveal(frame.querySelector("slot")!);
+    const list = frame.querySelector(".thread");
+    const item = list?.children[this.#places.indexOf(index)] as HTMLElement | undefined;
+    if (!item || !held(frame)) return false;
+    place(frame, item);
+    this.#seen(frame);
+    this.#shown = item;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (this.#shown === item) this.#shown = null;
+      }),
+    );
+    return true;
   }
 
   protected override willUpdate(changed: PropertyValues<this>) {
@@ -615,9 +669,12 @@ export class ChatThread extends LitElement {
   }
 
   #slotted = (event: Event) => {
-    const slot = event.target as HTMLSlotElement;
-    slot.parentElement!.hidden = slot.assignedElements().length === 0;
+    this.#reveal(event.target as HTMLSlotElement);
   };
+
+  #reveal(slot: HTMLSlotElement) {
+    slot.parentElement!.hidden = slot.assignedElements().length === 0;
+  }
 
   #status(status: ItemStatus | undefined) {
     const label = status ? STATUS_LABELS[status] : undefined;
@@ -910,27 +967,29 @@ export class ChatThread extends LitElement {
     this.#before = this.#checked;
     this.#checked = new Map();
     const names = new Map<string, string>();
-    const shown: { key: string; kind: string; view: TemplateResult }[] = [];
+    const shown: { index: number; key: string; kind: string; view: TemplateResult }[] = [];
     (this.items ?? []).forEach((item, index) => {
       const key = item?.id ? `id:${item.id}` : `at:${index}`;
       switch (item?.type) {
         case "message":
           if (item.role === "user" || item.role === "assistant") {
-            shown.push({ key, kind: item.role, view: this.#message(item, key) });
+            shown.push({ index, key, kind: item.role, view: this.#message(item, key) });
           }
           return;
         case "reasoning":
-          if (this.verbose) shown.push({ key, kind: "verbose", view: this.#reasoning(item) });
+          if (this.verbose)
+            shown.push({ index, key, kind: "verbose", view: this.#reasoning(item) });
           return;
         case "function_call":
           names.set(item.call_id, item.name);
-          if (this.verbose) shown.push({ key, kind: "verbose", view: this.#call(item) });
+          if (this.verbose) shown.push({ index, key, kind: "verbose", view: this.#call(item) });
           return;
         case "function_call_output": {
           const artifacts = this.#artifacts(item);
           if (!this.verbose && artifacts === nothing) return;
           const output = this.verbose ? this.#output(item, names.get(item.call_id), key) : nothing;
           shown.push({
+            index,
             key,
             kind: this.verbose ? "verbose" : "saved",
             view: html`${output}${artifacts}`,
@@ -938,15 +997,17 @@ export class ChatThread extends LitElement {
           return;
         }
         case "subagent_result":
-          if (wellFormed(item)) shown.push({ key, kind: "result", view: this.#result(item) });
+          if (wellFormed(item))
+            shown.push({ index, key, kind: "result", view: this.#result(item) });
           return;
         case "compaction":
           if (compacted(item))
-            shown.push({ key, kind: "compaction", view: this.#compaction(item) });
+            shown.push({ index, key, kind: "compaction", view: this.#compaction(item) });
           return;
       }
     });
     this.#before = new Map();
+    this.#places = shown.map(({ index }) => index);
     return html`<div class="frame scroll-frame" tabindex="0" role="region" aria-label="Conversation" @scroll=${this.#scrolled}>
       ${
         shown.length

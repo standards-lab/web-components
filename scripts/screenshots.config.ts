@@ -168,6 +168,7 @@ const focusedStates: Record<string, DescribedState[]> = {
       LONG_LINES,
       "scroll",
     ],
+    ["show-item", "the chat thread opened at an item by showItem", "A held thread opened at its"],
     ["actions-words", "the chat thread's item actions as words", "Item actions as words: "],
     ["actions-glyphs", "the chat thread's item actions as glyphs", "Item actions as glyphs: "],
     [

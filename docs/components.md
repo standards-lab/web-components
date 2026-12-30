@@ -464,6 +464,16 @@ without `preview` nothing changes.
   or `summary` isn't text where given, or whose estimate isn't such a number where given, is
   skipped.
 
+  Held to a height, the thread opens at its end and follows it. A host that opens a conversation at
+  one of its turns, such as one found by a search, calls `showItem(index)` with the item's place in
+  `items`, directly after setting `items` or at any time later. The item's start comes to the top of
+  the thread's frame, or as near it as the end of the conversation allows, at once. A reply that
+  then grows leaves the reader there, unless the frame is at its end, and a message they send brings
+  the thread to its end. `showItem` answers whether it did. It answers false for an index with no
+  item, an item that isn't shown, such as a function call without `verbose`, a thread that isn't in
+  the document, and one whose frame is only as tall as its content, as one not held to a height is:
+  there the page scrolls, so the host does. It moves no focus.
+
   The module exports its item types, `OutputArtifact`, `ItemAction`, `ActionDetail`, and
   `ArtifactDetail`. The thread holds no application state and binds no key. The module imports
   `./markdown.js`, so its page maps marked too.
@@ -474,7 +484,9 @@ without `preview` nothing changes.
   control replaces the send control while `busy`. The composer clears the field and the files, then
   dispatches `send` with them, and dispatches `stop` when the stop control is activated. Its
   `send()` does what activating send does, so an app that sends on a key calls it; the composer
-  binds no key but those of its open list of commands. `label`, "Message" by default, names the
+  binds no key but those of its open list of commands. Its `focus()` puts the cursor in the field,
+  also when called before the element's first render, and takes the browser's focus options, such as
+  `preventScroll`; a disabled composer takes no focus. `label`, "Message" by default, names the
   field, and the optional `description` describes it, each in a visually hidden element, so a
   placeholder in glyphs, such as "↵ to send · ⇧↵ for a newline", can be said in words, such as
   "Enter to send, Shift+Enter for a newline"; empty, the field has no description. While `accept`, a

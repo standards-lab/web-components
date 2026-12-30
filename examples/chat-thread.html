@@ -352,6 +352,19 @@
         label: "A decision form slotted after the items, in a held thread opened at its end",
         build: () => make("sl-chat-thread", { items: [...long, user("Review the harbor.")], className: "held" }, [decision()]),
       });
+      const openedAt = (index, after = () => []) => () => {
+        const element = make("sl-chat-thread", { items: [...long, user("Review the harbor.")], className: "held" }, after());
+        queueMicrotask(() => element.showItem(index));
+        addEventListener("resize", () => element.showItem(index));
+        return element;
+      };
+      states.push(
+        { label: "A held thread opened at its fourth question by showItem", build: openedAt(6) },
+        {
+          label: "A held thread opened at its last message by showItem, as near the top as the decision form after it allows",
+          build: openedAt(12, () => [decision()]),
+        },
+      );
       const said = (id, text) => ({ ...user(text), id });
       const edit = { name: "edit", label: "Edit", accessibleName: "Edit this message" };
       const fork = { name: "fork", label: "Fork", accessibleName: "Fork from this message" };
