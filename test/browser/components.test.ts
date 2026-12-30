@@ -708,14 +708,17 @@ describe("components", { timeout: 60_000 }, () => {
     const root = entry.shadowRoot;
     const style = (selector) => getComputedStyle(root.querySelector(selector));
     const size = (selector) => root.querySelector(selector) ? parseFloat(style(selector).fontSize) : 0;
-    const words = root.querySelector(".row-words").getBoundingClientRect();
     const name = [...root.querySelector(".row-name").getClientRects()];
     const status = root.querySelector(".row-status")?.getBoundingClientRect();
     const beside = status && status.top < name.at(-1).bottom && status.bottom > name.at(-1).top;
+    const quiet = root.querySelector(".row-quiet");
+    const cut = style(".row-quiet").clipPath.match(/^inset\\(0px 0px 0px ([\\d.]+)px\\)$/);
+    const edge = cut ? quiet.getBoundingClientRect().left + parseFloat(cut[1]) : -Infinity;
     const lines = [];
     for (const part of root.querySelectorAll(".row-part")) {
       const rect = part.getBoundingClientRect();
-      const shown = { dotted: rect.left >= words.left - 0.5,
+      const dot = getComputedStyle(part, "::before");
+      const shown = { dotted: dot.content.includes("·") && rect.left + parseFloat(dot.width) > edge + 0.5,
         start: rect.left + parseFloat(getComputedStyle(part).paddingInlineStart) };
       if (lines.at(-1)?.top === rect.top) lines.at(-1).parts.push(shown);
       else lines.push({ top: rect.top, parts: [shown] });
