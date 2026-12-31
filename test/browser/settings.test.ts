@@ -43,6 +43,7 @@ const KEYS = {
   ArrowRight: { key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 },
   Escape: { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 },
   "Control+k": { key: "k", code: "KeyK", windowsVirtualKeyCode: 75, modifiers: 2 },
+  "Alt+l": { key: "l", code: "KeyL", windowsVirtualKeyCode: 76, modifiers: 1 },
 };
 
 async function press(page: Page, name: keyof typeof KEYS): Promise<void> {
@@ -244,6 +245,21 @@ describe("sl-settings", { timeout: 60_000 }, () => {
       "system leaves data-scheme off, and wrap data-code-lines",
     );
     assert.deepEqual(await changes(page), Array(all.length * 4).fill(HOST));
+  });
+
+  test("a row at a name the page didn't register steps to the last option with H's arrow, the first with L's", async () => {
+    const [{ options }] = await rows(page);
+    for (const [delta, value] of [
+      [-1, options.at(-1)],
+      [1, options[0]],
+    ] as const) {
+      await page.evaluate(`document.documentElement.setAttribute("data-palette", "elsewhere");
+        document.dispatchEvent(new Event("change"))`);
+      await rendered(page);
+      assert.equal((await rows(page))[0].checked, null);
+      await arrow(page, "color", delta);
+      assert.equal((await rows(page))[0].checked, value);
+    }
   });
 
   test("the code-lines row shows wrap by default; scroll is applied to the root and stored at once, the stored theme kept", async () => {
@@ -494,6 +510,7 @@ describe("sl-settings", { timeout: 60_000 }, () => {
       type: "sans",
       codeLines: "scroll",
     };
+    await openSettings(page);
     await page.evaluate(`(() => {
       localStorage.setItem(${JSON.stringify(PREFERENCES)}, ${JSON.stringify(JSON.stringify(choice))});
       dispatchEvent(new StorageEvent("storage", { key: ${JSON.stringify(PREFERENCES)} }));
@@ -501,6 +518,11 @@ describe("sl-settings", { timeout: 60_000 }, () => {
       dispatchEvent(new StorageEvent("storage", { key: ${JSON.stringify(KEYS_STORAGE)} }));
     })()`);
     await rendered(page);
+    assert.deepEqual(
+      await focusedRow(page),
+      { key: "color", value: "github" },
+      "the focus follows",
+    );
     assert.deepEqual(await root(page), choice, "the root follows");
     assert.deepEqual(await checked(page), choice, "the rows follow");
     const keys: { enabled: boolean; wait: string } = await page.evaluate(`({
@@ -757,14 +779,36 @@ describe("sl-settings", { timeout: 60_000 }, () => {
       assert.deepEqual(await page.evaluate(`window.errors`), []);
     });
 
-    test("a choice stays through a change elsewhere, and rows set again show their values, the focus with them", async () => {
+    test("with the character-key switch off, the rows' keys still work, and a combination neither steps nor moves", async () => {
+      await give([LAYOUT, DENSITY]);
+      await page.evaluate(`window.keys.changeSettings({ enabled: false }); undefined`);
+      await openSettings(page);
+      for (let i = 0; i < 6; i++) await press(page, "j");
+      await press(page, "l");
+      await rendered(page);
+      assert.equal(await focused(), "row-1 open");
+      await press(page, "Alt+l");
+      await press(page, "Control+k");
+      await rendered(page);
+      assert.equal(await focused(), "row-1 open");
+      await press(page, "k");
+      assert.equal(await focused(), "row-0 standard");
+    });
+
+    test("a choice stays through a change elsewhere, another tab's, and the dialog's closing and opening, and rows set again show their values, the focus with them", async () => {
       await give([LAYOUT, DENSITY]);
       await openSettings(page);
       for (let i = 0; i < 6; i++) await press(page, "j");
       await press(page, "ArrowRight");
-      await page.evaluate(`document.body.dispatchEvent(new Event("change", { bubbles: true }))`);
+      await page.evaluate(`document.body.dispatchEvent(new Event("change", { bubbles: true }));
+        dispatchEvent(new StorageEvent("storage", { key: "layout" }))`);
       await rendered(page);
       assert.deepEqual(await shows(), ["Layout ◀ Standard ▶", "Density ◀ open ▶"]);
+      await page.evaluate(`${SETTINGS}.close()`);
+      await until(page, `!${SETTINGS}.open`);
+      await openSettings(page);
+      assert.deepEqual(await shows(), ["Layout ◀ Standard ▶", "Density ◀ open ▶"]);
+      for (let i = 0; i < 6; i++) await press(page, "j");
       await listenChoices();
       await give([
         { ...LAYOUT, value: "places" },
