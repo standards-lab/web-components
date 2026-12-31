@@ -162,11 +162,12 @@ addEventListener("storage", ({ key, newValue }) => {
   view, never a Blob's own type, and the Blob's bytes are shown as that type. The viewer owns the
   object URL of the Blob it holds: it makes it while connected and revokes it as the content or its
   type changes and as it disconnects. It sends one event, a sound's `look-change`. It imports
-  `./markdown.js`, so its page maps marked too. Text, source, and JSON wrap their long lines; while the root's `data-code-lines`
-  is `scroll`, each line stays whole and the region scrolls sideways. The viewer follows the root's
-  attribute through `./code-lines.js`. Markdown keeps its code blocks' lines whole. With `preview`,
-  HTML and SVG render, as [Rendering HTML and SVG](#rendering-html-and-svg) says, and so does a
-  `page` the host made from any text, as [A page the host makes](#a-page-the-host-makes) says.
+  `./markdown.js`, so its page maps marked too. Text, source, and JSON wrap their long lines; while
+  the root's `data-code-lines` is `scroll`, each line stays whole and the region scrolls sideways.
+  The viewer follows the root's attribute through `./code-lines.js`. Markdown keeps its code blocks'
+  lines whole. With `preview`, HTML and SVG render, as
+  [Rendering HTML and SVG](#rendering-html-and-svg) says, and so does a `page` the host made from any
+  text, as [A page the host makes](#a-page-the-host-makes) says.
 
   | Content type, its parameters and case aside     | View                                              | Content |
   | :---------------------------------------------- | :------------------------------------------------ | :------ |
@@ -236,7 +237,8 @@ plays the sound, and the picture follows its place. The page sets nothing to get
 - **The strip** holds Play, a slider named "Place in the recording", the time, Mute, and the look.
   The slider's track has the shape of the whole recording. It is a native range, and its value is
   told in words: "2:10 of 10:00". In a strip narrower than 28rem, Mute and the length go, and the
-  controls are at least 44px tall. A sound muted before the strip narrowed keeps its Unmute.
+  controls are at least 44px tall. A sound muted before the strip narrowed keeps its Unmute, and
+  a viewer stays muted from one sound to the next.
 - **The shape** is read from the file, a few seconds at a time, while the sound can already play. A
   flat line stands for what isn't known. Bars come once the whole file or its first ten minutes are
   read, and a longer file may change height once more at its end. A quiet recording is drawn up to
@@ -291,9 +293,9 @@ viewer binds no key on the page. For one that works wherever the focus is, a pag
 
 The player loads when the viewer gets its first sound. A page with an import map maps its icons,
 `broadcast-16`, `graph-bar-horizontal-16`, `graph-stacked-area-16`, `mute-16`, `pause-16`,
-`play-16`, `pulse-16`, `sun-16`, and `unmute-16`. Where the player can't load, a sound has the
-browser's own controls, and all else shows as before. The modules under `sound/` in `dist/` are the
-viewer's own, and change without notice.
+`play-16`, `pulse-16`, `sun-16`, and `unmute-16`, each under `@standards-lab/web-icons/octicon/`.
+Where the player can't load, a sound has the browser's own controls, and all else shows as before.
+The modules under `sound/` in `dist/` are the viewer's own, and change without notice.
 
 ### Rendering HTML and SVG
 

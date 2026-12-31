@@ -438,11 +438,12 @@ async function textOf(blob: Blob): Promise<string | null> {
  * Audio shows from a Blob as a wave that passes a line in the middle, the place heard, over a strip
  * of Play, a slider whose track has the whole recording's shape, the time, Mute, which goes where
  * the strip is narrow, and the choice of the picture's look. The viewer reads the file a second
- * time for the shape, a few seconds at a time, and the sound plays meanwhile. A flat line stands
- * for what isn't known, and for all of a file that is neither WAV nor MP3. The picture is drawn
- * only while the sound plays in view, and once for each change in a pause. With less motion, the
- * whole recording stands still and only the line moves. A sound the browser can't play has a note
- * saying so. Its colors are the accent hook's for what was heard and the page's text colors.
+ * time for the shape, a few seconds at a time, and the sound plays meanwhile. WAV, MP3, FLAC, Ogg,
+ * and MP4 have one; a flat line stands for what isn't known, and for all of any other file. The
+ * picture is drawn only while the sound plays in view, and once for each change in a pause. With
+ * less motion, the whole recording stands still and only the line moves. A sound the browser can't
+ * play has a note saying so. Its colors are the accent hook's for what was heard and the page's
+ * text colors.
  *
  * `look` sets the picture's look: the wave; bars, the strength of its tones from low to high; the
  * line of its movement; the bars round a ring; or a spectrogram of the whole. A person changes it
@@ -759,13 +760,9 @@ export class ArtifactViewer extends LitElement {
   };
 
   #fail = (): void => {
+    this.#revoke();
     this.#broken = true;
     this.requestUpdate();
-  };
-
-  #breakImage = (): void => {
-    this.#revoke();
-    this.#fail();
   };
 
   get #label(): string {
@@ -862,7 +859,7 @@ export class ArtifactViewer extends LitElement {
         src=${this.#url}
         alt=${name}
         @load=${this.#revoke}
-        @error=${this.#breakImage}
+        @error=${this.#fail}
       />`,
     );
   }

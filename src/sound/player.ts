@@ -418,6 +418,7 @@ export class SoundPlayer implements ReactiveController {
       <audio
         preload="metadata"
         src=${url}
+        .muted=${this.#muted}
         @play=${this.#heed}
         @pause=${this.#heed}
         @emptied=${this.#heed}
