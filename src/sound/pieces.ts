@@ -8,7 +8,7 @@ export const PIECE = 10;
 
 const READ = 1024 * 1024;
 
-/** A piece of a sound: where it stands in the recording, and its content. */
+/** A piece of a sound: where it stands in the recording, and how to get its content. */
 export interface Piece {
   /** The time of its first sample, in seconds from the recording's start. */
   at: number;
@@ -16,8 +16,11 @@ export interface Piece {
   lead: number;
   /** The samples in a second. */
   rate: number;
-  /** A complete stream for the browser to decode, or the samples themselves, a channel each. */
-  content: ArrayBuffer | Float32Array[];
+  /**
+   * Reads its content from the file, at any time and as often as asked: a complete stream for the
+   * browser to decode, or the samples themselves, a channel each. A piece holds none of it.
+   */
+  content(file: Bytes): Promise<ArrayBuffer | Float32Array[]>;
 }
 
 /** A container the viewer can cut: one module each. */

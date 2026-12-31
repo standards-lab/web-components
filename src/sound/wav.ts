@@ -38,10 +38,12 @@ function wide(bytes: Uint8Array): Int32Array {
 
 type Numbers = Uint8Array | Int16Array | Int32Array | Float32Array;
 
-function numbersOf(bytes: Uint8Array<ArrayBuffer>, { coding, bits }: Format): Numbers | null {
+const hasNumbers = ({ coding, bits }: Format) =>
+  coding === FLOATS ? bits === 32 : coding === INTEGERS && [8, 16, 24, 32].includes(bits);
+
+function numbersOf(bytes: Uint8Array<ArrayBuffer>, { coding, bits }: Format): Numbers {
   const aligned = () => bytes.slice().buffer;
-  if (coding === FLOATS) return bits === 32 ? new Float32Array(aligned()) : null;
-  if (coding !== INTEGERS) return null;
+  if (coding === FLOATS) return new Float32Array(aligned());
   switch (bits) {
     case 8:
       return bytes;
@@ -49,10 +51,8 @@ function numbersOf(bytes: Uint8Array<ArrayBuffer>, { coding, bits }: Format): Nu
       return new Int16Array(aligned());
     case 24:
       return wide(bytes);
-    case 32:
-      return new Int32Array(aligned());
     default:
-      return null;
+      return new Int32Array(aligned());
   }
 }
 
@@ -73,6 +73,9 @@ function samplesOf(numbers: Numbers, channels: number): Float32Array[] {
   });
 }
 
+const between = (from: number, length: number, format: Format) => async (file: Bytes) =>
+  samplesOf(numbersOf(await file.read(from, length), format), format.channels);
+
 async function* cut(file: Bytes): AsyncGenerator<Piece> {
   let format: Format | null = null;
   let at = 12;
@@ -92,16 +95,15 @@ async function* cut(file: Bytes): AsyncGenerator<Piece> {
       at += size + (size % 2);
     }
   }
-  if (!format) return;
+  if (!format || !hasNumbers(format)) return;
   const { rate, channels, frame, bits } = format;
   if (!rate || !channels || frame !== (channels * bits) / 8) return;
   const step = Math.max(1, Math.min(PIECE * rate, Math.floor(MOST_SAMPLES / channels)));
   const frames = Math.floor(left / frame);
   for (let done = 0; done < frames; done += step) {
     const length = Math.min(step, frames - done);
-    const numbers = numbersOf(await file.read(at + done * frame, length * frame), format);
-    if (!numbers) return;
-    yield { at: done / rate, lead: 0, rate, content: samplesOf(numbers, channels) };
+    const content = between(at + done * frame, length * frame, format);
+    yield { at: done / rate, lead: 0, rate, content };
   }
 }
 

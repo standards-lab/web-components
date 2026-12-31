@@ -23,6 +23,9 @@ const HELPERS = `window.verdict.then(async () => {
   await import("/dist/artifact-viewer.js");
   window.media = await import("/test/fixtures/media.js");
   window.shapes = await import("/dist/sound/shape.js");
+  let made;
+  window.tones = async () => (made ??= window.media.sound({ seconds: 40, sampleRate: 22050,
+    sample: (time) => 0.8 * Math.sin(2 * Math.PI * (time < 20 ? 200 : 3000) * time) }));
   window.frames = (count = 2) => new Promise((resolve) => {
     const next = () => (count-- > 0 ? requestAnimationFrame(next) : resolve());
     next();
@@ -113,7 +116,7 @@ const barsOf = (columns: Column[]): Bar[] => {
   return bars;
 };
 
-describe("artifact viewer, a sound", { timeout: 60_000 }, () => {
+describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
   let server: Server;
   let browser: Browser;
   let page: Page;
@@ -170,9 +173,10 @@ describe("artifact viewer, a sound", { timeout: 60_000 }, () => {
     await page.cdp("Input.dispatchMouseEvent", { type: "mousePressed", ...at });
     await page.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", ...at });
   };
-  const press = async (key: string, windowsVirtualKeyCode: number) => {
-    const code = { key, code: key, windowsVirtualKeyCode };
-    await page.cdp("Input.dispatchKeyEvent", { type: "keyDown", ...code });
+  const press = async (key: string, windowsVirtualKeyCode: number, more = {}) => {
+    const text = key === "Enter" ? { text: "\r" } : {};
+    const code = { key, code: key, windowsVirtualKeyCode, ...more };
+    await page.cdp("Input.dispatchKeyEvent", { type: "keyDown", ...code, ...text });
     await page.cdp("Input.dispatchKeyEvent", { type: "keyUp", ...code });
     await page.evaluate("window.frames(3)");
   };
@@ -181,7 +185,7 @@ describe("artifact viewer, a sound", { timeout: 60_000 }, () => {
     ...new Set(cells.slice(from, to).flatMap(({ ink }) => ink ?? [])),
   ];
 
-  test("a sound opens on its picture, still, with Play, a named slider, the time, and Mute, and the canvases say nothing", async () => {
+  test("a sound opens on its picture, still, with Play, a named slider, the time, Mute, and the look, and the canvases say nothing", async () => {
     await mount(steps(4, "0.8"));
     await shaped();
     const { nodes } = await page.cdp("Accessibility.getFullAXTree", {});
@@ -196,6 +200,7 @@ describe("artifact viewer, a sound", { timeout: 60_000 }, () => {
       )
       .sort();
     assert.deepEqual(told, [
+      ["button", "Look: Wave"],
       ["button", "Mute"],
       ["button", "Play"],
       ["region", "voice.wav content"],
@@ -219,7 +224,7 @@ describe("artifact viewer, a sound", { timeout: 60_000 }, () => {
     await page.evaluate("window.most = 0");
     await mount("window.media.pulses(30)", '{ contentType: "audio/mpeg" }');
     const boxes = () =>
-      page.evaluate(`[".frame", ".picture", ".strip", ".slider", ".time", ".play", ".mute"].map((part) => {
+      page.evaluate(`[".frame", ".picture", ".strip", ".slider", ".time", ".play", ".mute", ".look"].map((part) => {
         const { x, y, width, height } = window.part(part).getBoundingClientRect();
         return [x, y, width, height];
       })`);
@@ -570,6 +575,7 @@ describe("artifact viewer, a sound", { timeout: 60_000 }, () => {
     await until(page, `window.part("input").max === "20"`);
     await settled();
     assert.equal(await page.evaluate(`window.tallest(".picture")`), 2);
+    assert.equal(await page.evaluate(`window.part(".look")`), null, "no look to choose");
     await click(".play");
     await until(page, `window.part("audio").currentTime > 0.05`);
   });
@@ -860,5 +866,524 @@ describe("artifact viewer, a sound", { timeout: 60_000 }, () => {
     await page.evaluate(`window.viewer.style.blockSize = "44rem"`);
     const [, tall, same] = await heights();
     assert.ok(tall > 550 && same === strip, `${[tall, same]}`);
+  });
+
+  const LOOKS = ["wave", "bars", "line", "ring"];
+  const NEAR = ["bars", "line", "ring"];
+  const TONES = `await window.tones()`;
+  const url = () => page.evaluate(`window.part(".picture").toDataURL()`);
+  const setLook = async (look: string) => {
+    await page.evaluate(`(window.viewer.look = ${JSON.stringify(look)}, 0)`);
+    await settled();
+  };
+  const lookNow = () => page.evaluate("window.viewer.look");
+  const focusedIn = () =>
+    page.evaluate(`(window.viewer.shadowRoot.activeElement?.ariaLabel ||
+      window.viewer.shadowRoot.activeElement?.textContent.trim()) ?? null`);
+  const isOpen = () => page.evaluate(`window.part(".looks").matches(":popover-open")`);
+  const box = (selector: string) =>
+    page.evaluate(`window.part(${JSON.stringify(selector)}).getBoundingClientRect().toJSON()`);
+
+  for (const look of LOOKS) {
+    test(`${look}: the same place shows the same picture, however it was reached, and another place another`, async () => {
+      await mount(TONES, JSON.stringify({ look }));
+      await shaped();
+      const at = async (time: number) => {
+        await goTo(time);
+        await settled();
+        return url();
+      };
+      const first = await at(7.123);
+      const other = await at(24);
+      assert.notEqual(other, first);
+      await at(7.1);
+      assert.equal(await at(7.123), first);
+      await at(24);
+      assert.equal(await at(24.0001).then(() => at(24)), other);
+    });
+
+    test(`${look}: a new scheme redraws it in the accent, in a pause, and nothing more is drawn`, async () => {
+      await mount(TONES, JSON.stringify({ look }));
+      await shaped();
+      await goTo(20);
+      await settled();
+      const seen = new Set<string>();
+      for (const scheme of ["light", "dark"]) {
+        await page.evaluate(`document.documentElement.setAttribute("data-scheme", "${scheme}")`);
+        await settled();
+        const drawn: string = await page.evaluate(`(() => {
+          const canvas = window.part(".picture");
+          const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+          const probe = new OffscreenCanvas(1, 1).getContext("2d");
+          probe.fillStyle = getComputedStyle(canvas).fill;
+          probe.fillRect(0, 0, 1, 1);
+          const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
+          for (let i = 0; i < data.length; i += 4)
+            if ([r, g, b, 255].every((value, k) => Math.abs(value - data[i + k]) < 6)) return [r, g, b].join();
+          return "none";
+        })()`);
+        assert.notEqual(drawn, "none", scheme);
+        seen.add(drawn);
+        assert.equal(await drawnIn(""), 0, "still in a pause");
+      }
+      assert.equal(seen.size, 2);
+      await page.evaluate(
+        `(window.viewer.style.setProperty("--color-accent", "rgb(1, 100, 110)"), 0)`,
+      );
+      await settled();
+      const accent = await page.evaluate(`(() => {
+        const canvas = window.part(".picture");
+        const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+        for (let i = 0; i < data.length; i += 4)
+          if ([1, 100, 110, 255].every((value, k) => Math.abs(value - data[i + k]) < 6)) return true;
+        return false;
+      })()`);
+      assert.equal(accent, true, "the page's own accent");
+    });
+
+    test(`${look}: with less motion, only the line moves`, async () => {
+      await page.cdp("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+      });
+      await mount(TONES, JSON.stringify({ look }));
+      await shaped();
+      const at = async (time: number) => {
+        await goTo(time);
+        await settled();
+        return picture();
+      };
+      const [early, late] = [await at(10), await at(30)];
+      const lineOf = (cells: Column[]) => cells.findIndex(({ ink }) => ink === "line");
+      const width = early.length;
+      const inset = 18;
+      for (const [cells, part] of [
+        [early, 1 / 4],
+        [late, 3 / 4],
+      ] as const)
+        assert.ok(
+          Math.abs(lineOf(cells) - (inset + part * (width - 2 * inset))) < 2,
+          `${lineOf(cells)}`,
+        );
+      const rest = (cells: Column[]) =>
+        cells.slice(0.3 * width, 0.45 * width).map(({ tall }) => tall > 2);
+      assert.deepEqual(rest(late), rest(early));
+    });
+  }
+
+  test("bars are the strength of the tones, low at the left and high at the right, fewer when narrow", async () => {
+    await mount(TONES, '{ look: "bars" }');
+    await shaped();
+    const tallestAt = async (time: number) => {
+      await goTo(time);
+      await settled();
+      const cells = (await picture()).map(({ tall }) => tall);
+      const left = cells.findIndex((tall) => tall > 0);
+      const right = cells.findLastIndex((tall) => tall > 0);
+      return (cells.indexOf(Math.max(...cells)) - left) / (right - left);
+    };
+    const [low, high] = [await tallestAt(10), await tallestAt(30)];
+    assert.ok(Math.abs(low - 0.25) < 0.05, `200 Hz at ${low}`);
+    assert.ok(Math.abs(high - 0.8) < 0.05, `3 kHz at ${high}`);
+    const count = async () => {
+      const tall = (await picture()).map((column) => column.tall > 1);
+      return tall.filter((is, i) => is && !tall[i - 1]).length;
+    };
+    assert.equal(await count(), 48);
+    await page.evaluate(`(window.viewer.style.inlineSize = "400px", 0)`);
+    await settled();
+    assert.equal(await count(), 28);
+  });
+
+  test("the ring's bars go round it, the same at both sides", async () => {
+    await mount(TONES, '{ look: "ring" }');
+    await shaped();
+    await goTo(10);
+    await settled();
+    const { across, down, apart } = await page.evaluate(`(() => {
+      const canvas = window.part(".picture");
+      const { width, height } = canvas;
+      const { data } = canvas.getContext("2d").getImageData(0, 0, width, height);
+      const ink = (x, y) => data[(y * width + x) * 4 + 3] > 128;
+      const xs = [], ys = [];
+      let apart = 0;
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        if (ink(x, y)) xs.push(x), ys.push(y);
+        if (ink(x, y) !== ink(width - 1 - x, y)) apart++;
+      }
+      const span = (all) => all.reduce((most, one) => Math.max(most, one), 0) - all.reduce((least, one) => Math.min(least, one), 1e9);
+      return { across: span(xs), down: span(ys), apart: apart / xs.length };
+    })()`);
+    assert.ok(across > 150 && across < 400 && Math.abs(across - down) < 90, `${across} ${down}`);
+    assert.ok(apart < 0.35, `${apart} of it differs from side to side`);
+  });
+
+  test("the line is as tall as the sound is loud at the place, and silence is flat", async () => {
+    await mount(
+      `window.media.sound({ seconds: 30, sampleRate: 22050, sample: (time) => time < 20 ? ${LOUD} * (time < 10 ? 0.8 : 0.2) : 0 })`,
+      '{ look: "line" }',
+    );
+    await shaped();
+    const spanAt = async (time: number): Promise<number> => {
+      await goTo(time);
+      await settled();
+      return page.evaluate(`(() => {
+        const canvas = window.part(".picture");
+        const { width, height } = canvas;
+        const { data } = canvas.getContext("2d").getImageData(0, 0, width, height);
+        const rows = Array.from({ length: height }, (_, y) => y).filter((y) => {
+          for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3] > 128) return true;
+        });
+        return rows.at(-1) - rows[0];
+      })()`);
+    };
+    const [loud, quiet, none] = [await spanAt(5), await spanAt(15), await spanAt(25)];
+    assert.ok(Math.abs(loud / quiet - 4) < 0.5, `${loud} against ${quiet}`);
+    assert.ok(none <= 4, `${none}`);
+  });
+
+  test("a sound with one channel turned against the other shows its tones", async () => {
+    await mount(
+      `window.media.sound({ seconds: 5, bitsPerSample: 16, channels: 2, sample: (time, channel) => ${LOUD} * (channel ? -0.8 : 0.8) })`,
+      '{ look: "bars" }',
+    );
+    await shaped();
+    await goTo(3);
+    await settled();
+    assert.ok((await page.evaluate(`window.tallest(".picture")`)) > 200);
+  });
+
+  test("what isn't read is a flat line, whatever the look", async () => {
+    await page.evaluate("window.most = 5");
+    await mount("window.media.pulses(1400)", '{ contentType: "audio/mpeg" }');
+    await shaped();
+    await until(page, "window.reads > 5");
+    await goTo(1300);
+    for (const look of NEAR) {
+      await setLook(look);
+      const cells = await picture();
+      assert.ok(
+        cells.every(({ ink, tall }) => ink === "ahead" && tall === 2),
+        look,
+      );
+    }
+  });
+
+  for (const look of NEAR) {
+    test(`${look}: while the samples at a place are read, the picture stays as it was, in a pause and playing`, async () => {
+      await mount("window.media.pulses(1000)", JSON.stringify({ contentType: "audio/mpeg", look }));
+      await until(page, `window.columns(".track").slice(-20).some(({ tall }) => tall > 10)`);
+      await goTo(20.3);
+      await settled();
+      const hold = () => page.evaluate("(window.most = window.reads, 0)");
+      const release = () => page.evaluate("(window.most = Infinity, 0)");
+      const before = await url();
+      await hold();
+      await goTo(800.3);
+      await settled();
+      assert.equal(await url(), before);
+      assert.equal((await slider()).text, "13:20 of 16:48", "the slider is there already");
+      await release();
+      await until(page, `window.part(".picture").toDataURL() !== ${JSON.stringify(before)}`);
+      await plays();
+      await hold();
+      await page.evaluate(`(async () => {
+        window.part("audio").currentTime = 110.2;
+        await window.pause(200);
+        window.kept = window.part(".picture").toDataURL();
+        await window.pause(100);
+      })()`);
+      assert.ok(await page.evaluate(`window.part(".picture").toDataURL() === window.kept`));
+      assert.ok((await page.evaluate(`window.tallest(".picture")`)) > 2, "never a flat line");
+      await release();
+      await until(page, `window.part(".picture").toDataURL() !== window.kept`);
+      await click(".play");
+    });
+  }
+
+  test("a look chosen before its samples are to hand leaves the last look's picture until they are", async () => {
+    await mount(TONES);
+    await shaped();
+    await goTo(10);
+    const before = await url();
+    await page.evaluate("(window.most = window.reads, 0)");
+    await setLook("bars");
+    assert.equal(await url(), before);
+    await page.evaluate("(window.most = Infinity, 0)");
+    await until(page, `window.part(".picture").toDataURL() !== ${JSON.stringify(before)}`);
+  });
+
+  const listen = () =>
+    page.evaluate(`(() => {
+      window.changes = [];
+      window.viewer.addEventListener("look-change", ({ detail }) =>
+        window.changes.push([detail.look, window.viewer.look]));
+    })()`);
+  const changes = () => page.evaluate("window.changes");
+
+  test("the look's button names the look and opens the choice of four, on the one shown, and a click chooses", async () => {
+    await mount(TONES);
+    await shaped();
+    await listen();
+    assert.equal(await isOpen(), false);
+    await click(".look");
+    assert.equal(await isOpen(), true);
+    const { nodes } = await page.cdp("Accessibility.getFullAXTree", {});
+    const items = nodes
+      .filter(({ role }: { role?: { value: string } }) => role?.value === "menuitemradio")
+      .map(
+        (node: {
+          name: { value: string };
+          properties: { name: string; value: { value: string } }[];
+        }) => [
+          node.name.value,
+          node.properties.find(({ name }) => name === "checked")?.value.value,
+        ],
+      );
+    assert.deepEqual(items, [
+      ["Wave", "true"],
+      ["Bars", "false"],
+      ["Line", "false"],
+      ["Ring", "false"],
+    ]);
+    const button = nodes.find(
+      ({ role, name }: { role?: { value: string }; name?: { value: string } }) =>
+        role?.value === "button" && name?.value === "Look: Wave",
+    );
+    const expanded = button.properties.find(({ name }: { name: string }) => name === "expanded");
+    assert.equal(expanded.value.value, true);
+    assert.equal(await focusedIn(), "Wave");
+    await click(".looks > :nth-child(4)");
+    assert.equal(await isOpen(), false);
+    assert.deepEqual(await changes(), [["ring", "ring"]]);
+    await page.evaluate("window.frames(3)");
+    assert.equal(await focusedIn(), "Look: Ring");
+    await click(".look");
+    await click(".look");
+    assert.equal(await isOpen(), false, "a second press closes it");
+    await click(".look");
+    await click(".picture", 0.1);
+    assert.equal(await isOpen(), false, "so does a press elsewhere");
+    assert.equal((await changes()).length, 1);
+  });
+
+  test("the choice opens, moves, chooses, and closes by keys", async () => {
+    await mount(TONES);
+    await shaped();
+    await listen();
+    await page.evaluate(`window.part(".look").focus()`);
+    await press("Enter", 13);
+    assert.deepEqual([await isOpen(), await focusedIn()], [true, "Wave"]);
+    await press("ArrowDown", 40);
+    assert.equal(await focusedIn(), "Bars");
+    await press("End", 35);
+    assert.equal(await focusedIn(), "Ring");
+    await press("ArrowDown", 40);
+    assert.equal(await focusedIn(), "Wave");
+    await press("ArrowUp", 38);
+    await press("Home", 36);
+    await press("ArrowDown", 40);
+    await press("ArrowDown", 40);
+    await press("Enter", 13);
+    assert.deepEqual([await isOpen(), await focusedIn()], [false, "Look: Line"]);
+    assert.deepEqual(await changes(), [["line", "line"]]);
+    await press("Enter", 13);
+    assert.equal(await focusedIn(), "Line", "it opens on the look shown");
+    await press("ArrowDown", 40);
+    await press("Escape", 27);
+    assert.deepEqual([await isOpen(), await focusedIn()], [false, "Look: Line"]);
+    await press("Enter", 13);
+    await press("Tab", 9);
+    assert.equal(await isOpen(), false);
+    assert.equal((await changes()).length, 1);
+    assert.equal(await page.evaluate(`window.part("audio").currentTime`), 0);
+  });
+
+  test("the choice fits a page 390 wide and one that is short, and the viewer's edge doesn't cut it", async () => {
+    for (const [width, height, held] of [
+      [390, 700, ""],
+      [390, 220, ""],
+      [1000, 700, "block-size: 6rem; overflow: hidden"],
+    ] as const) {
+      await page.cdp("Emulation.setDeviceMetricsOverride", {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await page.evaluate(
+        `(document.querySelector("main").replaceChildren(), window.viewer = undefined)`,
+      );
+      await mount(TONES, "{}", held);
+      await shaped();
+      await page.evaluate(`window.part(".strip").scrollIntoView({ block: "end" })`);
+      await click(".look");
+      const where = `${width} by ${height}`;
+      const { left, right, top, bottom } = await box(".looks");
+      assert.ok(left >= 0 && right <= width && top >= 0 && bottom <= height, where);
+      assert.ok(Math.abs(right - (await box(".look")).right) < 1, `${where}: at the button's end`);
+      const scrolls = await page.evaluate(
+        `window.part(".looks").scrollHeight > window.part(".looks").clientHeight`,
+      );
+      assert.equal(scrolls, height < 300, `${where}: whole where there is room, above or below`);
+      const items = await page.evaluate(`[...window.part(".looks").children].map((item) => {
+        item.scrollIntoView({ block: "nearest" });
+        const { x, y, width, height } = item.getBoundingClientRect();
+        return [window.viewer.shadowRoot.elementFromPoint(x + width / 2, y + height / 2) === item, height];
+      })`);
+      for (const [seen, tall] of items) {
+        assert.equal(seen, true, where);
+        assert.ok(tall >= (width === 390 ? 44 : 24), `${where}: ${tall}`);
+      }
+      await press("Escape", 27);
+    }
+  });
+
+  const V = [86, { code: "KeyV" }] as const;
+  const pageKeys = () =>
+    page.evaluate(`(async () => {
+      const { register } = await import("@standards-lab/web-foundation/keys.js");
+      window.heard = 0;
+      window.unbind = register("v", "Next look", () => (window.heard++, window.viewer.nextLook()));
+    })()`);
+
+  test("V goes to the next look while the focus is in the viewer, on its slider too, and a page's own V stays silent", async () => {
+    await mount(TONES);
+    await shaped();
+    await listen();
+    await pageKeys();
+    await goTo(10);
+    await page.evaluate(`window.part("input").focus()`);
+    await press("v", ...V);
+    assert.deepEqual(await changes(), [["bars", "bars"]]);
+    assert.equal(await page.evaluate(`window.part("audio").currentTime`), 10, "the place stays");
+    await press("ArrowRight", 39);
+    assert.ok((await page.evaluate(`window.part("audio").currentTime`)) > 10);
+    assert.equal(await lookNow(), "bars", "an arrow moves the slider alone");
+    for (const part of [".play", ".look"]) {
+      await page.evaluate(`window.part("${part}").focus()`);
+      await press("V", ...V);
+    }
+    assert.equal(await lookNow(), "ring");
+    await press("v", ...V);
+    assert.equal(await lookNow(), "wave", "round to the first");
+    assert.equal(await page.evaluate("window.heard"), 0);
+    await page.evaluate("window.viewer.shadowRoot.activeElement.blur()");
+    await press("v", ...V);
+    assert.deepEqual([await page.evaluate("window.heard"), await lookNow()], [1, "bars"]);
+    assert.equal((await changes()).length, 5, "and the page's own is told alike");
+    await page.evaluate("window.unbind()");
+    await press("v", ...V);
+    assert.equal(await lookNow(), "bars", "the viewer binds none on the page");
+  });
+
+  test("V with Control, Alt, or Meta is the browser's, a held V counts once, and with character keys off it does nothing", async () => {
+    await mount(TONES);
+    await shaped();
+    await page.evaluate(`(() => {
+      window.part(".play").focus();
+      window.taken = [];
+      window.note = (event) => window.taken.push(event.defaultPrevented);
+      document.addEventListener("keydown", window.note);
+    })()`);
+    for (const modifiers of [1, 2, 4]) await press("v", 86, { code: "KeyV", modifiers });
+    await press("v", 86, { code: "KeyV", autoRepeat: true });
+    assert.equal(await lookNow(), "wave");
+    const settings = (enabled: boolean) =>
+      page.evaluate(`import("@standards-lab/web-foundation/keys.js").then(({ changeSettings }) =>
+        void changeSettings({ enabled: ${enabled} }))`);
+    await settings(false);
+    await press("v", ...V);
+    assert.equal(await lookNow(), "wave");
+    await settings(true);
+    await press("v", ...V);
+    assert.equal(await lookNow(), "bars");
+    assert.deepEqual(await page.evaluate("window.taken"), [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
+    await page.evaluate(`document.removeEventListener("keydown", window.note)`);
+  });
+
+  test("with no look to choose, V in the viewer is the page's, and nextLook() does nothing", async () => {
+    await pageKeys();
+    await mount(`new Blob(["no sound"], { type: "audio/mpeg" })`);
+    await until(page, `window.part(".note") !== null`);
+    await listen();
+    await page.evaluate("window.viewer.nextLook()");
+    await page.evaluate(`(async () => {
+      window.viewer.contentType = "text/plain";
+      window.viewer.content = "text";
+      await window.viewer.updateComplete;
+      window.part("pre").focus();
+    })()`);
+    await press("v", ...V);
+    assert.equal(await page.evaluate("window.heard"), 1);
+    assert.deepEqual([await changes(), await lookNow()], [[], "wave"]);
+    await page.evaluate("window.unbind()");
+  });
+
+  test("the look a page sets shows without an event, a name that is no look's is the wave, and two viewers differ", async () => {
+    await page.evaluate(`(async () => {
+      window.second = undefined;
+      await window.mount(${TONES}, { look: "ring" });
+      window.second = await window.mount(${TONES}, { look: "nothing" });
+    })()`);
+    await listen();
+    const names = () =>
+      page.evaluate(
+        `[window.viewer, window.second].map((viewer) => window.part(".look", viewer).ariaLabel)`,
+      );
+    assert.deepEqual(await names(), ["Look: Ring", "Look: Wave"]);
+    await until(page, "window.shaped(window.second)");
+    await page.evaluate("window.goTo(10, window.second)");
+    const wave = (await page.evaluate(`window.columns(".picture", window.second)`)) as Column[];
+    assert.equal(wave[Math.floor(wave.length / 2)].ink, "line");
+    await page.evaluate(
+      `(async () => { window.viewer.setAttribute("look", "line"); await window.viewer.updateComplete; })()`,
+    );
+    assert.deepEqual(await names(), ["Look: Line", "Look: Wave"]);
+    await page.evaluate("window.second.nextLook()");
+    await page.evaluate("window.second.updateComplete.then(() => 0)");
+    assert.deepEqual(await names(), ["Look: Line", "Look: Bars"]);
+    assert.deepEqual(await changes(), []);
+  });
+
+  test("a viewer given another sound keeps its look", async () => {
+    await mount(TONES);
+    await shaped();
+    await page.evaluate("window.viewer.nextLook()");
+    await page.evaluate(
+      `(async () => { window.viewer.content = ${steps(20, "0.8")}; await window.viewer.updateComplete; })()`,
+    );
+    assert.equal(await page.evaluate(`window.part(".look").ariaLabel`), "Look: Bars");
+  });
+
+  test("where the player can't load, the viewer shows all else, and a sound with the browser's own controls", async () => {
+    const other = await browser.open(`${server.origin}/test/fixtures/components.html?entry=full`);
+    try {
+      await other.cdp("Network.enable");
+      await other.cdp("Network.setBlockedURLs", { urls: ["*/play-16.js"] });
+      const shown = await other.evaluate(`window.verdict.then(async () => {
+        await import("/dist/artifact-viewer.js");
+        const media = await import("/test/fixtures/media.js");
+        const viewer = Object.assign(document.createElement("sl-artifact-viewer"),
+          { name: "a.txt", contentType: "text/plain", content: "words" });
+        document.querySelector("main").append(viewer);
+        await viewer.updateComplete;
+        const text = viewer.shadowRoot.querySelector("pre").textContent;
+        Object.assign(viewer, { contentType: "audio/wav", content: media.wav() });
+        await viewer.updateComplete;
+        const audio = viewer.shadowRoot.querySelector("audio");
+        viewer.nextLook();
+        return [text, audio.controls, audio.src.startsWith("blob:"), audio.ariaLabel, viewer.look];
+      })`);
+      assert.deepEqual(shown, ["words", true, true, "a.txt", "wave"]);
+    } finally {
+      await other.close();
+    }
   });
 });

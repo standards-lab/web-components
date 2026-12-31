@@ -22,7 +22,16 @@ const FULL = 255;
 const LOUD = 0.99;
 const MOST_GAIN = 8;
 
+const NEARLY = 0.25;
+
 const loudnessOf = (level: number) => ((level - SILENT) / (FULL - SILENT)) ** 2;
+
+/** Where a piece that was read stands: its times in seconds, without what only led to it. */
+export interface Stretch {
+  from: number;
+  to: number;
+  piece: Piece;
+}
 
 /**
  * How loud a recording is, a byte for each hundredth of a second: nothing until it is read, 1 for
@@ -33,6 +42,8 @@ export class Shape {
   seconds = 0;
   /** Whether the reading has ended, at the recording's end or where no more could be had. */
   whole = false;
+  /** The pieces read so far, in order. */
+  readonly stretches: Stretch[] = [];
   #loudest = new Uint8Array(RATE * 60);
   #gain = 0;
   #levels = new Map<string, Float32Array>();
@@ -42,8 +53,19 @@ export class Shape {
     return this.#gain > 0;
   }
 
+  /** How many times as loud it is drawn, by its loud places: 0 until its height is settled. */
+  get lift(): number {
+    return this.#gain;
+  }
+
+  /** Whether it shows at a time, or a quarter second from it. */
+  knows(time: number): boolean {
+    return this.level(time - NEARLY, time + NEARLY) !== UNKNOWN;
+  }
+
   /** Adds a piece's samples, a channel each, from the time `at`, leaving out the first `lead`. */
-  add(channels: readonly Float32Array[], { at, lead, rate }: Omit<Piece, "content">): void {
+  add(channels: readonly Float32Array[], piece: Piece): void {
+    const { at, lead, rate } = piece;
     const [{ length }] = channels;
     const end = Math.min(LONGEST, at + length / rate);
     const last = Math.ceil(end * RATE);
@@ -62,6 +84,7 @@ export class Shape {
       if (to > from && level > this.#loudest[i]) this.#loudest[i] = level;
     }
     this.seconds = Math.max(this.seconds, end);
+    this.stretches.push({ from: at + lead, to: end, piece });
   }
 
   /** Sets the height by the loud places read so far, so a quiet recording is lifted. */
@@ -120,8 +143,9 @@ async function decoded(piece: Piece, content: ArrayBuffer): Promise<Float32Array
   return Array.from({ length: sound.numberOfChannels }, (_, i) => sound.getChannelData(i));
 }
 
-async function samplesOf(piece: Piece): Promise<Float32Array[] | null> {
-  const { content } = piece;
+/** A piece's samples, a channel each, or null for one that the browser can't decode. */
+export async function samplesOf(piece: Piece, file: Bytes): Promise<Float32Array[] | null> {
+  const content = await piece.content(file);
   if (Array.isArray(content)) return content;
   return decoded(piece, content).catch(() => null);
 }
@@ -132,7 +156,7 @@ async function readPieces(file: Bytes, shape: Shape, learned: () => void): Promi
   if (!container) return;
   let failed = 0;
   for await (const piece of container.cut(file)) {
-    const samples = await samplesOf(piece);
+    const samples = await samplesOf(piece, file);
     failed = samples ? 0 : failed + 1;
     if (samples) shape.add(samples, piece);
     if (failed === MOST_FAILED || shape.seconds >= LONGEST) return;

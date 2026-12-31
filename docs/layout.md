@@ -94,6 +94,8 @@ layout each one promises.
   it one in a parent sized to its content.
 - The slider is a native range with no look of its own, over the canvas that draws its track and its
   thumb. The native thumb is as wide as the drawn one, so the pointer and the picture agree.
+- The choice of looks is a popover, so the viewer's edge doesn't cut it. It opens above or below its
+  button, where there is more room, and scrolls in a page too short for its four rows.
 
 ## Upload dropzone
 

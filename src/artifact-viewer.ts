@@ -18,8 +18,11 @@ import { define } from "@standards-lab/web-foundation/dom.js";
 import { type FormattedJson, tryFormatJson } from "@standards-lab/web-foundation/format.js";
 import { CodeLines } from "./code-lines.ts";
 import { markdown } from "./markdown.ts";
-import { SoundPlayer } from "./sound/player.ts";
+import type { SoundLook } from "./sound/choice.ts";
+import type { LookChangeDetail, SoundPlayer } from "./sound/player.ts";
 import styles from "./artifact-viewer.css" with { type: "css" };
+
+export type { LookChangeDetail, SoundLook };
 
 /** The tag the element defines. */
 export const tagName = "sl-artifact-viewer";
@@ -433,13 +436,20 @@ async function textOf(blob: Blob): Promise<string | null> {
  * disconnects.
  *
  * Audio shows from a Blob as a wave that passes a line in the middle, the place heard, over a strip
- * of Play, a slider whose track has the whole recording's shape, the time, and Mute, which goes
- * where the strip is narrow. The viewer reads the file a second time for the shape, a few seconds
- * at a time, and the sound plays meanwhile. A flat line stands for what isn't known, and for all of
- * a file that is neither WAV nor MP3. The picture is drawn only while the sound plays in view, and
- * once for each change in a pause. With less motion, the whole recording stands still and only the
- * line moves. A sound the browser can't play has a note saying so. Its colors are the accent hook's
- * for what was heard and the page's text colors.
+ * of Play, a slider whose track has the whole recording's shape, the time, Mute, which goes where
+ * the strip is narrow, and the choice of the picture's look. The viewer reads the file a second
+ * time for the shape, a few seconds at a time, and the sound plays meanwhile. A flat line stands
+ * for what isn't known, and for all of a file that is neither WAV nor MP3. The picture is drawn
+ * only while the sound plays in view, and once for each change in a pause. With less motion, the
+ * whole recording stands still and only the line moves. A sound the browser can't play has a note
+ * saying so. Its colors are the accent hook's for what was heard and the page's text colors.
+ *
+ * `look` sets the picture's look: the wave; bars, the strength of its tones from low to high; the
+ * line of its movement; or the bars round a ring. A person changes it from the strip's last button
+ * or with V while the focus is in the viewer, unless the foundation's character keys are off, and
+ * each choice sets `look` and sends `look-change`, `{ look }`, so a page can keep it. A sound with
+ * no shape has no choice. The player loads with the first sound, and one that fails to load leaves
+ * the sound the browser's own controls.
  *
  * With `preview`, text/html and image/svg+xml, parameters aside, open rendered, under a switch
  * between Preview and Source, the exact text, and new content opens on Preview again. HTML shows in
@@ -466,7 +476,7 @@ async function textOf(blob: Blob): Promise<string | null> {
  *
  * In every state, header or not, one region named `<name> content` holds what the viewer shows: the
  * scrolling region, which the invalid JSON's note describes, or the frame around a note, a page, or
- * a native element. Display-only: it sends no event.
+ * a native element. It is display-only, but for a sound's `look-change`.
  */
 export class ArtifactViewer extends LitElement {
   static styles = [reset, elements, utilities, glyphButton, styles];
@@ -479,6 +489,7 @@ export class ArtifactViewer extends LitElement {
     message: { type: String },
     noHeader: { type: Boolean, reflect: true, attribute: "no-header" },
     preview: { type: Boolean, reflect: true },
+    look: { type: String },
     libraries: {
       attribute: false,
       hasChanged: (now?: readonly string[], before?: readonly string[]) =>
@@ -531,6 +542,10 @@ export class ArtifactViewer extends LitElement {
    * artifact's content, since it stays until it is set again. */
   declare page: ArtifactPage | null;
 
+  /** The look a sound shows in, the wave by default: a `SoundLook`, and any other name is the wave.
+   * It stays as set whatever the content, and a person's choice sets it before `look-change`. */
+  declare look: SoundLook;
+
   #json: FormattedJson | null = null;
   #url = "";
   #held: string | Blob | null = null;
@@ -544,12 +559,13 @@ export class ArtifactViewer extends LitElement {
   #text: string | null = "";
   #sealed: SealedPage | null = null;
   #pageFrame: HTMLIFrameElement | null = null;
-  #sound: SoundPlayer;
+  #sound: SoundPlayer | null = null;
+  #soundless = false;
+  #fetching: Promise<void> | null = null;
 
   constructor() {
     super();
     new CodeLines(this);
-    this.#sound = new SoundPlayer(this, this.#fail);
     this.name = "";
     this.contentType = "";
     this.content = "";
@@ -557,8 +573,15 @@ export class ArtifactViewer extends LitElement {
     this.message = "";
     this.noHeader = false;
     this.preview = false;
+    this.look = "wave";
     this.libraries = [];
     this.page = null;
+  }
+
+  /** Goes to a sound's next look, for a page to bind to a key of its own, and sends `look-change`
+   * as a person's choice does. While no sound that has looks shows, it does nothing. */
+  nextLook(): void {
+    this.#sound?.next();
   }
 
   connectedCallback(): void {
@@ -586,6 +609,7 @@ export class ArtifactViewer extends LitElement {
     this.#text = this.#readText();
     this.#sync();
     this.#syncPage();
+    if (this.#url && viewOf(this.contentType).view === "audio") this.#fetchPlayer();
   }
 
   #readText(): string | null {
@@ -683,10 +707,24 @@ export class ArtifactViewer extends LitElement {
     })();
   }
 
+  #fetchPlayer(): void {
+    if (this.#sound || this.#soundless) return;
+    this.#fetching ??= (async () => {
+      try {
+        const { SoundPlayer } = await import("./sound/player.ts");
+        this.#sound = new SoundPlayer(this, this.#fail);
+      } catch {
+        this.#soundless = true;
+      }
+      this.#fetching = null;
+      this.requestUpdate();
+    })();
+  }
+
   protected override async getUpdateComplete(): Promise<boolean> {
     let complete = await super.getUpdateComplete();
-    while (this.#reading) {
-      await this.#reading;
+    while (this.#reading ?? this.#fetching) {
+      await (this.#reading ?? this.#fetching);
       complete = await super.getUpdateComplete();
     }
     return complete;
@@ -773,9 +811,14 @@ export class ArtifactViewer extends LitElement {
       case "image":
         return html`<img class="media image" src=${url} alt=${name} />`;
       case "audio":
-        return this.#broken
-          ? this.#note("error", "This sound can't be played.")
-          : this.#sound.render(this.content as Blob, url);
+        if (this.#broken) return this.#note("error", "This sound can't be played.");
+        if (this.#sound) return this.#sound.render(this.content as Blob, url);
+        return this.#soundless
+          ? html`<audio class="media audio" controls src=${url} aria-label=${name} @error=${this.#fail}></audio>`
+          : html`<div class="sound">
+              <div class="picture"></div>
+              <div class="strip"><div class="slider"></div></div>
+            </div>`;
       default:
         return html`<video class="media video" controls src=${url} aria-label=${name}></video>`;
     }

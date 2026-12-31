@@ -57,8 +57,17 @@ each sheet is laid out as it is.
 - The height is set by the level that 1 in 100 of the sounding hundredths pass, so one click doesn't
   keep a quiet recording low. It is set at most twice, as the bars would otherwise pump while the
   file is read.
-- A container is a module under `sound/` that says whether a file is its own and cuts it, and a look
-  is a function of the canvas, its size, the place, what is known, and the colors.
+- A container is a module under `sound/` that says whether a file is its own and cuts it. A piece
+  holds no bytes, only how to read them, so any piece can be read again at once: a cut can only go
+  from the file's start.
+- A look is a function of the canvas, its size, the place, what is known, and the colors. Bars, ring,
+  and line need the samples at the place, so the piece it is in and the nearer of its neighbors are
+  decoded again, and only those two are kept. Until they are there, the canvas keeps what it showed.
+- The bars rise quickly and fall slowly. That is worked out anew from the half second before the
+  place, at sixty places a second, and not from the last picture, so one place has one picture. The
+  two channels go through one transform and the stronger counts, since a sum would be silent where
+  one is turned against the other.
+- The player and its icons load with the first sound, so a page that shows none needs none of them.
 - The canvas takes its colors from its own `fill`, `stroke`, and `color`, which the sheet sets from
   the tokens. The three have a transition of a millisecond, whose end tells the viewer of any change
   of theme, on whatever ancestor it was made.

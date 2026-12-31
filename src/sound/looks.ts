@@ -1,10 +1,13 @@
 // The pictures of a sound, each a function of the canvas, its size, the place heard, what is known
-// of the recording, and the inks: the wave that passes a line, the whole recording under a moving
-// line, and the slider's track. One place always has one picture. The artifact viewer's own, and no
-// part of the package's interface.
+// of the recording, and the inks: the four looks, the whole recording under a moving line for less
+// motion, and the slider's track. One place always has one picture. The artifact viewer's own, and
+// no part of the package's interface.
 // See docs/internals.md
 
+import type { SoundLook } from "./choice.ts";
+import type { Near } from "./near.ts";
 import { type Shape, UNKNOWN } from "./shape.ts";
+import { liftOf } from "./spectrum.ts";
 
 /** A canvas's size, in CSS pixels. */
 export interface Size {
@@ -12,10 +15,13 @@ export interface Size {
   height: number;
 }
 
-/** What is known of a recording: its shape, and its length in seconds, 0 until that is known. */
+/** What is known of a recording. */
 export interface Known {
   shape: Shape;
+  /** Its length in seconds, 0 until that is known. */
   length: number;
+  /** The samples round the place heard. */
+  near: Near;
 }
 
 /** The colors a picture is drawn in, and how strong the ones ahead and behind stay at its edges. */
@@ -30,14 +36,21 @@ export interface Inks {
   edge: number;
 }
 
-/** A picture of the sound at `place`, in seconds, drawn on a cleared canvas. */
-export type Look = (
+/** Draws a picture of the sound at `place`, in seconds, on a cleared canvas. */
+type Draw = (
   context: CanvasRenderingContext2D,
   size: Size,
   place: number,
   known: Known,
   inks: Inks,
 ) => void;
+
+/** A picture of a sound. */
+export interface Look {
+  draw: Draw;
+  /** Whether it needs the samples round the place to hand. */
+  near?: boolean;
+}
 
 const BAR = 0.035;
 const NARROW = 450;
@@ -74,8 +87,7 @@ function faded(context: CanvasRenderingContext2D, width: number, ink: string, ed
   return gradient;
 }
 
-/** The wave: the recording passes a line in the middle, what was heard at its left. */
-export const wave: Look = (context, { width, height }, place, { shape, length }, inks) => {
+const wave: Draw = (context, { width, height }, place, { shape, length }, inks) => {
   const pitch = pitchOf(width);
   const middle = Math.round(width / 2);
   const level = Math.round(height / 2);
@@ -98,6 +110,84 @@ export const wave: Look = (context, { width, height }, place, { shape, length },
   context.fillStyle = inks.line;
   context.fillRect(middle - LINE / 2, level - tall / 2 - 8, LINE, tall + 16);
 };
+
+const drawFlat = (context: CanvasRenderingContext2D, { width, height }: Size, { ahead }: Inks) => {
+  context.fillStyle = ahead;
+  context.fillRect(0, Math.round(height / 2) - FLAT / 2, width, FLAT);
+};
+
+const ofSamples =
+  (draw: Draw): Draw =>
+  (context, size, place, known, inks) => {
+    if (known.shape.knows(place)) draw(context, size, place, known, inks);
+    else drawFlat(context, size, inks);
+  };
+
+const bars = ofSamples((context, { width, height }, _place, { near, shape }, inks) => {
+  const count = width < NARROW ? 28 : 48;
+  const across = Math.min(width * 0.86, 860);
+  const pitch = across / count;
+  const left = (width - across) / 2;
+  const tall = Math.min(height * 0.7, 320);
+  const foot = height / 2 + tall / 2;
+  context.beginPath();
+  near.tones(count, liftOf(shape.lift)).forEach((strength, i) => {
+    const bar = Math.max(3, strength * tall);
+    const round = Math.min(4, pitch * 0.3);
+    context.roundRect(left + i * pitch, foot - bar, pitch * 0.68, bar, round);
+  });
+  context.fillStyle = inks.heard;
+  context.fill();
+  context.fillStyle = inks.ahead;
+  context.fillRect(left, foot + 5, across - pitch * 0.32, 1);
+});
+
+const SPOKES = 72;
+const SPOKE = 4.4;
+const LOW = 8;
+
+const ring = ofSamples((context, { width, height }, _place, { near, shape }, inks) => {
+  const side = Math.min(width, height);
+  const strengths = near.tones(SPOKES / 2, liftOf(shape.lift));
+  const low = strengths.subarray(0, LOW).reduce((sum, strength) => sum + strength, 0) / LOW;
+  const radius = side * 0.2 * (1 + 0.12 * low);
+  context.save();
+  context.translate(width / 2, height / 2);
+  context.beginPath();
+  context.arc(0, 0, Math.max(0, radius - 6), 0, 2 * Math.PI);
+  context.strokeStyle = inks.ahead;
+  context.lineWidth = 2;
+  context.stroke();
+  context.beginPath();
+  context.rotate(Math.PI);
+  for (let i = 0; i < SPOKES; i++) {
+    const strength = strengths[i < SPOKES / 2 ? i : SPOKES - 1 - i];
+    context.roundRect(-SPOKE / 2, radius, SPOKE, 3 + strength * side * 0.21, SPOKE / 2);
+    context.rotate((2 * Math.PI) / SPOKES);
+  }
+  context.fillStyle = inks.heard;
+  context.fill();
+  context.restore();
+});
+
+const AIR = 800 / 22050;
+const AIR_LEVEL = 0.85;
+
+const line = ofSamples((context, { width, height }, _place, { near, shape }, inks) => {
+  const samples = near.movement(AIR);
+  const tall = Math.min(height * 0.42, 170);
+  const last = samples.length - 1;
+  context.beginPath();
+  samples.forEach((sample, i) => {
+    const level = Math.max(-1, Math.min(1, sample * shape.lift * AIR_LEVEL));
+    const eased = Math.sqrt(Math.sin((Math.PI * i) / last));
+    context.lineTo((i / last) * width, height / 2 - level * eased * tall);
+  });
+  context.strokeStyle = inks.heard;
+  context.lineWidth = 2.5;
+  context.lineJoin = "round";
+  context.stroke();
+});
 
 function row(
   context: CanvasRenderingContext2D,
@@ -124,8 +214,7 @@ function row(
   }
 }
 
-/** The whole recording, standing still, and only the line moves: the picture with less motion. */
-export const whole: Look = (context, { width, height }, place, known, inks) => {
+const whole: Draw = (context, { width, height }, place, known, inks) => {
   const pitch = pitchOf(width);
   const inset = 3 * pitch;
   const box = { width: width - 2 * inset, height: height * 0.6 };
@@ -141,8 +230,7 @@ export const whole: Look = (context, { width, height }, place, known, inks) => {
 const THUMB = 4;
 const GAP = 3;
 
-/** The slider's track, in the shape of the whole recording, its thumb an upright between gaps. */
-export const track: Look = (context, size, place, known, inks) => {
+const drawTrack: Draw = (context, size, place, known, inks) => {
   const { width, height } = size;
   row(context, size, place, known, inks, 3, 1.65);
   const at = Math.round(shareOf(place, known.length) * (width - THUMB));
@@ -152,3 +240,17 @@ export const track: Look = (context, size, place, known, inks) => {
   context.fillStyle = inks.heard;
   context.fill();
 };
+
+/** The looks a person chooses from. */
+export const looks: Record<SoundLook, Look> = {
+  wave: { draw: wave },
+  bars: { draw: bars, near: true },
+  line: { draw: line, near: true },
+  ring: { draw: ring, near: true },
+};
+
+/** With less motion, every look: the whole recording. */
+export const still: Look = { draw: whole };
+
+/** The slider's track, in the shape of the whole recording, its thumb an upright between gaps. */
+export const track: Look = { draw: drawTrack };

@@ -1,21 +1,45 @@
 // The player the artifact viewer shows a sound in: a picture of it over a strip of Play, a slider
-// whose track has the recording's shape, the time, and Mute. An audio element plays the sound, and
-// the picture follows its place. The artifact viewer's own, and no part of the package's interface.
+// whose track has the recording's shape, the time, Mute, and the choice of the picture's look, for
+// which V steps to the next. An audio element plays the sound, and the picture follows its place.
+// The artifact viewer's own, and no part of the package's interface.
 // See docs/internals.md
 
-import { html, type ReactiveController, type ReactiveControllerHost } from "lit";
+import { html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
-import { required } from "@standards-lab/web-foundation/dom.js";
+import { emit, required } from "@standards-lab/web-foundation/dom.js";
+import { settings } from "@standards-lab/web-foundation/keys.js";
+import { matches } from "@standards-lab/web-foundation/keys-grammar.js";
+import waves from "@standards-lab/web-icons/octicon/broadcast-16";
+import bars from "@standards-lab/web-icons/octicon/graph-bar-horizontal-16";
 import silent from "@standards-lab/web-icons/octicon/mute-16";
 import pause from "@standards-lab/web-icons/octicon/pause-16";
 import play from "@standards-lab/web-icons/octicon/play-16";
+import line from "@standards-lab/web-icons/octicon/pulse-16";
+import ring from "@standards-lab/web-icons/octicon/sun-16";
 import sound from "@standards-lab/web-icons/octicon/unmute-16";
-import { type Inks, type Known, type Look, track, wave, whole } from "./looks.ts";
+import { lookOf, LOOKS, type SoundLook } from "./choice.ts";
+import { type Inks, type Known, type Look, looks, still, track } from "./looks.ts";
+import { Near } from "./near.ts";
+import { Bytes } from "./pieces.ts";
 import { readShape, Shape } from "./shape.ts";
 
 const LEARNING = 100;
 const EDGE = 0.35;
+
+const NAMES: Record<SoundLook, { name: string; glyph: string }> = {
+  wave: { name: "Wave", glyph: waves },
+  bars: { name: "Bars", glyph: bars },
+  line: { name: "Line", glyph: line },
+  ring: { name: "Ring", glyph: ring },
+};
+
+const V = { key: "v", control: false, alt: false, meta: false, shift: false };
+
+/** What a viewer's `look-change` says: the look a person chose. */
+export interface LookChangeDetail {
+  look: SoundLook;
+}
 
 function clock(seconds: number): string {
   const whole = Math.floor(seconds);
@@ -42,7 +66,7 @@ function draw(
   }
   context.setTransform(across / width, 0, 0, down / height, 0, 0);
   context.clearRect(0, 0, width, height);
-  look(context, { width, height }, place, known, inks);
+  look.draw(context, { width, height }, place, known, inks);
 }
 
 class Showing {
@@ -56,6 +80,9 @@ class Showing {
   #still = matchMedia("(prefers-reduced-motion: reduce)");
   #forced = matchMedia("(forced-colors: active)");
   #shape = new Shape();
+  #near: Near;
+  #look: SoundLook;
+  #shapeless: () => void;
   #inks: Inks | null = null;
   #inView = false;
   #stale = true;
@@ -63,7 +90,9 @@ class Showing {
   #learning = 0;
   #ended = new AbortController();
 
-  constructor(root: HTMLElement, blob: Blob) {
+  constructor(root: HTMLElement, blob: Blob, look: SoundLook, shapeless: () => void) {
+    this.#look = look;
+    this.#shapeless = shapeless;
     this.#audio = required(root, "audio");
     this.#slider = required(root, "input");
     this.#picture = required(root, ".picture");
@@ -72,6 +101,8 @@ class Showing {
     this.#place = required(root, ".place");
     this.#length = required(root, ".length");
     const { signal } = this.#ended;
+    const file = new Bytes(blob, signal);
+    this.#near = new Near(file, this.#shape.stretches, this.#redraw);
     for (const type of ["durationchange", "timeupdate", "seeking", "play", "ended", "emptied"])
       this.#audio.addEventListener(type, this.#follow, { signal });
     this.#slider.addEventListener("input", this.#seek, { signal });
@@ -95,6 +126,12 @@ class Showing {
     });
     this.#follow();
     void readShape(blob, this.#shape, signal, this.#learn);
+  }
+
+  set look(look: SoundLook) {
+    if (look === this.#look) return;
+    this.#look = look;
+    this.#redraw();
   }
 
   end(): void {
@@ -136,7 +173,10 @@ class Showing {
   };
 
   #learn = (): void => {
-    if (!this.#shape.known) return;
+    if (!this.#shape.known) {
+      if (this.#shape.whole) this.#shapeless();
+      return;
+    }
     this.#learning ||= setTimeout(() => {
       this.#learning = 0;
       this.#follow();
@@ -158,7 +198,7 @@ class Showing {
   }
 
   #ask = (): void => {
-    if (this.#frame || document.hidden || !this.#inView) return;
+    if (this.#frame || this.#ended.signal.aborted || document.hidden || !this.#inView) return;
     if (this.#stale || this.#running) this.#frame = requestAnimationFrame(this.#show);
   };
 
@@ -169,11 +209,18 @@ class Showing {
     this.#inks ??= this.#readInks();
     if (this.#running) this.#tell();
     const { currentTime } = this.#audio;
-    const known = { shape: this.#shape, length: this.#duration };
-    draw(this.#picture, this.#still.matches ? whole : wave, currentTime, known, this.#inks);
+    const known = { shape: this.#shape, length: this.#duration, near: this.#near };
+    this.#paint(currentTime, known, this.#inks);
     draw(this.#track, track, currentTime, known, this.#inks);
     this.#ask();
   };
+
+  #paint(place: number, known: Known, inks: Inks): void {
+    const chosen = looks[this.#look];
+    const look = this.#still.matches ? still : chosen;
+    if (look.near && known.shape.knows(place) && !this.#near.ready(place)) return;
+    draw(this.#picture, look, place, known, inks);
+  }
 
   #readInks(): Inks {
     const { fill, stroke, color } = getComputedStyle(this.#picture);
@@ -181,24 +228,31 @@ class Showing {
   }
 }
 
+type Host = ReactiveControllerHost &
+  HTMLElement & { readonly renderRoot: ParentNode; look: string };
+
 /** Shows the sound its host renders, from the update that renders it until another, or none. */
 export class SoundPlayer implements ReactiveController {
-  #host: ReactiveControllerHost & { readonly renderRoot: ParentNode };
+  #host: Host;
   #fail: () => void;
   #showing: Showing | null = null;
   #shown = "";
   #given: { blob: Blob; url: string } | null = null;
   #playing = false;
   #muted = false;
+  #shapeless = false;
 
   /** `fail` is called when the browser can't play the sound. */
-  constructor(
-    host: ReactiveControllerHost & { readonly renderRoot: ParentNode },
-    fail: () => void,
-  ) {
+  constructor(host: Host, fail: () => void) {
     this.#host = host;
     this.#fail = fail;
     host.addController(this);
+    host.addEventListener("keydown", this.#key);
+  }
+
+  /** Goes to the next look, as V does, while a sound that has looks shows. */
+  next(): void {
+    if (this.#offers) this.#choose(LOOKS[(LOOKS.indexOf(this.#look) + 1) % LOOKS.length]);
   }
 
   hostUpdate(): void {
@@ -207,11 +261,15 @@ export class SoundPlayer implements ReactiveController {
 
   hostUpdated(): void {
     const url = this.#given?.url ?? "";
-    if (url === this.#shown) return;
+    if (url === this.#shown) {
+      if (this.#showing) this.#showing.look = this.#look;
+      return;
+    }
     this.#end();
     if (!this.#given) return;
     this.#shown = url;
-    this.#showing = new Showing(required(this.#host.renderRoot, ".sound"), this.#given.blob);
+    const root: HTMLElement = required(this.#host.renderRoot, ".sound");
+    this.#showing = new Showing(root, this.#given.blob, this.#look, this.#lose);
   }
 
   hostDisconnected(): void {
@@ -223,6 +281,53 @@ export class SoundPlayer implements ReactiveController {
     this.#showing = null;
     this.#shown = "";
   }
+
+  get #look(): SoundLook {
+    return lookOf(this.#host.look);
+  }
+
+  get #offers(): boolean {
+    return this.#showing !== null && !this.#shapeless;
+  }
+
+  #lose = (): void => {
+    this.#shapeless = true;
+    this.#host.requestUpdate();
+  };
+
+  #choose(look: SoundLook): void {
+    if (look === this.#look) return;
+    this.#host.look = look;
+    emit<LookChangeDetail>(this.#host, "look-change", { look });
+  }
+
+  #key = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || event.repeat || event.isComposing) return;
+    if (!this.#offers || !matches(V, event) || !settings().enabled) return;
+    event.preventDefault();
+    this.next();
+  };
+
+  #menuToggles = ({ currentTarget, newState }: ToggleEvent): void => {
+    if (newState !== "closed" || !(currentTarget as Element).matches(":focus-within")) return;
+    required<HTMLElement>(this.#host.renderRoot, ".look").focus({ preventScroll: true });
+  };
+
+  #menuKey = (event: KeyboardEvent): void => {
+    const menu = event.currentTarget as HTMLElement;
+    const items = [...menu.querySelectorAll("button")];
+    const at = items.indexOf(event.target as HTMLButtonElement);
+    const to = {
+      ArrowDown: (at + 1) % items.length,
+      ArrowUp: (at + items.length - 1) % items.length,
+      Home: 0,
+      End: items.length - 1,
+    }[event.key];
+    if (event.key === "Tab") menu.hidePopover();
+    if (to === undefined) return;
+    event.preventDefault();
+    items[to].focus();
+  };
 
   #heed = ({ currentTarget }: Event): void => {
     const audio = currentTarget as HTMLAudioElement;
@@ -246,9 +351,43 @@ export class SoundPlayer implements ReactiveController {
       <div id="${name}-hint" class="glyph-hint" popover="hint" aria-hidden="true">${label}</div>`;
   }
 
+  #choice() {
+    const { name, glyph } = NAMES[this.#look];
+    const item = (look: SoundLook) =>
+      html`<button
+        type="button"
+        role="menuitemradio"
+        aria-checked=${look === this.#look}
+        tabindex="-1"
+        ?autofocus=${look === this.#look}
+        @click=${() => {
+          required<HTMLElement>(this.#host.renderRoot, ".looks").hidePopover();
+          this.#choose(look);
+        }}
+      >
+        ${unsafeHTML(NAMES[look].glyph)}${NAMES[look].name}
+      </button>`;
+    return html`<button
+        type="button"
+        class="glyph-button look"
+        aria-label="Look: ${name}"
+        aria-haspopup="menu"
+        popovertarget="looks"
+        interestfor="look-hint"
+        aria-description=""
+      >
+        ${unsafeHTML(glyph)}
+      </button>
+      <div id="look-hint" class="glyph-hint" popover="hint" aria-hidden="true">Look: ${name}</div>
+      <div id="looks" class="looks" role="menu" aria-label="Look" popover @beforetoggle=${this.#menuToggles} @keydown=${this.#menuKey}>
+        ${LOOKS.map(item)}
+      </div>`;
+  }
+
   /** The player of a Blob that plays from the URL. */
   render(blob: Blob, url: string) {
     this.#given = { blob, url };
+    if (url !== this.#shown) this.#shapeless = false;
     return html`<div class="sound">
       <audio
         preload="metadata"
@@ -281,6 +420,7 @@ export class SoundPlayer implements ReactiveController {
             ? this.#button("mute", "Unmute", silent, (audio) => (audio.muted = false))
             : this.#button("mute", "Mute", sound, (audio) => (audio.muted = true))
         }
+        ${this.#shapeless ? nothing : this.#choice()}
       </div>
     </div>`;
   }

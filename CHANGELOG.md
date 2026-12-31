@@ -8,20 +8,30 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 
 ### Added
 
-- `sl-artifact-viewer` shows a sound: a wave that passes a line in the middle as the sound plays,
-  over a slider whose track has the shape of the whole recording. WAV and MP3 have a shape. Any other
-  sound shows a flat line and a plain track, and plays as before.
+- `sl-artifact-viewer` shows a sound as it plays, over a slider whose track has the shape of the
+  whole recording. It has four looks: a wave that passes a line in the middle, bars, a line, and a
+  ring. WAV and MP3 have a shape. Any other sound shows a flat line and a plain track,
+  and plays as before.
   [A sound](https://github.com/standards-lab/web-components/blob/main/docs/components.md#a-sound)
   says more.
+- **`look`, `look-change`, and `nextLook()`** on `sl-artifact-viewer`. A person chooses the look from
+  the strip or with V while the focus is in the viewer. The page stores what `look-change` tells it
+  and sets `look`, or each viewer opens on the wave. `nextLook()` is for a key of the page's own. The
+  module exports the types `SoundLook` and `LookChangeDetail`.
 
 ### Changed
 
-- **Audio in `sl-artifact-viewer` has the viewer's own controls**, Play, the slider, the time, and
-  Mute, in place of the browser's, and is taller: `min(24rem, 50svh)` and its strip, unless the page
-  holds the viewer to a height. A test that finds the `audio` element's `controls` must change.
+- **Audio in `sl-artifact-viewer` has the viewer's own controls**, Play, the slider, the time, Mute,
+  and the look, in place of the browser's, and is taller: `min(24rem, 50svh)` and its strip, unless
+  the page holds the viewer to a height. A test that finds the `audio` element's `controls` must
+  change.
 - **A sound the browser can't play** shows the note "This sound can't be played."
-- **A page with an import map must map** `mute-16`, `pause-16`, `play-16`, and `unmute-16` to show
-  any artifact.
+- **A page with an import map that shows sounds must map eight icons**: `broadcast-16`,
+  `graph-bar-horizontal-16`, `mute-16`, `pause-16`, `play-16`, `pulse-16`,
+  `sun-16`, and `unmute-16`. Without them a sound keeps the browser's own controls. A page that shows
+  no sound needs none, and neither does a bundled one.
+- **The player is loaded by a dynamic `import()`** when the first sound comes. A bundler that splits
+  code makes a file of its own for it, which the page's server must serve too.
 
 ## [0.17.0] - 2026-12-30
 

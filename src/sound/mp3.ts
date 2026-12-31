@@ -98,6 +98,9 @@ function delayOf(bytes: Uint8Array, { side }: Frame): number | null {
   return ((bytes[encoder + 21] << 4) | (bytes[encoder + 22] >> 4)) + DECODER_DELAY;
 }
 
+const between = (from: number, to: number) => async (file: Bytes) =>
+  (await file.read(from, to - from)).slice().buffer;
+
 async function* cut(file: Bytes): AsyncGenerator<Piece> {
   let at = await resync(file, await pastTags(file), null);
   if (at < 0) return;
@@ -132,7 +135,7 @@ async function* cut(file: Bytes): AsyncGenerator<Piece> {
     }
     const lead = before.length * length;
     const seconds = starts.length * length - lead;
-    if (seconds > 0) yield { at: time - lead, lead, rate, content: bytes.slice(0, end).buffer };
+    if (seconds > 0) yield { at: time - lead, lead, rate, content: between(from, from + end) };
     time += seconds;
     const stop = from + end;
     if (goesOn) {

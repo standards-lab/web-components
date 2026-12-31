@@ -117,8 +117,8 @@ the tests measure as they do.
   content is text: "can't be shown" is left for bytes that aren't. The `content-type` decides the
   view, never a Blob's own type, and the Blob's bytes are shown as that type. The viewer owns the
   object URL of the Blob it holds: it makes it while connected and revokes it as the content or its
-  type changes and as it disconnects. It sends no event. It imports `./markdown.js`, so its page
-  maps marked too. Text, source, and JSON wrap their long lines; while the root's `data-code-lines`
+  type changes and as it disconnects. It sends one event, a sound's `look-change`. It imports
+  `./markdown.js`, so its page maps marked too. Text, source, and JSON wrap their long lines; while the root's `data-code-lines`
   is `scroll`, each line stays whole and the region scrolls sideways. The viewer follows the root's
   attribute through `./code-lines.js`. Markdown keeps its code blocks' lines whole. With `preview`,
   HTML and SVG render, as [Rendering HTML and SVG](#rendering-html-and-svg) says, and so does a
@@ -133,7 +133,7 @@ the tests measure as they do.
   | a subtype ending in +xml or +yaml, SVG included | its source as preformatted text                   | string  |
   | application/pdf                                 | an iframe, the browser's own PDF viewer           | Blob    |
   | image/*, but image/svg+xml                      | an img, at its natural size or narrower, its alt  | Blob    |
-  | audio/*                                         | [a wave over a strip that plays it](#a-sound)     | Blob    |
+  | audio/*                                         | [a picture over a strip that plays it](#a-sound)  | Blob    |
   | video/*                                         | a video with controls, the viewer's width         | Blob    |
   | anything else, `unknown`                        | text if its bytes are; else a note and a download | Blob    |
 
@@ -186,29 +186,55 @@ the tests measure as they do.
 An `audio/*` Blob shows as a picture of the sound over a strip that plays it. An `audio` element
 plays the sound, and the picture follows its place. The page sets nothing to get this.
 
-- **The picture** is a wave that passes a line in the middle, the place heard. What was heard is at
-  the left of the line, in the accent hook's color, and what comes is at its right. It stands still
-  in a pause. With `prefers-reduced-motion`, the whole recording stands still and only the line
-  moves.
-- **The strip** holds Play, a slider named "Place in the recording", the time, and Mute. The slider's
-  track has the shape of the whole recording. It is a native range, and its value is told in words:
-  "2:10 of 10:00". In a strip narrower than 28rem, Mute and the length go, and Play and the slider
-  are at least 44px tall. A sound muted before the strip narrowed keeps its Unmute.
+- **The picture** has one of the four looks below. It follows the place heard, and stands still in a
+  pause. With `prefers-reduced-motion`, whatever the look, the whole recording stands still and only
+  a line moves.
+- **The strip** holds Play, a slider named "Place in the recording", the time, Mute, and the look.
+  The slider's track has the shape of the whole recording. It is a native range, and its value is
+  told in words: "2:10 of 10:00". In a strip narrower than 28rem, Mute and the length go, and the
+  controls are at least 44px tall. A sound muted before the strip narrowed keeps its Unmute.
 - **The shape** is read from the file, a few seconds at a time, while the sound can already play. A
   flat line stands for what isn't known. Bars come once the whole file or its first ten minutes are
   read, and a longer file may change height once more at its end. A quiet recording is drawn up to
   eight times as tall. Silence is a row of dots.
 - **WAV** of 8, 16, 24, or 32 bits or 32-bit floats, and **MP3**, have a shape. Any other sound the
-  browser plays keeps the flat line and a plain track, and so does what lies past twelve hours. A
-  damaged stretch is a flat line between the parts that could be read.
+  browser plays keeps the flat line and a plain track, with no look to choose. What lies past twelve
+  hours is a flat line too, and so is a damaged stretch between the parts that could be read.
 - **A sound the browser can't play** shows the note "This sound can't be played."
 - **Colors** are `--color-accent` for what was heard, `--fg-3` for what comes, and `--fg` for the
   line. A change of theme redraws them, in a pause too. Forced colors use the system's.
 - The picture is `min(24rem, 50svh)` tall. A viewer held to a height gives the strip its own and the
   picture the rest.
 
-A page with an import map maps the icons `play-16`, `pause-16`, `mute-16`, and `unmute-16`. The
-modules under `sound/` in `dist/` are the viewer's own, and change without notice.
+| `look`        | What it shows                                                                      |
+| :------------ | :--------------------------------------------------------------------------------- |
+| `wave`        | a wave that passes a line in the middle: left of it what was heard, then the rest  |
+| `bars`        | how strong the tones are at the place heard, low at the left and high at the right |
+| `line`        | the movement of the air at the place heard, a few hundredths of a second of it     |
+| `ring`        | the bars round a ring, which swells with the low tones                             |
+
+A person chooses a look from the strip's last button, which names the one shown, or goes to the next
+with <kbd>V</kbd> while the focus is in the viewer, on the slider too. The viewer marks that key
+handled, so a page's own <kbd>V</kbd> stays silent. With Control, Alt, or Meta it is the browser's,
+and it does nothing while the foundation's character keys are off.
+
+The viewer keeps no choice from one page to the next. It sets its `look` and sends `look-change`,
+whose detail is `{ look }`, and the page stores it:
+
+```js
+viewer.look = localStorage.getItem("look") ?? "wave";
+viewer.addEventListener("look-change", ({ detail }) => localStorage.setItem("look", detail.look));
+```
+
+A `look` that the page sets sends no event, and a name that isn't one of the four shows the wave. The
+viewer binds no key on the page. For one that works wherever the focus is, a page binds its own to
+`nextLook()`, which does what <kbd>V</kbd> does, and nothing while no sound with looks shows.
+
+The player loads when the viewer gets its first sound. A page with an import map maps its icons,
+`broadcast-16`, `graph-bar-horizontal-16`, `mute-16`, `pause-16`,
+`play-16`, `pulse-16`, `sun-16`, and `unmute-16`. Where the player can't load, a sound has the
+browser's own controls, and all else shows as before. The modules under `sound/` in `dist/` are the
+viewer's own, and change without notice.
 
 ### Rendering HTML and SVG
 
