@@ -445,11 +445,11 @@ async function textOf(blob: Blob): Promise<string | null> {
  * saying so. Its colors are the accent hook's for what was heard and the page's text colors.
  *
  * `look` sets the picture's look: the wave; bars, the strength of its tones from low to high; the
- * line of its movement; or the bars round a ring. A person changes it from the strip's last button
- * or with V while the focus is in the viewer, unless the foundation's character keys are off, and
- * each choice sets `look` and sends `look-change`, `{ look }`, so a page can keep it. A sound with
- * no shape has no choice. The player loads with the first sound, and one that fails to load leaves
- * the sound the browser's own controls.
+ * line of its movement; the bars round a ring; or a spectrogram of the whole. A person changes it
+ * from the strip's last button or with V while the focus is in the viewer, unless the foundation's
+ * character keys are off, and each choice sets `look` and sends `look-change`, `{ look }`, so a
+ * page can keep it. A sound with no shape has no choice. The player loads with the first sound, and
+ * one that fails to load leaves the sound the browser's own controls.
  *
  * With `preview`, text/html and image/svg+xml, parameters aside, open rendered, under a switch
  * between Preview and Source, the exact text, and new content opens on Preview again. HTML shows in

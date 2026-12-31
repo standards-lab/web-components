@@ -67,6 +67,9 @@ each sheet is laid out as it is.
   place, at sixty places a second, and not from the last picture, so one place has one picture. The
   two channels go through one transform and the stronger counts, since a sum would be silent where
   one is turned against the other.
+- The spectrogram is gathered as the shape is read, in 360 to 720 columns: when the columns run out,
+  each two become one. So it needs no length first, and 12 hours take as much as a minute. While only
+  the place changes, only the strip between the old line and the new is painted.
 - The player and its icons load with the first sound, so a page that shows none needs none of them.
 - The canvas takes its colors from its own `fill`, `stroke`, and `color`, which the sheet sets from
   the tokens. The three have a transition of a millisecond, whose end tells the viewer of any change

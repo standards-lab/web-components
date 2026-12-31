@@ -132,7 +132,7 @@ the behavior and layout each one holds to.
   hidden. The length not known is a `duration` it sets, since the browser finds one for every WAV
   and MP3 Blob.
 - The looks that show tones are tested with 200 Hz and then 3 kHz, so a tone's place in the picture
-  can be told.
+  can be told. The spectrogram's strips are compared with the same picture painted whole.
 - The player that can't load is one whose icon the browser is told to block.
 - The MP3 is one pulse, half tone and half silence, whose frames lean on none before them, so any
   number of them in a row is a valid file, and a piece out of place shows as a pulse out of place.

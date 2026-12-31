@@ -4,6 +4,7 @@
 
 import { mp3 } from "./mp3.ts";
 import { Bytes, type Container, type Piece } from "./pieces.ts";
+import { Spectra } from "./spectra.ts";
 import { wav } from "./wav.ts";
 
 /** The level of a stretch that isn't known: not read yet, or not to be had. */
@@ -44,6 +45,8 @@ export class Shape {
   whole = false;
   /** The pieces read so far, in order. */
   readonly stretches: Stretch[] = [];
+  /** The tones of what was read. */
+  readonly spectra = new Spectra();
   #loudest = new Uint8Array(RATE * 60);
   #gain = 0;
   #levels = new Map<string, Float32Array>();
@@ -158,7 +161,10 @@ async function readPieces(file: Bytes, shape: Shape, learned: () => void): Promi
   for await (const piece of container.cut(file)) {
     const samples = await samplesOf(piece, file);
     failed = samples ? 0 : failed + 1;
-    if (samples) shape.add(samples, piece);
+    if (samples) {
+      await shape.spectra.add(samples, piece);
+      shape.add(samples, piece);
+    }
     if (failed === MOST_FAILED || shape.seconds >= LONGEST) return;
     if (!shape.known && shape.seconds >= SETTLES) shape.settle();
     learned();

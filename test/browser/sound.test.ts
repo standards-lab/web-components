@@ -868,7 +868,7 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
     assert.ok(tall > 550 && same === strip, `${[tall, same]}`);
   });
 
-  const LOOKS = ["wave", "bars", "line", "ring"];
+  const LOOKS = ["wave", "bars", "line", "ring", "spectrogram"];
   const NEAR = ["bars", "line", "ring"];
   const TONES = `await window.tones()`;
   const url = () => page.evaluate(`window.part(".picture").toDataURL()`);
@@ -955,7 +955,7 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
       const [early, late] = [await at(10), await at(30)];
       const lineOf = (cells: Column[]) => cells.findIndex(({ ink }) => ink === "line");
       const width = early.length;
-      const inset = 18;
+      const inset = look === "spectrogram" ? 14 : 18;
       for (const [cells, part] of [
         [early, 1 / 4],
         [late, 3 / 4],
@@ -1041,6 +1041,75 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
     assert.ok(none <= 4, `${none}`);
   });
 
+  test("the spectrogram has time from left to right and tones from low to high, paler after the line", async () => {
+    await mount(TONES, '{ look: "spectrogram" }');
+    await shaped();
+    await goTo(30);
+    await settled();
+    const strongest = (from: number, to: number): Promise<{ row: number; depth: number }> =>
+      page.evaluate(`(() => {
+        const canvas = window.part(".picture");
+        const { width, height } = canvas;
+        const [left, across] = [Math.round(${from} * width), Math.round(${to - from} * width)];
+        const { data } = canvas.getContext("2d").getImageData(left, 20, across, height - 40);
+        let best = { row: 0, depth: 0 };
+        for (let y = 0; y < height - 40; y++) {
+          let depth = 0;
+          for (let x = 0; x < across; x++) depth += data[(y * across + x) * 4 + 3] / across;
+          if (depth > best.depth) best = { row: y / (height - 40), depth };
+        }
+        return best;
+      })()`);
+    const [low, high, after] = [
+      await strongest(0.1, 0.4),
+      await strongest(0.55, 0.7),
+      await strongest(0.8, 0.95),
+    ];
+    assert.ok(Math.abs(low.row - 0.75) < 0.05, `200 Hz ${low.row} down`);
+    assert.ok(Math.abs(high.row - 0.2) < 0.05, `3 kHz ${high.row} down`);
+    assert.ok(Math.abs(after.row - high.row) < 0.02);
+    assert.ok(Math.abs(after.depth / high.depth - 0.5) < 0.08, `${after.depth} ${high.depth}`);
+  });
+
+  test("the spectrogram repaints only the strip its line crossed, and that is the whole picture's", async () => {
+    await mount(TONES, '{ look: "spectrogram" }');
+    await shaped();
+    await goTo(10);
+    await settled();
+    await page.evaluate(`(() => {
+      const clear = CanvasRenderingContext2D.prototype.clearRect;
+      window.cleared = [];
+      window.part(".picture").getContext("2d").clearRect = function (...box) {
+        window.cleared.push(box[2]);
+        return clear.apply(this, box);
+      };
+    })()`);
+    for (const time of [10.2, 11, 10.5, 12]) await goTo(time);
+    const cleared: number[] = await page.evaluate("window.cleared");
+    assert.ok(cleared.length >= 4 && Math.max(...cleared) < 60, `${cleared}`);
+    const strips = await url();
+    await page.evaluate(`(window.part(".picture").dispatchEvent(new Event("transitionend")), 0)`);
+    await settled();
+    assert.ok((await page.evaluate("window.cleared.at(-1)")) > 700, "the whole");
+    assert.equal(await url(), strips);
+  });
+
+  test("a sound of any length has a spectrogram that fills its width", async () => {
+    for (const seconds of [2, 40, 700]) {
+      await page.evaluate(
+        `(document.querySelector("main").replaceChildren(), window.viewer = undefined)`,
+      );
+      await mount(
+        `window.media.sound({ seconds: ${seconds}, sampleRate: 4000, sample: (time) => ${LOUD} * 0.8 })`,
+        '{ look: "spectrogram" }',
+      );
+      await until(page, `window.columns(".track").slice(-20).some(({ tall }) => tall > 10)`);
+      await settled();
+      const bare = (await picture()).slice(16, -16).filter(({ tall }) => tall < 3).length;
+      assert.equal(bare, 0, `${seconds} s`);
+    }
+  });
+
   test("a sound with one channel turned against the other shows its tones", async () => {
     await mount(
       `window.media.sound({ seconds: 5, bitsPerSample: 16, channels: 2, sample: (time, channel) => ${LOUD} * (channel ? -0.8 : 0.8) })`,
@@ -1066,6 +1135,12 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
         look,
       );
     }
+    await setLook("spectrogram");
+    const cells = await picture();
+    assert.ok(cells.slice(20, 200).some(({ tall }) => tall > 10));
+    assert.ok(cells.slice(-200, -120).every(({ tall }) => tall === 2));
+    await page.evaluate("(window.most = Infinity, 0)");
+    await until(page, `window.columns(".picture").slice(-60, -20).some(({ tall }) => tall > 10)`);
   });
 
   for (const look of NEAR) {
@@ -1120,7 +1195,7 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
     })()`);
   const changes = () => page.evaluate("window.changes");
 
-  test("the look's button names the look and opens the choice of four, on the one shown, and a click chooses", async () => {
+  test("the look's button names the look and opens the choice of five, on the one shown, and a click chooses", async () => {
     await mount(TONES);
     await shaped();
     await listen();
@@ -1144,6 +1219,7 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
       ["Bars", "false"],
       ["Line", "false"],
       ["Ring", "false"],
+      ["Spectrogram", "false"],
     ]);
     const button = nodes.find(
       ({ role, name }: { role?: { value: string }; name?: { value: string } }) =>
@@ -1176,7 +1252,7 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
     await press("ArrowDown", 40);
     assert.equal(await focusedIn(), "Bars");
     await press("End", 35);
-    assert.equal(await focusedIn(), "Ring");
+    assert.equal(await focusedIn(), "Spectrogram");
     await press("ArrowDown", 40);
     assert.equal(await focusedIn(), "Wave");
     await press("ArrowUp", 38);
@@ -1265,12 +1341,13 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
     }
     assert.equal(await lookNow(), "ring");
     await press("v", ...V);
+    await press("v", ...V);
     assert.equal(await lookNow(), "wave", "round to the first");
     assert.equal(await page.evaluate("window.heard"), 0);
     await page.evaluate("window.viewer.shadowRoot.activeElement.blur()");
     await press("v", ...V);
     assert.deepEqual([await page.evaluate("window.heard"), await lookNow()], [1, "bars"]);
-    assert.equal((await changes()).length, 5, "and the page's own is told alike");
+    assert.equal((await changes()).length, 6, "and the page's own is told alike");
     await page.evaluate("window.unbind()");
     await press("v", ...V);
     assert.equal(await lookNow(), "bars", "the viewer binds none on the page");

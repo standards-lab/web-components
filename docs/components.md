@@ -186,7 +186,7 @@ the tests measure as they do.
 An `audio/*` Blob shows as a picture of the sound over a strip that plays it. An `audio` element
 plays the sound, and the picture follows its place. The page sets nothing to get this.
 
-- **The picture** has one of the four looks below. It follows the place heard, and stands still in a
+- **The picture** has one of the five looks below. It follows the place heard, and stands still in a
   pause. With `prefers-reduced-motion`, whatever the look, the whole recording stands still and only
   a line moves.
 - **The strip** holds Play, a slider named "Place in the recording", the time, Mute, and the look.
@@ -212,6 +212,7 @@ plays the sound, and the picture follows its place. The page sets nothing to get
 | `bars`        | how strong the tones are at the place heard, low at the left and high at the right |
 | `line`        | the movement of the air at the place heard, a few hundredths of a second of it     |
 | `ring`        | the bars round a ring, which swells with the low tones                             |
+| `spectrogram` | the tones of the whole recording, low to high, under a line that moves             |
 
 A person chooses a look from the strip's last button, which names the one shown, or goes to the next
 with <kbd>V</kbd> while the focus is in the viewer, on the slider too. The viewer marks that key
@@ -226,12 +227,12 @@ viewer.look = localStorage.getItem("look") ?? "wave";
 viewer.addEventListener("look-change", ({ detail }) => localStorage.setItem("look", detail.look));
 ```
 
-A `look` that the page sets sends no event, and a name that isn't one of the four shows the wave. The
+A `look` that the page sets sends no event, and a name that isn't one of the five shows the wave. The
 viewer binds no key on the page. For one that works wherever the focus is, a page binds its own to
 `nextLook()`, which does what <kbd>V</kbd> does, and nothing while no sound with looks shows.
 
 The player loads when the viewer gets its first sound. A page with an import map maps its icons,
-`broadcast-16`, `graph-bar-horizontal-16`, `mute-16`, `pause-16`,
+`broadcast-16`, `graph-bar-horizontal-16`, `graph-stacked-area-16`, `mute-16`, `pause-16`,
 `play-16`, `pulse-16`, `sun-16`, and `unmute-16`. Where the player can't load, a sound has the
 browser's own controls, and all else shows as before. The modules under `sound/` in `dist/` are the
 viewer's own, and change without notice.

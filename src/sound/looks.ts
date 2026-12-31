@@ -1,5 +1,5 @@
 // The pictures of a sound, each a function of the canvas, its size, the place heard, what is known
-// of the recording, and the inks: the four looks, the whole recording under a moving line for less
+// of the recording, and the inks: the five looks, the whole recording under a moving line for less
 // motion, and the slider's track. One place always has one picture. The artifact viewer's own, and
 // no part of the package's interface.
 // See docs/internals.md
@@ -50,6 +50,8 @@ export interface Look {
   draw: Draw;
   /** Whether it needs the samples round the place to hand. */
   near?: boolean;
+  /** Where it differs between two places, for one that is otherwise the same picture. */
+  crossed?(size: Size, from: number, to: number, length: number): { left: number; right: number };
 }
 
 const BAR = 0.035;
@@ -189,6 +191,44 @@ const line = ofSamples((context, { width, height }, _place, { near, shape }, ink
   context.stroke();
 });
 
+const SIDE = 14;
+const HEAD = 18;
+const PAST_LINE = 4;
+const PALE = 0.5;
+
+const spectrogram: Draw = (context, size, place, { shape, length }, inks) => {
+  if (!shape.known || !length) {
+    drawFlat(context, size, inks);
+    return;
+  }
+  const box = { width: size.width - 2 * SIDE, height: size.height - 2 * HEAD };
+  const at = (time: number) => SIDE + shareOf(time, length) * box.width;
+  const { canvas, seconds } = shape.spectra.picture(inks.heard, liftOf(shape.lift));
+  const across = (seconds / length) * box.width;
+  for (const [from, to, strength] of [
+    [SIDE, at(place), 1],
+    [at(place), at(shape.seconds), PALE],
+  ]) {
+    context.save();
+    context.beginPath();
+    context.rect(from, HEAD, Math.max(0, to - from), box.height);
+    context.clip();
+    context.globalAlpha = strength;
+    context.drawImage(canvas, SIDE, HEAD, across, box.height);
+    context.restore();
+  }
+  context.fillStyle = inks.ahead;
+  for (const { from, to } of shape.spectra.unknown(length))
+    context.fillRect(at(from), Math.round(size.height / 2) - FLAT / 2, at(to) - at(from), FLAT);
+  context.fillStyle = inks.line;
+  context.fillRect(at(place) - LINE / 2, HEAD - PAST_LINE, LINE, box.height + 2 * PAST_LINE);
+};
+
+const crossed = ({ width }: Size, from: number, to: number, length: number) => {
+  const at = (time: number) => SIDE + shareOf(time, length) * (width - 2 * SIDE);
+  return { left: at(Math.min(from, to)) - LINE, right: at(Math.max(from, to)) + LINE };
+};
+
 function row(
   context: CanvasRenderingContext2D,
   { width, height }: Size,
@@ -247,9 +287,10 @@ export const looks: Record<SoundLook, Look> = {
   bars: { draw: bars, near: true },
   line: { draw: line, near: true },
   ring: { draw: ring, near: true },
+  spectrogram: { draw: spectrogram, crossed },
 };
 
-/** With less motion, every look: the whole recording. */
+/** With less motion, every look but the spectrogram, which is that already: the whole recording. */
 export const still: Look = { draw: whole };
 
 /** The slider's track, in the shape of the whole recording, its thumb an upright between gaps. */

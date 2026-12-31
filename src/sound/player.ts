@@ -12,6 +12,7 @@ import { settings } from "@standards-lab/web-foundation/keys.js";
 import { matches } from "@standards-lab/web-foundation/keys-grammar.js";
 import waves from "@standards-lab/web-icons/octicon/broadcast-16";
 import bars from "@standards-lab/web-icons/octicon/graph-bar-horizontal-16";
+import spectrogram from "@standards-lab/web-icons/octicon/graph-stacked-area-16";
 import silent from "@standards-lab/web-icons/octicon/mute-16";
 import pause from "@standards-lab/web-icons/octicon/pause-16";
 import play from "@standards-lab/web-icons/octicon/play-16";
@@ -32,6 +33,7 @@ const NAMES: Record<SoundLook, { name: string; glyph: string }> = {
   bars: { name: "Bars", glyph: bars },
   line: { name: "Line", glyph: line },
   ring: { name: "Ring", glyph: ring },
+  spectrogram: { name: "Spectrogram", glyph: spectrogram },
 };
 
 const V = { key: "v", control: false, alt: false, meta: false, shift: false };
@@ -55,18 +57,36 @@ function draw(
   place: number,
   known: Known,
   inks: Inks,
+  from: number | null = null,
 ): void {
   const { clientWidth: width, clientHeight: height } = canvas;
   if (!width || !height) return;
   const context = canvas.getContext("2d")!;
   const [across, down] = [width, height].map((side) => Math.round(side * devicePixelRatio));
-  if (canvas.width !== across || canvas.height !== down) {
+  const resized = canvas.width !== across || canvas.height !== down;
+  if (resized) {
     canvas.width = across;
     canvas.height = down;
   }
-  context.setTransform(across / width, 0, 0, down / height, 0, 0);
-  context.clearRect(0, 0, width, height);
+  const scale = across / width;
+  context.setTransform(scale, 0, 0, down / height, 0, 0);
+  const crossed =
+    from === null || resized ? null : look.crossed?.({ width, height }, from, place, known.length);
+  const left = crossed ? Math.floor(crossed.left * scale) / scale : 0;
+  const right = crossed ? Math.ceil(crossed.right * scale) / scale : width;
+  context.save();
+  context.beginPath();
+  context.rect(left, 0, right - left, height);
+  context.clip();
+  context.clearRect(left, 0, right - left, height);
   look.draw(context, { width, height }, place, known, inks);
+  context.restore();
+}
+
+interface Drawn {
+  look: Look;
+  place: number;
+  length: number;
 }
 
 class Showing {
@@ -83,6 +103,7 @@ class Showing {
   #near: Near;
   #look: SoundLook;
   #shapeless: () => void;
+  #drawn: Drawn | null = null;
   #inks: Inks | null = null;
   #inView = false;
   #stale = true;
@@ -179,12 +200,14 @@ class Showing {
     }
     this.#learning ||= setTimeout(() => {
       this.#learning = 0;
+      this.#drawn = null;
       this.#follow();
     }, LEARNING);
   };
 
   #recolor = (): void => {
     this.#inks = null;
+    this.#drawn = null;
     this.#redraw();
   };
 
@@ -217,9 +240,12 @@ class Showing {
 
   #paint(place: number, known: Known, inks: Inks): void {
     const chosen = looks[this.#look];
-    const look = this.#still.matches ? still : chosen;
+    const look = this.#still.matches && this.#look !== "spectrogram" ? still : chosen;
     if (look.near && known.shape.knows(place) && !this.#near.ready(place)) return;
-    draw(this.#picture, look, place, known, inks);
+    const { length } = known;
+    const same = this.#drawn?.look === look && this.#drawn.length === length;
+    draw(this.#picture, look, place, known, inks, same ? this.#drawn!.place : null);
+    this.#drawn = { look, place, length };
   }
 
   #readInks(): Inks {

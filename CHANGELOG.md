@@ -9,8 +9,8 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 ### Added
 
 - `sl-artifact-viewer` shows a sound as it plays, over a slider whose track has the shape of the
-  whole recording. It has four looks: a wave that passes a line in the middle, bars, a line, and a
-  ring. WAV and MP3 have a shape. Any other sound shows a flat line and a plain track,
+  whole recording. It has five looks: a wave that passes a line in the middle, bars, a line, a ring,
+  and a spectrogram. WAV and MP3 have a shape. Any other sound shows a flat line and a plain track,
   and plays as before.
   [A sound](https://github.com/standards-lab/web-components/blob/main/docs/components.md#a-sound)
   says more.
@@ -26,8 +26,8 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
   the page holds the viewer to a height. A test that finds the `audio` element's `controls` must
   change.
 - **A sound the browser can't play** shows the note "This sound can't be played."
-- **A page with an import map that shows sounds must map eight icons**: `broadcast-16`,
-  `graph-bar-horizontal-16`, `mute-16`, `pause-16`, `play-16`, `pulse-16`,
+- **A page with an import map that shows sounds must map nine icons**: `broadcast-16`,
+  `graph-bar-horizontal-16`, `graph-stacked-area-16`, `mute-16`, `pause-16`, `play-16`, `pulse-16`,
   `sun-16`, and `unmute-16`. Without them a sound keeps the browser's own controls. A page that shows
   no sound needs none, and neither does a bundled one.
 - **The player is loaded by a dynamic `import()`** when the first sound comes. A bundler that splits
