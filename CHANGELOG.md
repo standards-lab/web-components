@@ -18,6 +18,19 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
   the strip or with V while the focus is in the viewer. The page stores what `look-change` tells it
   and sets `look`, or each viewer opens on the wave. `nextLook()` is for a key of the page's own. The
   module exports the types `SoundLook` and `LookChangeDetail`.
+- `sl-settings` takes `rows`, an app's own settings, each `{ name, label, options, value }`, exported
+  as `SettingRow` and `SettingOption`. They stand after Code lines in the order given, and look and
+  step as the element's own rows do, by the same keys and arrows, in one list. Without `rows` the
+  element shows its own rows alone.
+- A choice in an app's row shows at once and fires `row-choose`, its detail exported as
+  `RowChooseDetail`, `{ name, value }`. The app applies and stores it: the element does neither, and
+  fires no `change` for it. Setting `rows` again shows the values given, in every row, as when
+  another tab changed one, so give each row its current value.
+- A value that isn't among its row's options shows as it is. A row with no options, or with an
+  earlier row's name, says so in place of its value.
+  [An app's own settings](https://github.com/standards-lab/web-components/blob/main/docs/components.md#an-apps-own-settings)
+  shows a page that uses them.
+- A page that drew its own row beside `sl-settings` can drop it, and the `autofocus` on it.
 
 ### Changed
 
@@ -32,6 +45,13 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
   no sound needs none, and neither does a bundled one.
 - **The player is loaded by a dynamic `import()`** when the first sound comes. A bundler that splits
   code makes a file of its own for it, which the page's server must serve too.
+
+### Fixed
+
+- When another tab changes the `sl-settings` row that has the focus, the focus goes to the option
+  now checked; it stayed on the one before.
+- On a row whose value isn't registered on the page, H takes the last option; it took the one before
+  the last.
 
 ## [0.17.0] - 2026-12-30
 

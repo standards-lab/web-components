@@ -4,7 +4,9 @@
  * sharing the width two to three, while the element is wide enough for both at their narrowest,
  * and below them otherwise; .theme-menu-rows stacks the rows; .theme-menu-row is one ◀ value ▶ row,
  * its legend leading, its value in the code font, its other radios and every radio box hidden
- * visually, framed while a radio in it has visible focus; .theme-menu-preview is the card;
+ * visually, framed while a radio in it has visible focus; an app's row, [data-section^="row-"],
+ * breaks its words anywhere, so it never moves the preview; .theme-menu-fault is what is wrong with
+ * a row, in place of its value; .theme-menu-preview is the card;
  * .theme-menu-buttons lays out its buttons.
  * Unlayered, above the foundation's reset, elements, meta, structure, and utilities sheets; it
  * reads only the baseline tokens.
@@ -69,6 +71,20 @@ section + section {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+.theme-menu-row[data-section^="row-"] {
+  overflow-wrap: anywhere;
+
+  & > legend {
+    flex-basis: 40%;
+  }
+  & > :is(label, .theme-menu-fault) {
+    flex-shrink: 99;
+  }
+}
+.theme-menu-fault {
+  color: var(--red);
+  text-align: end;
 }
 .theme-menu-preview {
   display: grid;
