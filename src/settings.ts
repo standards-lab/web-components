@@ -158,15 +158,16 @@ function rowOf(node: EventTarget | null): HTMLFieldSetElement | null {
 function appView(rows: readonly SettingRow[], at: number, picked: string | undefined) {
   const { name, label, options, value: given } = rows[at];
   const value = picked ?? given;
+  const isBlank = !value?.trim();
   const view = { section: `row-${at}`, legend: label?.trim() ? label : name, value };
   if (rows.findIndex((row) => row.name === name) < at) {
     return { ...view, options: [], fault: `Another row is named ${name}` };
   }
   if (!options?.length) {
-    return { ...view, options: [], fault: value ? `${value}, no options` : "No options" };
+    return { ...view, options: [], fault: isBlank ? "No options" : `${value}, no options` };
   }
   const isListed = options.some((option) => option.value === value);
-  return { ...view, options, unlisted: isListed ? undefined : value?.trim() ? value : "not set" };
+  return { ...view, options, unlisted: isListed ? undefined : isBlank ? "not set" : value };
 }
 
 const shown = (ms: number): string => `${ms / 1000} s`;
@@ -193,11 +194,12 @@ const shown = (ms: number): string => `${ms / 1000} s`;
  * given, and stepped as the others are, all of them one list. A choice in one shows at once and
  * fires a bubbling, composed `row-choose`, its detail a `RowChooseDetail`, and never `change`; the
  * element neither applies nor stores it. The choice shows until the app next sets `rows`, whose
- * values then show: the app sets it to follow another tab, or to take a choice back. A row may have
- * the name of one of the element's own, since `change` is only the element's and `row-choose` only
- * the app's. A value that isn't among its row's options shows as it is, "not set" where it is
- * blank, until an option is chosen. A row with no options, or with the name of an earlier one,
- * shows what is wrong in place of its value, and the keys pass over it.
+ * values then show, in every row: the app sets it to follow another tab, or to take a choice back,
+ * and gives each row the value that applies by then. A row may have the name of one of the
+ * element's own, since `change` is only the element's and `row-choose` only the app's. A value that
+ * isn't among its row's options shows as it is, "not set" where it is blank, until an option is
+ * chosen. A row with no options, or with the name of an earlier one, shows what is wrong in place
+ * of its value, and the keys pass over it.
  */
 export class Settings extends LitElement {
   static styles = [reset, elements, meta, structure, utilities, styles];
@@ -371,7 +373,7 @@ export class Settings extends LitElement {
     const { name, value: given } = this.#rows[at];
     if (value === (this._picked[at] ?? given)) return;
     this._picked = { ...this._picked, [at]: value };
-    emit(this, "row-choose", { name, value } satisfies RowChooseDetail);
+    emit<RowChooseDetail>(this, "row-choose", { name, value });
   }
 
   #focus(row: HTMLFieldSetElement | null): void {
