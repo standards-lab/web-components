@@ -14,10 +14,10 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
   sound shows a flat line and a plain track, and plays as before.
   [A sound](https://github.com/standards-lab/web-components/blob/main/docs/components.md#a-sound)
   says more.
-- **`look`, `look-change`, and `nextLook()`** on `sl-artifact-viewer`. A person chooses the look from
-  the strip or with V while the focus is in the viewer. The page stores what `look-change` tells it
-  and sets `look`, or each viewer opens on the wave. `nextLook()` is for a key of the page's own. The
-  module exports the types `SoundLook` and `LookChangeDetail`.
+- `sl-artifact-viewer` takes `look`, fires `look-change`, and has `nextLook()`. A person chooses the
+  look from the strip or with V while the focus is in the viewer. The page stores what `look-change`
+  tells it and sets `look`, or each viewer opens on the wave. `nextLook()` is for a key of the page's
+  own. The module exports the types `SoundLook` and `LookChangeDetail`.
 - `sl-settings` takes `rows`, an app's own settings, each `{ name, label, options, value }`, exported
   as `SettingRow` and `SettingOption`. They stand after Code lines in the order given, and look and
   step as the element's own rows do, by the same keys and arrows, in one list. Without `rows` the
@@ -41,8 +41,10 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 - **A sound the browser can't play** shows the note "This sound can't be played."
 - **A page with an import map that shows sounds must map nine icons**: `broadcast-16`,
   `graph-bar-horizontal-16`, `graph-stacked-area-16`, `mute-16`, `pause-16`, `play-16`, `pulse-16`,
-  `sun-16`, and `unmute-16`. Without them a sound keeps the browser's own controls. A page that shows
-  no sound needs none, and neither does a bundled one.
+  `sun-16`, and `unmute-16`, each under `@standards-lab/web-icons/octicon/`. web-icons 0.1.0, the
+  peer already required, has them. A map that lists lit's modules one by one also adds
+  `lit/directives/unsafe-html.js`. Without them a sound keeps the browser's own controls. A page that
+  shows no sound needs none, and neither does a bundled one.
 - **The player is loaded by a dynamic `import()`** when the first sound comes. A bundler that splits
   code makes a file of its own for it, which the page's server must serve too.
 
