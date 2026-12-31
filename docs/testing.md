@@ -136,6 +136,28 @@ the behavior and layout each one holds to.
 - The player that can't load is one whose icon the browser is told to block.
 - The MP3 is one pulse, half tone and half silence, whose frames lean on none before them, so any
   number of them in a row is a valid file, and a piece out of place shows as a pulse out of place.
+- `sound-formats.test.ts` reads the files of `test/fixtures/sounds/`, which `served.ts` answers for
+  under `/media/sounds/`: 13 seconds each, since a sound under 11 is one piece and has no cut. Each
+  second holds one tone, a little later than in the second before, so a piece out of place shows. The
+  expected places come from the browser's own decoding of the whole file, and in all but HE-AAC they
+  are also the places the tones were made at. The commands, after
+  `S="aevalsrc='if(between(mod(t,1),0.1+0.05*floor(t),0.2+0.05*floor(t)),0.8,0)*sin(2*PI*1000*t)':s=32000:d=13"`
+  and `ffmpeg -f lavfi -i "$S" -bitexact s.wav`, are `ffmpeg -i s.wav -map_metadata -1 -bitexact` with:
+
+  | File              | Options                                                                          |
+  | ----------------- | -------------------------------------------------------------------------------- |
+  | `vorbis.ogg`      | `-c:a libvorbis -q:a -1`                                                         |
+  | `opus.ogg`        | `-c:a libopus -b:a 16k`                                                          |
+  | `frames.flac`     | `-c:a flac -ar 16000`                                                            |
+  | `table-last.m4a`  | `-c:a aac -b:a 24k`                                                              |
+  | `table-first.m4a` | `-c:a aac -b:a 24k -movflags faststart`                                          |
+  | `fragments.m4a`   | `-c:a aac -b:a 24k -movflags empty_moov+delay_moov -frag_duration 2000000`       |
+
+  ffmpeg here makes no HE-AAC: `he-aac.m4a` is `s.wav` through libfdk-aac's encoder, object type 5 at
+  12 kbit/s in ADTS, then `ffmpeg -c copy -bitexact`.
+- `test/fixtures/sounds.js` writes a FLAC with samples as they are, which lets a frame's head be
+  placed among them, and numbers its blocks both ways, since neither `flac` nor ffmpeg varies them.
+- The random damage is tested on the cuts alone, without decoding, which takes most of the time.
 - Twelve hours are tested at 100 samples a second through `sound/shape.js` alone, which no browser
   plays, since a file it plays would be over 100 MB.
 

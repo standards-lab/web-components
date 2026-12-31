@@ -2,7 +2,10 @@
 // piece at a time. The artifact viewer's own, and no part of the package's interface.
 // See docs/internals.md
 
+import { flac } from "./flac.ts";
 import { mp3 } from "./mp3.ts";
+import { mp4 } from "./mp4.ts";
+import { ogg } from "./ogg.ts";
 import { Bytes, type Container, type Piece } from "./pieces.ts";
 import { Spectra } from "./spectra.ts";
 import { wav } from "./wav.ts";
@@ -10,7 +13,7 @@ import { wav } from "./wav.ts";
 /** The level of a stretch that isn't known: not read yet, or not to be had. */
 export const UNKNOWN = -1;
 
-const CONTAINERS: readonly Container[] = [wav, mp3];
+const CONTAINERS: readonly Container[] = [wav, ogg, flac, mp4, mp3];
 
 const RATE = 100;
 const LONGEST = 12 * 60 * 60;

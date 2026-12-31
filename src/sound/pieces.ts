@@ -37,20 +37,27 @@ export class Bytes {
   readonly size: number;
   #blob: Blob;
   #signal: AbortSignal;
+  #window: number;
   #held = new Uint8Array();
   #from = 0;
 
-  constructor(blob: Blob, signal: AbortSignal) {
+  constructor(blob: Blob, signal: AbortSignal, window = READ) {
     this.size = blob.size;
     this.#blob = blob;
     this.#signal = signal;
+    this.#window = window;
+  }
+
+  /** Another reader of the same bytes, for a place apart, `window` of them at a time. */
+  apart(window: number): Bytes {
+    return new Bytes(this.#blob, this.#signal, window);
   }
 
   /** The `length` bytes from `from`, fewer at the Blob's end; it throws once the signal aborts. */
   async read(from: number, length: number): Promise<Uint8Array<ArrayBuffer>> {
     const end = Math.min(this.size, from + length);
     if (from < this.#from || end > this.#from + this.#held.length) {
-      const window = this.#blob.slice(from, from + Math.max(length, READ));
+      const window = this.#blob.slice(from, from + Math.max(length, this.#window));
       this.#held = new Uint8Array(await window.arrayBuffer());
       this.#from = from;
     }
@@ -62,4 +69,15 @@ export class Bytes {
 /** The text that `length` bytes spell from `at`, a character each. */
 export function ascii(bytes: Uint8Array, at: number, length: number): string {
   return String.fromCharCode(...bytes.subarray(at, at + length));
+}
+
+/** The runs of bytes given, one after another. */
+export function joined(parts: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(parts.reduce((sum, { length }) => sum + length, 0));
+  let at = 0;
+  for (const part of parts) {
+    bytes.set(part, at);
+    at += part.length;
+  }
+  return bytes;
 }
