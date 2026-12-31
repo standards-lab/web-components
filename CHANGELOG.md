@@ -4,7 +4,12 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.18.0] - 2026-12-31
+
+This minor release shows a sound as a picture, in five looks, over a slider with the shape of the
+whole recording, and `sl-settings` takes an app's own settings as rows among its own. A page that
+shows sounds has new controls, more height, and maybe icons to map, so read "Changed" before taking
+it.
 
 ### Added
 
@@ -697,6 +702,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.18.0]: https://github.com/standards-lab/web-components/releases/tag/v0.18.0
 [0.17.0]: https://github.com/standards-lab/web-components/releases/tag/v0.17.0
 [0.16.0]: https://github.com/standards-lab/web-components/releases/tag/v0.16.0
 [0.15.0]: https://github.com/standards-lab/web-components/releases/tag/v0.15.0
