@@ -760,9 +760,13 @@ export class ArtifactViewer extends LitElement {
   };
 
   #fail = (): void => {
-    this.#revoke();
     this.#broken = true;
     this.requestUpdate();
+  };
+
+  #breakImage = (): void => {
+    this.#revoke();
+    this.#fail();
   };
 
   get #label(): string {
@@ -859,7 +863,7 @@ export class ArtifactViewer extends LitElement {
         src=${this.#url}
         alt=${name}
         @load=${this.#revoke}
-        @error=${this.#fail}
+        @error=${this.#breakImage}
       />`,
     );
   }

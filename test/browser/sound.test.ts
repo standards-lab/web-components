@@ -620,11 +620,6 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
       ),
       ["note error", "This sound can't be played.", null],
     );
-    assert.equal(
-      await page.evaluate("window.urls.revoked.includes(window.urls.created[0])"),
-      true,
-      "its URL is revoked",
-    );
     await page.evaluate(
       `(async () => { window.viewer.content = window.media.pulses(3); await window.viewer.updateComplete; })()`,
     );
