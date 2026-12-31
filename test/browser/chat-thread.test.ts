@@ -3795,7 +3795,9 @@ describe("chat thread", { timeout: 60_000 }, () => {
     gate("swap").resolve();
     const height: number = await page.evaluate(`(async () => {
       const picture = window.swapped.shadowRoot.querySelector("img");
-      while (picture.naturalWidth !== 160) await new Promise((resolve) => setTimeout(resolve, 5));
+      while (picture.naturalWidth !== 160 || !picture.complete)
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      await (${frames})();
       return picture.getBoundingClientRect().height;
     })()`);
     assert.equal(height, 90);
