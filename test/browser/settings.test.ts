@@ -630,6 +630,283 @@ describe("sl-settings", { timeout: 60_000 }, () => {
       "every row on again",
     );
   });
+
+  describe("an app's rows", () => {
+    const LAYOUT = {
+      name: "layout",
+      label: "Layout",
+      options: [{ value: "standard", label: "Standard" }, { value: "places" }],
+      value: "standard",
+    };
+    const DENSITY = {
+      name: "density",
+      label: "Density",
+      options: [{ value: "tight" }, { value: "loose" }, { value: "open" }],
+      value: "loose",
+    };
+
+    const give = async (given: unknown[]): Promise<void> => {
+      await page.evaluate(
+        `document.querySelector("sl-settings").rows = ${JSON.stringify(given)}; undefined`,
+      );
+      await rendered(page);
+    };
+    const shows = (): Promise<string[]> =>
+      page.evaluate(`[...${SHADOW}.querySelectorAll(".theme-menu-row")].slice(5).map((row) =>
+        [...row.children].filter((el) => getComputedStyle(el).position !== "absolute")
+          .map((el) => el.textContent.trim()).join(" "))`);
+    const listenChoices = (): Promise<void> =>
+      page.evaluate(`document.addEventListener("row-choose", (event) =>
+        (window.choices ??= []).push([event.target.localName, event.bubbles, event.composed,
+          event.detail.name, event.detail.value].join(" ")))`);
+    const choices = (): Promise<string[]> => page.evaluate(`window.choices ?? []`);
+    const sent = (name: string, value: string): string => `sl-settings true true ${name} ${value}`;
+    const focused = async (): Promise<string> => {
+      const at = await focusedRow(page);
+      return `${at?.key} ${at?.value}`;
+    };
+
+    test("they stand after Code lines in the order given, each at its value, by its label", async () => {
+      const own = await rows(page);
+      await give([LAYOUT, DENSITY]);
+      const all = await rows(page);
+      assert.deepEqual(all.slice(0, 5), own);
+      assert.deepEqual(
+        all.slice(5).map(({ legend, options, checked }) => ({ legend, options, checked })),
+        [
+          { legend: "Layout", options: ["standard", "places"], checked: "standard" },
+          { legend: "Density", options: ["tight", "loose", "open"], checked: "loose" },
+        ],
+      );
+      assert.deepEqual(await shows(), ["Layout ◀ Standard ▶", "Density ◀ loose ▶"]);
+      await give([]);
+      assert.deepEqual(await rows(page), own);
+    });
+
+    test("they look as the element's own row does", async () => {
+      await give([{ ...LAYOUT, label: "Code lines", options: [{ value: "wrap" }], value: "wrap" }]);
+      await openSettings(page);
+      const looks: string[] = await page.evaluate(
+        `[...${SHADOW}.querySelectorAll(".theme-menu-row")].slice(4).map((row) => {
+          const { top, left } = row.getBoundingClientRect();
+          return JSON.stringify([row, ...row.children]
+            .filter((el) => el === row || getComputedStyle(el).position !== "absolute")
+            .map((el) => {
+              const box = el.getBoundingClientRect();
+              const { color, font, padding } = getComputedStyle(el);
+              return [Math.round(box.left - left), Math.round(box.top - top),
+                Math.round(box.width), Math.round(box.height), color, font, padding];
+            }));
+        })`,
+      );
+      assert.equal(looks.length, 2);
+      assert.equal(looks[1], looks[0]);
+    });
+
+    test("J, K, and the arrows cross from the element's rows to the app's, stopping at the last", async () => {
+      await give([LAYOUT, DENSITY]);
+      await openSettings(page);
+      for (let i = 0; i < 5; i++) await press(page, "j");
+      assert.equal(await focused(), "row-0 standard");
+      await press(page, "ArrowDown");
+      assert.equal(await focused(), "row-1 loose");
+      await press(page, "j");
+      await press(page, "ArrowDown");
+      assert.equal(await focused(), "row-1 loose", "stops at the last row");
+      await press(page, "ArrowUp");
+      await press(page, "k");
+      assert.equal(await focused(), "codeLines wrap");
+      assert.equal(await page.evaluate(`window.ran`), 0);
+    });
+
+    test("H and L, the arrows' clicks, and the left and right arrows each choose, shown at once, sent as row-choose, neither applied nor stored", async () => {
+      await give([LAYOUT, DENSITY]);
+      await openSettings(page);
+      await listen(page);
+      await listenChoices();
+      const before = [await root(page), await page.evaluate(`JSON.stringify(localStorage)`)];
+      for (let i = 0; i < 6; i++) await press(page, "j");
+      const expected: string[] = [];
+      for (const [key, value] of [
+        ["l", "open"],
+        ["l", "tight"],
+        ["h", "open"],
+        ["ArrowRight", "tight"],
+        ["ArrowLeft", "open"],
+      ] as const) {
+        await press(page, key);
+        await rendered(page);
+        assert.equal(await focused(), `row-1 ${value}`, key);
+        expected.push(sent("density", value));
+      }
+      await arrow(page, "row-0", 1);
+      assert.equal(await focused(), "row-0 places", "a click's row takes the focus");
+      await arrow(page, "row-0", -1);
+      expected.push(sent("layout", "places"), sent("layout", "standard"));
+      assert.deepEqual(await choices(), expected);
+      assert.deepEqual(await shows(), ["Layout ◀ Standard ▶", "Density ◀ open ▶"]);
+      assert.deepEqual(await changes(page), [], "no change for an app's row");
+      assert.deepEqual(
+        [await root(page), await page.evaluate(`JSON.stringify(localStorage)`)],
+        before,
+      );
+      await press(page, "k");
+      await press(page, "l");
+      assert.deepEqual(await changes(page), [HOST], "the element's own row fires change");
+      assert.equal((await choices()).length, expected.length, "and no row-choose");
+      assert.deepEqual(await page.evaluate(`window.errors`), []);
+    });
+
+    test("a choice stays through a change elsewhere, and rows set again show their values, the focus with them", async () => {
+      await give([LAYOUT, DENSITY]);
+      await openSettings(page);
+      for (let i = 0; i < 6; i++) await press(page, "j");
+      await press(page, "ArrowRight");
+      await page.evaluate(`document.body.dispatchEvent(new Event("change", { bubbles: true }))`);
+      await rendered(page);
+      assert.deepEqual(await shows(), ["Layout ◀ Standard ▶", "Density ◀ open ▶"]);
+      await listenChoices();
+      await give([
+        { ...LAYOUT, value: "places" },
+        { ...DENSITY, value: "tight" },
+      ]);
+      assert.deepEqual(await shows(), ["Layout ◀ places ▶", "Density ◀ tight ▶"]);
+      assert.equal(await focused(), "row-1 tight");
+      assert.deepEqual(await choices(), [], "the app's own setting sends nothing");
+    });
+
+    test("an app takes a choice back by setting rows as it answers, the same list too", async () => {
+      await give([LAYOUT]);
+      await page.evaluate(`document.querySelector("sl-settings").addEventListener("row-choose",
+        (event) => { event.target.rows = event.target.rows; })`);
+      await openSettings(page);
+      for (let i = 0; i < 5; i++) await press(page, "j");
+      for (const key of ["l", "ArrowRight"] as const) {
+        await press(page, key);
+        await rendered(page);
+        assert.deepEqual(await shows(), ["Layout ◀ Standard ▶"], key);
+        assert.equal(await focused(), "row-0 standard", key);
+      }
+    });
+
+    test("rows set before the module defines the element are taken", async () => {
+      const text: string = await page.evaluate(`(async () => {
+        const { Settings } = await import("/dist/settings.js");
+        const element = document.createElement("sl-later");
+        element.rows = [${JSON.stringify(LAYOUT)}];
+        document.body.append(element);
+        customElements.define("sl-later", class extends Settings {});
+        await element.updateComplete;
+        return [...element.shadowRoot.querySelectorAll("legend")].at(-1).textContent;
+      })()`);
+      assert.equal(text, "Layout");
+    });
+
+    test("a row named as one of the element's own shows and steps apart from it", async () => {
+      await give([{ ...LAYOUT, name: "color" }]);
+      await listen(page);
+      await listenChoices();
+      const [color] = await rows(page);
+      await arrow(page, "row-0", 1);
+      assert.equal((await rows(page))[0].checked, color.checked, "the element's Color stays");
+      assert.deepEqual(await choices(), [sent("color", "places")]);
+      assert.deepEqual(await changes(page), []);
+      await arrow(page, "color", 1);
+      assert.equal((await rows(page))[0].checked, color.options[1]);
+      assert.deepEqual(await shows(), ["Layout ◀ places ▶"]);
+    });
+
+    test("a value not among the options shows as it is until one is chosen, L the first, H the last", async () => {
+      await give([DENSITY]);
+      await openSettings(page);
+      for (let i = 0; i < 5; i++) await press(page, "j");
+      for (const [key, value] of [
+        ["l", "tight"],
+        ["h", "open"],
+        ["ArrowRight", "tight"],
+        ["ArrowLeft", "open"],
+      ] as const) {
+        await give([{ ...DENSITY, value: "snug" }]);
+        assert.deepEqual(await shows(), ["Density ◀ snug ▶"]);
+        assert.equal(await focused(), "row-0 snug");
+        await press(page, key);
+        await rendered(page);
+        assert.equal(await focused(), `row-0 ${value}`, key);
+        assert.deepEqual((await rows(page))[5].options, ["tight", "loose", "open"]);
+      }
+      await give([{ ...DENSITY, value: "" }]);
+      assert.deepEqual(await shows(), ["Density ◀ not set ▶"]);
+    });
+
+    test("no options, and a name used twice, each say so in the row, and the keys pass over it", async () => {
+      await give([
+        { ...DENSITY, options: [], value: "" },
+        { ...DENSITY, name: "size", options: [] },
+        LAYOUT,
+        { ...LAYOUT, label: "Page layout" },
+      ]);
+      assert.deepEqual(await shows(), [
+        "Density No options",
+        "Density loose, no options",
+        "Layout ◀ Standard ▶",
+        "Page layout Another row is named layout",
+      ]);
+      await openSettings(page);
+      for (let i = 0; i < 5; i++) await press(page, "j");
+      assert.equal(await focused(), "row-2 standard");
+      await press(page, "j");
+      assert.equal(await focused(), "row-2 standard");
+      await press(page, "k");
+      assert.equal(await focused(), "codeLines wrap");
+    });
+
+    for (const width of [390, 768, 1280]) {
+      test(`at ${width}px, in every profile, light and dark, a row lines up with the element's, nothing scrolls sideways, and the preview stays beside or below`, async () => {
+        await page.cdp("Emulation.setDeviceMetricsOverride", {
+          width,
+          height: 2000,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        try {
+          await openSettings(page);
+          const seen: { count: number; wrong: string[] } = await page.evaluate(`(async () => {
+            const { profiles } = await import("@standards-lab/web-foundation/registry.js");
+            const host = document.querySelector("sl-settings");
+            const [colors, spaces, types] = ["color", "space", "type"].map(profiles);
+            const wide = (el) => el.scrollWidth > el.clientWidth;
+            const read = async (rows) => {
+              host.rows = rows;
+              await host.updateComplete;
+              const { left, right, height } =
+                ${SHADOW}.querySelector(".theme-menu-preview").getBoundingClientRect();
+              return JSON.stringify([left, right, height]);
+            };
+            const wrong = [];
+            let count = 0;
+            for (const color of colors) for (const space of spaces) for (const type of types)
+              for (const scheme of ["light", "dark"]) {
+                window.preferences.apply({ color, space, type, scheme });
+                const alone = await read([]);
+                const beside = await read([${JSON.stringify(LAYOUT)}]);
+                const [own, app] = [...${SHADOW}.querySelectorAll(".theme-menu-row")].slice(-2)
+                  .map((row) => [...row.querySelectorAll("[data-step]")]
+                    .map((el) => el.getBoundingClientRect().left).join());
+                count++;
+                if (alone !== beside || own !== app || wide(host) || wide(document.documentElement)
+                  || wide(${SETTINGS})) wrong.push([color, space, type, scheme].join(" "));
+              }
+            return { count, wrong };
+          })()`);
+          assert.ok(seen.count >= 32, String(seen.count));
+          assert.deepEqual(seen.wrong, []);
+        } finally {
+          await page.cdp("Emulation.clearDeviceMetricsOverride");
+        }
+      });
+    }
+  });
+
   describe("in a wide viewport", () => {
     before(async () => {
       await page.cdp("Emulation.setDeviceMetricsOverride", {
@@ -658,6 +935,24 @@ describe("sl-settings", { timeout: 60_000 }, () => {
       assert.ok(!intersect(placed), JSON.stringify(placed));
       assert.deepEqual(placed.outside, []);
       assert.deepEqual(placed.overflowing, []);
+    });
+
+    test("an app's long words neither move the preview nor overflow the host at any width", async () => {
+      const long = "Unbreakable".repeat(8);
+      for (const width of ["20rem", "36rem", "48rem", "60rem"]) {
+        await page.evaluate(`document.querySelector("sl-settings").rows = []; undefined`);
+        const alone = await place(page, width);
+        await page.evaluate(`document.querySelector("sl-settings").rows = [
+          { name: "a", label: "${long}", options: [{ value: "${long}" }], value: "${long}" },
+          { name: "a", label: "Short", options: [], value: "" },
+          { name: "${long}", label: "Short", options: [], value: "${long}" },
+        ]; undefined`);
+        const placed = await place(page, width);
+        assert.equal(placed.preview.left, alone.preview.left, width);
+        assert.equal(placed.preview.right, alone.preview.right, width);
+        assert.deepEqual(placed.outside, [], width);
+        assert.deepEqual(placed.overflowing, [], width);
+      }
     });
 
     test("in a shrink-to-fit parent the element is as wide as its content, nothing overlapping or overflowing it", async () => {

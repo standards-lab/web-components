@@ -33,13 +33,60 @@
       import "@standards-lab/web-foundation/keys.js";
       import "../dist/settings.js";
       import "../dist/shortcuts.js";
-      import { specimens } from "./specimen.js";
+      import { make, specimens } from "./specimen.js";
 
+      const LAYOUTS = [
+        { value: "standard", label: "Standard" },
+        { value: "places", label: "Places" },
+      ];
+      const layout = (value) => ({ name: "layout", label: "Layout", options: LAYOUTS, value });
       const settings = () => document.createElement("sl-settings");
       specimens(
-        [{ label: "The reader's settings at the defaults: the system scheme, character keys on", build: settings }],
+        [
+          { label: "The reader's settings at the defaults: the system scheme, character keys on", build: settings },
+          {
+            label: "Two of the app's own rows after Code lines",
+            build: () =>
+              make("sl-settings", {
+                rows: [
+                  layout("standard"),
+                  {
+                    name: "notifications",
+                    label: "Notifications of finished runs",
+                    options: [{ value: "none" }, { value: "all", label: "every run in every context" }],
+                    value: "all",
+                  },
+                ],
+              }),
+          },
+          {
+            label: "The app's rows with a fault: a value its options lack, no options, and a name used twice",
+            build: () =>
+              make("sl-settings", {
+                rows: [
+                  layout("columns"),
+                  { name: "density", label: "Density", options: [], value: "" },
+                  { ...layout("places"), label: "Page layout" },
+                ],
+              }),
+          },
+        ],
         { label: "Focused by Tab: the color row's checked radio", build: settings },
       );
+
+      const dialog = document.querySelector("#settings sl-settings");
+      const show = (value) => {
+        document.documentElement.dataset.layout = value;
+        dialog.rows = [layout(value)];
+      };
+      show(localStorage.getItem("example.layout") ?? "standard");
+      dialog.addEventListener("row-choose", ({ detail }) => {
+        localStorage.setItem("example.layout", detail.value);
+        show(detail.value);
+      });
+      addEventListener("storage", ({ key, newValue }) => {
+        if (key === "example.layout") show(newValue ?? "standard");
+      });
     </script>
   </head>
   <body>
@@ -80,7 +127,7 @@
       <h1>Settings</h1>
       <p>
         <code>sl-settings</code>, the reader's theme and keyboard settings, applied and stored at
-        once. Press <kbd>S</kbd>, or the header's Settings button, for it in the Settings dialog,
+        once, and an app's own rows after the theme's. Press <kbd>S</kbd>, or the header's Settings button, for it in the Settings dialog,
         <code>.dialog-wide</code>; Close, or <kbd>Esc</kbd>, closes it.
       </p>
 

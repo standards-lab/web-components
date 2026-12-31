@@ -61,8 +61,8 @@ and links the foundation's `page.css`:
   below, or in the modal drawer at every width with `modal`; `frameless` docks them with no frame
   and no visible heading, and `initial-focus` names the child the modal drawer opens on.
 - `./shortcuts.js`: `sl-shortcuts`, the keyboard shortcuts of the dialog that holds it, as a table.
-- `./settings.js`: `sl-settings`, the reader's theme, code-lines, and keyboard settings, applied
-  and stored at once.
+- `./settings.js`: `sl-settings`, the reader's settings, applied and stored at once, and an app's
+  own `rows`.
 - `./markdown.js`: `markdown(source, { breaks, codeLines })`, a Markdown string as a Lit template
   of plain elements, and `linkable(url)`, whether a URL may be a link's href.
 - `./code-lines.js`: `CodeLines`, a Lit controller that mirrors the root's `data-code-lines` onto

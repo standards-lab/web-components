@@ -2,7 +2,8 @@
 // long lines in code blocks, in rows beside an inert preview card, and the keys module's
 // character-key switch and wait between presses, for a Settings dialog that holds the element.
 // Every change applies and is stored at once, with no Save and no Cancel, and fires a bubbling,
-// composed change at the host. It binds no page key.
+// composed change at the host. An app's own rows follow the theme's; a choice in one goes out as
+// row-choose, for the app to apply and store. It binds no page key.
 
 import { html, LitElement, nothing, type PropertyDeclarations } from "lit";
 import { live } from "lit/directives/live.js";
@@ -12,7 +13,7 @@ import reset from "@standards-lab/web-foundation/baseline/reset.css" with { type
 import meta from "@standards-lab/web-foundation/meta.css" with { type: "css" };
 import structure from "@standards-lab/web-foundation/structure.css" with { type: "css" };
 import utilities from "@standards-lab/web-foundation/utilities.css" with { type: "css" };
-import { define } from "@standards-lab/web-foundation/dom.js";
+import { define, emit } from "@standards-lab/web-foundation/dom.js";
 import {
   changeSettings,
   settings,
@@ -44,6 +45,38 @@ export const WAIT_LABEL = "Wait between presses";
 
 /** The code-lines row's label. */
 export const CODE_LINES_LABEL = "Code lines";
+
+/** An option of an app's row: its `value`, sent in `row-choose`, and its visible `label`, the value
+ * where there is none. */
+export interface SettingOption {
+  value: string;
+  label?: string;
+}
+
+/** An app's row: its `name`, sent in `row-choose`; its visible `label`; its `options`, in order;
+ * and the `value` that applies, one of theirs. */
+export interface SettingRow {
+  name: string;
+  label: string;
+  options: readonly SettingOption[];
+  value: string;
+}
+
+/** `row-choose`'s detail: the name of the app's row and the value chosen in it. */
+export interface RowChooseDetail {
+  name: string;
+  value: string;
+}
+
+interface View {
+  section: string;
+  legend: string;
+  options: readonly SettingOption[];
+  value: string;
+  unlisted?: string;
+  fault?: string;
+  choose: (value: string) => void;
+}
 
 const SECTIONS: readonly (readonly [Key, string])[] = [
   ["color", "Color"],
@@ -122,6 +155,20 @@ function rowOf(node: EventTarget | null): HTMLFieldSetElement | null {
   return node instanceof Element ? node.closest<HTMLFieldSetElement>(".theme-menu-row") : null;
 }
 
+function appView(rows: readonly SettingRow[], at: number, picked: string | undefined) {
+  const { name, label, options, value: given } = rows[at];
+  const value = picked ?? given;
+  const view = { section: `row-${at}`, legend: label?.trim() ? label : name, value };
+  if (rows.findIndex((row) => row.name === name) < at) {
+    return { ...view, options: [], fault: `Another row is named ${name}` };
+  }
+  if (!options?.length) {
+    return { ...view, options: [], fault: value ? `${value}, no options` : "No options" };
+  }
+  const isListed = options.some((option) => option.value === value);
+  return { ...view, options, unlisted: isListed ? undefined : value?.trim() ? value : "not set" };
+}
+
 const shown = (ms: number): string => `${ms / 1000} s`;
 
 /**
@@ -141,24 +188,48 @@ const shown = (ms: number): string => `${ms / 1000} s`;
  * fires a bubbling, composed `change` at the host. It reads both settings again as it connects, as
  * its dialog opens, at each `change` in the document, and at each `storage` event; as the dialog
  * opens it focuses the first row's checked radio, unless an element in the dialog has `autofocus`.
+ *
+ * `rows` gives the app's own settings, each a `SettingRow` drawn after Code lines in the order
+ * given, and stepped as the others are, all of them one list. A choice in one shows at once and
+ * fires a bubbling, composed `row-choose`, its detail a `RowChooseDetail`, and never `change`; the
+ * element neither applies nor stores it. The choice shows until the app next sets `rows`, whose
+ * values then show: the app sets it to follow another tab, or to take a choice back. A row may have
+ * the name of one of the element's own, since `change` is only the element's and `row-choose` only
+ * the app's. A value that isn't among its row's options shows as it is, "not set" where it is
+ * blank, until an option is chosen. A row with no options, or with the name of an earlier one,
+ * shows what is wrong in place of its value, and the keys pass over it.
  */
 export class Settings extends LitElement {
   static styles = [reset, elements, meta, structure, utilities, styles];
 
   static properties = {
+    rows: { attribute: false },
     _choice: { state: true },
     _keys: { state: true },
+    _picked: { state: true },
   } satisfies PropertyDeclarations;
 
   declare _choice: Choice;
   declare _keys: KeySettings;
+  declare _picked: Readonly<Record<number, string>>;
 
+  #rows: readonly SettingRow[] = [];
   #dialog: HTMLDialogElement | null = null;
 
   constructor() {
     super();
     this._choice = current();
     this._keys = settings();
+    this._picked = {};
+  }
+
+  /** The app's own rows, after the element's; none by default. */
+  get rows(): readonly SettingRow[] {
+    return this.#rows;
+  }
+  set rows(rows: readonly SettingRow[]) {
+    this.#rows = rows ?? [];
+    this._picked = {};
   }
 
   connectedCallback(): void {
@@ -191,7 +262,7 @@ export class Settings extends LitElement {
             @click=${this.#clicked}
             @keydown=${this.#onkey}
           >
-            ${SECTIONS.map(([key, legend]) => this.#row(key, legend))}
+            ${this.#views().map((view) => this.#row(view))}
           </div>
           <div class="theme-menu-preview" inert>${PREVIEW}</div>
         </div>
@@ -225,24 +296,48 @@ export class Settings extends LitElement {
     `;
   }
 
-  #row(key: Key, legend: string) {
-    const value = this._choice[key];
+  updated(): void {
+    const { activeElement } = this.renderRoot as ShadowRoot;
+    if (activeElement?.matches(":not(:checked)")) this.#focus(rowOf(activeElement));
+  }
+
+  #views(): View[] {
+    const own = SECTIONS.map(([key, legend]) => ({
+      section: key,
+      legend,
+      options: options(key).map((value) => ({ value })),
+      value: this._choice[key],
+      choose: (value: string) => this.#choose(key, value),
+    }));
+    const app = this.#rows.map((_, at) => ({
+      ...appView(this.#rows, at, this._picked[at]),
+      choose: (value: string) => this.#pick(at, value),
+    }));
+    return [...own, ...app];
+  }
+
+  #viewOf(row: HTMLFieldSetElement): View | undefined {
+    return this.#views().find(({ section }) => section === row.dataset.section);
+  }
+
+  #row({ section, legend, options, value, unlisted, fault }: View) {
+    const radio = (option: string, label: string) =>
+      html`<label
+        ><input
+          type="radio"
+          name=${section}
+          .value=${option}
+          .checked=${live(option === value)}
+        />${label}</label
+      >`;
+    const choices = html`<span data-step="-1" aria-hidden="true">◀</span>
+      ${unlisted === undefined ? nothing : radio(value, unlisted)}
+      ${options.map((option) => radio(option.value, option.label?.trim() ? option.label : option.value))}
+      <span data-step="1" aria-hidden="true">▶</span>`;
     return html`
-      <fieldset class="theme-menu-row" data-section=${key}>
+      <fieldset class="theme-menu-row" data-section=${section}>
         <legend>${legend}</legend>
-        <span data-step="-1" aria-hidden="true">◀</span>
-        ${options(key).map(
-          (option) =>
-            html`<label
-              ><input
-                type="radio"
-                name=${key}
-                .value=${option}
-                .checked=${live(option === value)}
-              />${option}</label
-            >`,
-        )}
-        <span data-step="1" aria-hidden="true">▶</span>
+        ${fault === undefined ? choices : html`<span class="theme-menu-fault">${fault}</span>`}
       </fieldset>
     `;
   }
@@ -264,41 +359,54 @@ export class Settings extends LitElement {
     this.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
   }
 
-  async #choose(key: Key, value: string, focus: boolean): Promise<void> {
+  #choose(key: Key, value: string): void {
     const choice = { ...this._choice, [key]: value };
     this._choice = choice;
     apply(choice);
     save({ ...choice, ...stored(), [key]: value });
     this.#changed();
-    if (!focus) return;
-    await this.updateComplete;
-    this.renderRoot.querySelector<HTMLInputElement>(`[data-section="${key}"] :checked`)?.focus();
   }
 
-  #step(row: HTMLFieldSetElement, delta: number): void {
-    const key = row.dataset.section as Key;
-    const names = options(key);
-    if (names.length === 0) return;
-    const at = names.indexOf(this._choice[key]);
-    void this.#choose(key, names[(at + delta + names.length) % names.length], true);
+  #pick(at: number, value: string): void {
+    const { name, value: given } = this.#rows[at];
+    if (value === (this._picked[at] ?? given)) return;
+    this._picked = { ...this._picked, [at]: value };
+    emit(this, "row-choose", { name, value } satisfies RowChooseDetail);
+  }
+
+  #focus(row: HTMLFieldSetElement | null): void {
+    row?.querySelector<HTMLInputElement>(":checked")?.focus();
+  }
+
+  async #step(row: HTMLFieldSetElement, delta: number): Promise<void> {
+    const view = this.#viewOf(row);
+    if (!view?.options.length) return;
+    const { options, value } = view;
+    const at = options.findIndex((option) => option.value === value);
+    const to = at < 0 && delta < 0 ? options.length - 1 : at + delta;
+    view.choose(options[(to + options.length) % options.length].value);
+    await this.updateComplete;
+    this.#focus(row);
   }
 
   #move(row: HTMLFieldSetElement, delta: number): void {
-    const rows = [...this.renderRoot.querySelectorAll<HTMLFieldSetElement>(".theme-menu-row")];
+    const rows = [
+      ...this.renderRoot.querySelectorAll<HTMLFieldSetElement>(".theme-menu-row:has(input)"),
+    ];
     const to = Math.min(Math.max(rows.indexOf(row) + delta, 0), rows.length - 1);
-    rows[to].querySelector<HTMLInputElement>(":checked")?.focus();
+    this.#focus(rows[to]);
   }
 
   #picked = (event: Event): void => {
     const radio = event.target as HTMLInputElement;
     const row = rowOf(radio);
-    if (row) void this.#choose(row.dataset.section as Key, radio.value, false);
+    if (row) this.#viewOf(row)?.choose(radio.value);
   };
 
   #clicked = (event: Event): void => {
     const arrow = event.target instanceof Element ? event.target.closest("[data-step]") : null;
     const row = rowOf(arrow);
-    if (arrow instanceof HTMLElement && row) this.#step(row, Number(arrow.dataset.step));
+    if (arrow instanceof HTMLElement && row) void this.#step(row, Number(arrow.dataset.step));
   };
 
   #onkey = (event: KeyboardEvent): void => {
@@ -319,7 +427,7 @@ export class Settings extends LitElement {
         return;
       case "h":
       case "l":
-        this.#step(row, event.key === "h" ? -1 : 1);
+        void this.#step(row, event.key === "h" ? -1 : 1);
         break;
       default:
         return;

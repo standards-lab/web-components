@@ -86,7 +86,48 @@ the tests measure as they do.
   reads both settings again as it connects, as its dialog opens, and at each `change` in the
   document and each `storage` event; as its dialog opens it focuses the first row's checked radio,
   unless an element in the dialog has `autofocus`. Its shadow root adopts the foundation's meta and
-  structure sheets too, for the preview card's blue button and field.
+  structure sheets too, for the preview card's blue button and field. `rows` adds an app's own rows
+  after Code lines, as [An app's own settings](#an-apps-own-settings) says.
+
+### An app's own settings
+
+`sl-settings` takes `rows`, a list of `SettingRow`, `{ name, label, options, value }`, each option a
+`SettingOption`, `{ value, label }`, whose `value` shows where it has no `label`. They stand after
+Code lines in the order given, and look and step as the element's own rows do: the keys and the
+arrows treat them all as one list. With none, the element shows its own rows alone.
+
+```js
+const settings = document.querySelector("sl-settings");
+const show = (value) => {
+  document.documentElement.dataset.layout = value;
+  const options = [{ value: "standard" }, { value: "places" }];
+  settings.rows = [{ name: "layout", label: "Layout", options, value }];
+};
+show(localStorage.getItem("layout") ?? "standard");
+settings.addEventListener("row-choose", ({ detail }) => {
+  localStorage.setItem(detail.name, detail.value);
+  show(detail.value);
+});
+addEventListener("storage", ({ key, newValue }) => {
+  if (key === "layout") show(newValue ?? "standard");
+});
+```
+
+- A choice shows at once and fires a bubbling, composed `row-choose`, its detail a
+  `RowChooseDetail`, `{ name, value }`. The element neither applies nor stores it; the app does
+  both. The element's `change` never fires for an app's row, nor `row-choose` for its own.
+- The choice shows until the app next sets `rows`, and then each row shows the `value` it is given.
+  So an app sets `rows` to follow another tab, or to take a choice back, and needn't set it to
+  confirm one. Changing a row in place does nothing until `rows` is set again.
+- A row may have the name of one of the element's own, such as `color`. Both show, and the event's
+  type tells them apart.
+- A `value` that isn't among the options shows as it is, or "not set" where it is blank, until an
+  option is chosen: H then takes the last option, and L the first.
+- A row with no options shows "No options" in place of its value, after the value if it has one.
+- The second of two rows of one name shows "Another row is named …" in place of its value, since
+  `row-choose` couldn't tell them apart; the first works.
+- The keys pass over a row that shows no options or a repeated name.
+- An app needs no `autofocus` on a row: the dialog opens on the first row, Color.
 
 ## Rendering
 

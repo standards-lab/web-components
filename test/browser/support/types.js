@@ -5,6 +5,8 @@
 /** @import { CompactionItem, FunctionCallOutputItem } from "../../../dist/chat-thread.js" */
 /** @import { MessageItem } from "../../../dist/chat-thread.js" */
 
+/** @import { SettingRow } from "../../../dist/settings.js" */
+
 /** An event without a time, as CloudEvents allows: a required `time` fails here.
  * @type {LogEvent} */
 export const untimed = { id: "1", type: "run.started", source: "/runs/1" };
@@ -37,3 +39,13 @@ export const unlabelled = { type: "message", role: "user", content: [] };
 /** A message whose labels are read-only: a mutable `labels` fails here.
  * @type {MessageItem} */
 export const labelled = { ...unlabelled, labels: Object.freeze(["/artifact-page"]) };
+
+/** A row whose options are read-only and have no label: a mutable `options`, or a required `label`
+ * on an option, fails here.
+ * @type {SettingRow} */
+export const row = {
+  name: "layout",
+  label: "Layout",
+  options: Object.freeze([{ value: "standard" }]),
+  value: "standard",
+};

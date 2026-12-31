@@ -4,6 +4,24 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `sl-settings` takes `rows`, an app's own settings, each `{ name, label, options, value }`, exported
+  as `SettingRow` and `SettingOption`. They stand after Code lines in the order given, and look and
+  step as the element's own rows do, by the same keys and arrows, in one list. Without `rows` the
+  element is as before.
+- A choice in an app's row shows at once and fires `row-choose`, its detail exported as
+  `RowChooseDetail`, `{ name, value }`. The app applies and stores it: the element does neither, and
+  fires no `change` for it. Setting `rows` again shows the values given, as when another tab changed
+  one.
+- A value that isn't among its row's options shows as it is. A row with no options, or with an
+  earlier row's name, says so in place of its value.
+  [An app's own settings](https://github.com/standards-lab/web-components/blob/main/docs/components.md#an-apps-own-settings)
+  shows a page that uses them.
+- A page that drew its own row beside `sl-settings` can drop it, and the `autofocus` on it.
+
 ## [0.17.0] - 2026-12-30
 
 This minor release gives every list one row, which a page can use for its own lists too. A call that
