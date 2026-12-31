@@ -115,8 +115,6 @@ class Showing {
   #frame = 0;
   #learning = 0;
   #seconds = 0;
-  #loaded = false;
-  #halted = false;
   #ended = new AbortController();
 
   constructor(root: HTMLElement, blob: Blob, look: SoundLook, shapeless: () => void) {
@@ -134,7 +132,6 @@ class Showing {
     this.#near = new Near(file, this.#shape.stretches, this.#redraw);
     for (const type of ["durationchange", "timeupdate", "seeking", "play", "ended", "emptied"])
       this.#audio.addEventListener(type, this.#follow, { signal });
-    this.#audio.addEventListener("loadedmetadata", () => (this.#loaded = true), { signal });
     this.#slider.addEventListener("input", this.#seek, { signal });
     this.#picture.addEventListener("transitionend", this.#recolor, { signal });
     this.#still.addEventListener("change", this.#redraw, { signal });
@@ -164,10 +161,8 @@ class Showing {
     this.#redraw();
   }
 
-  /** Stops where the sound broke off and gives the words for it, or null if it never loaded. */
-  halt(): string | null {
-    if (!this.#loaded) return null;
-    this.#halted = true;
+  /** Stops where the sound broke off and gives the words for it. */
+  halt(): string {
     this.#audio.pause();
     return this.#past === null ? STOPS : SKIPS;
   }
@@ -178,13 +173,16 @@ class Showing {
     void this.#audio.play().catch(() => undefined);
   }
 
+  get #halted(): boolean {
+    return this.#audio.error !== null;
+  }
+
   get #past(): number | null {
     return this.#shape.past(this.#audio.currentTime, READ_AHEAD);
   }
 
   #goTo(place: number): void {
     if (this.#halted) this.#audio.load();
-    this.#halted = false;
     this.#audio.currentTime = place;
   }
 
@@ -296,10 +294,12 @@ export class SoundPlayer implements ReactiveController {
   #fail: () => void;
   #showing: Showing | null = null;
   #shown = "";
+  #last = "";
   #given: { blob: Blob; url: string } | null = null;
   #playing = false;
   #muted = false;
   #shapeless = false;
+  #loaded = false;
   #words = "";
 
   /** `fail` is called when the browser can't play the sound. */
@@ -396,12 +396,11 @@ export class SoundPlayer implements ReactiveController {
   }
 
   #break = (event: Event): void => {
-    const words = this.#showing?.halt();
-    if (!words) {
+    if (!this.#loaded || !this.#showing) {
       this.#fail();
       return;
     }
-    this.#say(words);
+    this.#say(this.#showing.halt());
     this.#heed(event);
   };
 
@@ -468,8 +467,10 @@ export class SoundPlayer implements ReactiveController {
   /** The player of a Blob that plays from the URL. */
   render(blob: Blob, url: string) {
     this.#given = { blob, url };
-    if (url !== this.#shown) {
-      this.#shapeless = false;
+    if (url !== this.#shown) this.#shapeless = false;
+    if (url !== this.#last) {
+      this.#last = url;
+      this.#loaded = false;
       this.#words = "";
     }
     return html`<div class="sound">
@@ -481,6 +482,7 @@ export class SoundPlayer implements ReactiveController {
         @pause=${this.#heed}
         @emptied=${this.#heed}
         @volumechange=${this.#heed}
+        @loadedmetadata=${() => (this.#loaded = true)}
         @error=${this.#break}
       ></audio>
       <canvas class="picture" aria-hidden="true"></canvas>

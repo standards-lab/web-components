@@ -939,6 +939,32 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
     });
   }
 
+  for (const [when, at] of [
+    ["before the damage", 1],
+    ["at the damage", 15.5],
+  ] as const) {
+    test(`a viewer moved within its page ${when} keeps its player and its words, and Play goes on after the damage`, async () => {
+      await mount(hurt(TONE, 0.5), FLAC);
+      await shaped();
+      await slide(at);
+      if (at > 15) await says(SKIPS);
+      await page.evaluate(`(async () => {
+        const { viewer } = window;
+        window.kept = window.part("audio");
+        document.querySelector("main").append(document.createElement("section"));
+        document.querySelector("main > section:last-child").append(viewer);
+        await viewer.updateComplete;
+        await window.settled();
+      })()`);
+      if (at < 15) await slide(15.5);
+      await says(SKIPS);
+      assert.equal(await page.evaluate(`window.kept === window.part("audio")`), true);
+      await click(".play");
+      await until(page, `window.part("audio").currentTime > 16.2`);
+      assert.equal(await words(), "");
+    });
+  }
+
   test("the words of a damaged sound go when another sound comes", async () => {
     await mount(hurt(TONE, 0.5), FLAC);
     await shaped();
