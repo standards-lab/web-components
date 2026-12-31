@@ -118,7 +118,9 @@ addEventListener("storage", ({ key, newValue }) => {
   both. The element's `change` never fires for an app's row, nor `row-choose` for its own.
 - The choice shows until the app next sets `rows`, and then each row shows the `value` it is given.
   So an app sets `rows` to follow another tab, or to take a choice back, and needn't set it to
-  confirm one. Changing a row in place does nothing until `rows` is set again.
+  confirm one. Setting it for one row sets them all, so give each the value that applies by then,
+  not the one it had when the page loaded. Changing a row in place does nothing until `rows` is set
+  again.
 - A row may have the name of one of the element's own, such as `color`. Both show, and the event's
   type tells them apart.
 - A `value` that isn't among the options shows as it is, or "not set" where it is blank, until an
@@ -126,7 +128,8 @@ addEventListener("storage", ({ key, newValue }) => {
 - A row with no options shows "No options" in place of its value, after the value if it has one.
 - The second of two rows of one name shows "Another row is named …" in place of its value, since
   `row-choose` couldn't tell them apart; the first works.
-- The keys pass over a row that shows no options or a repeated name.
+- The keys, Tab among them, pass over a row that shows no options or a repeated name; a screen
+  reader reads it as a group, its label and then what is wrong, as it reads the dialog through.
 - An app needs no `autofocus` on a row: the dialog opens on the first row, Color.
 
 ## Rendering
