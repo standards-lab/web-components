@@ -587,7 +587,7 @@ describe("artifact viewer", { timeout: 60_000 }, () => {
         document.querySelector("main").replaceChildren(viewer);
         await viewer.updateComplete;
         const root = viewer.shadowRoot;
-        const url = root.querySelector(".media")?.getAttribute("src") ??
+        const url = root.querySelector(".media, audio")?.getAttribute("src") ??
           root.querySelector(".download")?.getAttribute("href");
         opened[contentType] = url ? await open(url) : { url: null, ran: window.ran, type: null };
       }
@@ -640,18 +640,6 @@ describe("artifact viewer", { timeout: 60_000 }, () => {
     const ratio = (narrow.box?.height ?? 0) / (narrow.box?.width ?? 1);
     assert.ok(Math.abs(ratio - 90 / 160) < 0.02, `its aspect, ${ratio}`);
     assert.equal(narrow.frame.scrolls, false);
-  });
-
-  test("audio/* shows in a native audio with controls, labelled, the frame's width", async () => {
-    const view = await native({ name: "silence.wav", contentType: "audio/wav" }, "wav");
-    assert.equal(view.element, "audio");
-    madeFor(view, "audio/wav");
-    assert.equal(view.label, "silence.wav");
-    assert.ok(Math.abs((view.box?.width ?? 0) - view.frame.width) <= 0.5, "the frame's width");
-    const controls = await page.evaluate(
-      `document.querySelector("sl-artifact-viewer").shadowRoot.querySelector("audio").controls`,
-    );
-    assert.equal(controls, true);
   });
 
   test("video/* shows in a native video with controls, labelled, the frame's width at its aspect", async () => {

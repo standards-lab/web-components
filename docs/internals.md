@@ -41,6 +41,30 @@ each sheet is laid out as it is.
   read whole; a read that ends after the content changed is dropped.
 - A state that shows a note alone names the frame around it as the artifact's region, as the
   scrolling region is named in the states that show content, so no region nests in another.
+- An `audio` element plays a sound, and never through Web Audio: a sound routed there falls silent
+  where its context may not start. So the shape can't come from what plays, and the file is read a
+  second time.
+- The shape is read in pieces of some ten seconds, each made a complete stream for
+  `decodeAudioData` of an `OfflineAudioContext`, which needs no press. An hour decoded whole would
+  take over a gigabyte. A WAV's samples are read as they are.
+- An MP3 is cut between frames. A frame may use bits of the ones before it, so each piece starts ten
+  frames early and those are left out. The last second is never a piece of its own, since an MP3's
+  last frame fails to decode alone. The delay that the file's `LAME` tag gives is taken off, as the
+  browser takes it off when it plays, so the picture is at the place heard. The time that damaged
+  bytes took is worked out from the bytes a second takes around them.
+- Each hundredth of a second keeps its loudest sample in one byte, 360 KB an hour, by its square
+  root, so a quiet recording that is lifted keeps its detail. 0 is kept for what isn't known.
+- The height is set by the level that 1 in 100 of the sounding hundredths pass, so one click doesn't
+  keep a quiet recording low. It is set at most twice, as the bars would otherwise pump while the
+  file is read.
+- A container is a module under `sound/` that says whether a file is its own and cuts it, and a look
+  is a function of the canvas, its size, the place, what is known, and the colors.
+- The canvas takes its colors from its own `fill`, `stroke`, and `color`, which the sheet sets from
+  the tokens. The three have a transition of a millisecond, whose end tells the viewer of any change
+  of theme, on whatever ancestor it was made.
+- The player's text, slider, and pictures are written outside Lit's update, since they change with
+  each frame. The controller asks for a frame only while the sound plays in view, or when something
+  changed since the last picture.
 - `preview` is off by default because its safety rests on a header only the host can send, so an
   upgrade never renders a page in a host that hasn't chosen to.
 - `viewOf()` gives HTML and SVG as `text`, whether `preview` is set or not: both are rendered from

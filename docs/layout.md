@@ -10,7 +10,8 @@ layout each one promises.
   and `baseline/elements.css`, which give the native controls, the pre, the rendered Markdown, the
   details and summary, and the focus outline their look. Between those and its own, it adopts the
   foundation's sheets whose classes it uses: `utilities.css` (every component but the status badge),
-  `glyph-button.css` (the drawer's Close and the chat thread's glyph actions), `dialog.css` (the
+  `glyph-button.css` (the drawer's Close, the chat thread's glyph actions, and the artifact viewer's
+  Play and Mute), `dialog.css` (the
   drawer's header row), `motion.css` (the drawer's slide, the dropzone's drag-over change, the chat
   thread's pulse, and the stage timeline's ring), and `meta.css` and `structure.css` (the settings'
   preview card). A component that draws rows adopts `row.css` after those. Its own sheet is
@@ -84,7 +85,15 @@ layout each one promises.
   constrained viewer shrinks it to the frame's share; an HTML page's is the same. The loading note
   and the message in place of a host's page take the page's height too, in a region that scrolls, so
   one gives way to another without moving what follows the viewer. The image is never
-  upscaled and keeps its aspect; audio and video take the frame's width.
+  upscaled and keeps its aspect; video takes the frame's width.
+- A sound's picture has a height of its own, so nothing moves as the shape comes, and it is what
+  gives way or grows in a viewer held to a height. The time holds room for its widest digits, so the
+  slider keeps its width.
+- The sound's player is an inline-size container, so its strip follows the viewer's width and not
+  the page's. A container has no width of its own content, so `contain-intrinsic-inline-size` gives
+  it one in a parent sized to its content.
+- The slider is a native range with no look of its own, over the canvas that draws its track and its
+  thumb. The native thumb is as wide as the drawn one, so the pointer and the picture agree.
 
 ## Upload dropzone
 

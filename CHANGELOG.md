@@ -4,6 +4,25 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `sl-artifact-viewer` shows a sound: a wave that passes a line in the middle as the sound plays,
+  over a slider whose track has the shape of the whole recording. WAV and MP3 have a shape. Any other
+  sound shows a flat line and a plain track, and plays as before.
+  [A sound](https://github.com/standards-lab/web-components/blob/main/docs/components.md#a-sound)
+  says more.
+
+### Changed
+
+- **Audio in `sl-artifact-viewer` has the viewer's own controls**, Play, the slider, the time, and
+  Mute, in place of the browser's, and is taller: `min(24rem, 50svh)` and its strip, unless the page
+  holds the viewer to a height. A test that finds the `audio` element's `controls` must change.
+- **A sound the browser can't play** shows the note "This sound can't be played."
+- **A page with an import map must map** `mute-16`, `pause-16`, `play-16`, and `unmute-16` to show
+  any artifact.
+
 ## [0.17.0] - 2026-12-30
 
 This minor release gives every list one row, which a page can use for its own lists too. A call that

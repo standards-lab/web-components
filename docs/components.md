@@ -133,7 +133,7 @@ the tests measure as they do.
   | a subtype ending in +xml or +yaml, SVG included | its source as preformatted text                   | string  |
   | application/pdf                                 | an iframe, the browser's own PDF viewer           | Blob    |
   | image/*, but image/svg+xml                      | an img, at its natural size or narrower, its alt  | Blob    |
-  | audio/*                                         | an audio with controls, the viewer's width        | Blob    |
+  | audio/*                                         | [a wave over a strip that plays it](#a-sound)     | Blob    |
   | video/*                                         | a video with controls, the viewer's width         | Blob    |
   | anything else, `unknown`                        | text if its bytes are; else a note and a download | Blob    |
 
@@ -180,6 +180,35 @@ the tests measure as they do.
   line, and the controls together. Held to a height, the entries scroll inside the pagination while
   its summary, the status line, and its controls stay in view; unheld, it is as tall as its content.
   It exports its document type and binds no key.
+
+### A sound
+
+An `audio/*` Blob shows as a picture of the sound over a strip that plays it. An `audio` element
+plays the sound, and the picture follows its place. The page sets nothing to get this.
+
+- **The picture** is a wave that passes a line in the middle, the place heard. What was heard is at
+  the left of the line, in the accent hook's color, and what comes is at its right. It stands still
+  in a pause. With `prefers-reduced-motion`, the whole recording stands still and only the line
+  moves.
+- **The strip** holds Play, a slider named "Place in the recording", the time, and Mute. The slider's
+  track has the shape of the whole recording. It is a native range, and its value is told in words:
+  "2:10 of 10:00". In a strip narrower than 28rem, Mute and the length go, and Play and the slider
+  are at least 44px tall. A sound muted before the strip narrowed keeps its Unmute.
+- **The shape** is read from the file, a few seconds at a time, while the sound can already play. A
+  flat line stands for what isn't known. Bars come once the whole file or its first ten minutes are
+  read, and a longer file may change height once more at its end. A quiet recording is drawn up to
+  eight times as tall. Silence is a row of dots.
+- **WAV** of 8, 16, 24, or 32 bits or 32-bit floats, and **MP3**, have a shape. Any other sound the
+  browser plays keeps the flat line and a plain track, and so does what lies past twelve hours. A
+  damaged stretch is a flat line between the parts that could be read.
+- **A sound the browser can't play** shows the note "This sound can't be played."
+- **Colors** are `--color-accent` for what was heard, `--fg-3` for what comes, and `--fg` for the
+  line. A change of theme redraws them, in a pause too. Forced colors use the system's.
+- The picture is `min(24rem, 50svh)` tall. A viewer held to a height gives the strip its own and the
+  picture the rest.
+
+A page with an import map maps the icons `play-16`, `pause-16`, `mute-16`, and `unmute-16`. The
+modules under `sound/` in `dist/` are the viewer's own, and change without notice.
 
 ### Rendering HTML and SVG
 

@@ -125,6 +125,17 @@ the behavior and layout each one holds to.
   link would. Each URL is a Blob of a `text/html` page that would set `ran` on the frame's parent;
   a URL the test makes of the Blob itself first shows such a page would run.
 
+- `sound.test.ts` reads the canvases' pixels, column by column, by the color nearest to each and how
+  tall it stands. It counts pictures by the canvas's `clearRect`, and holds the reading by holding
+  `Blob.arrayBuffer`, whose calls it counts. The place heard is set by `currentTime` in a pause.
+- The hidden page is a `document.hidden` the test sets, since the page of a headless browser is never
+  hidden. The length not known is a `duration` it sets, since the browser finds one for every WAV
+  and MP3 Blob.
+- The MP3 is one pulse, half tone and half silence, whose frames lean on none before them, so any
+  number of them in a row is a valid file, and a piece out of place shows as a pulse out of place.
+- Twelve hours are tested at 100 samples a second through `sound/shape.js` alone, which no browser
+  plays, since a file it plays would be over 100 MB.
+
 - A rendered page is tested in a host served with `frame-src 'none'` and in one with no policy,
   since the difference between them is what the host's header does. A second server is the outside
   address, and counts what reaches it. The same loads in an unsealed frame all reach it, which shows
