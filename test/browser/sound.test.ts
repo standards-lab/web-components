@@ -32,8 +32,28 @@ const HELPERS = `window.verdict.then(async () => {
   });
   window.pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   window.drawn = [];
+  let [busy, last] = [0, 0];
+  const working = async (work) => {
+    busy++;
+    try {
+      return await work;
+    } finally {
+      busy--;
+      last = performance.now();
+    }
+  };
+  window.settled = async () => {
+    last = performance.now();
+    while (busy || performance.now() - last < 250) await window.pause(10);
+    await window.frames();
+  };
+  const decode = OfflineAudioContext.prototype.decodeAudioData;
+  OfflineAudioContext.prototype.decodeAudioData = function (bytes) {
+    return working(decode.call(this, bytes));
+  };
   const clear = CanvasRenderingContext2D.prototype.clearRect;
   CanvasRenderingContext2D.prototype.clearRect = function (...box) {
+    last = performance.now();
     if (this.canvas.classList.contains("picture")) window.drawn.push(this.canvas);
     return clear.apply(this, box);
   };
@@ -43,7 +63,7 @@ const HELPERS = `window.verdict.then(async () => {
   Blob.prototype.arrayBuffer = async function () {
     window.reads++;
     while (window.reads > window.most) await window.pause(5);
-    return read.call(this);
+    return working(read.call(this));
   };
   window.urls = { created: [], revoked: [] };
   window.types = [];
@@ -180,7 +200,7 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
     await page.cdp("Input.dispatchKeyEvent", { type: "keyUp", ...code });
     await page.evaluate("window.frames(3)");
   };
-  const settled = () => page.evaluate("window.pause(250)");
+  const settled = () => page.evaluate("window.settled()");
   const inkAt = (cells: Column[], from: number, to: number) => [
     ...new Set(cells.slice(from, to).flatMap(({ ink }) => ink ?? [])),
   ];
@@ -600,6 +620,11 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
       ),
       ["note error", "This sound can't be played.", null],
     );
+    assert.equal(
+      await page.evaluate("window.urls.revoked.includes(window.urls.created[0])"),
+      true,
+      "its URL is revoked",
+    );
     await page.evaluate(
       `(async () => { window.viewer.content = window.media.pulses(3); await window.viewer.updateComplete; })()`,
     );
@@ -660,10 +685,10 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
     const { count, seconds } = await page.evaluate(`(async () => {
       window.drawn.length = 0;
       const from = performance.now();
-      const reads = window.reads;
       while (performance.now() - from < 400) await window.pause(10);
       return { count: window.drawn.length, seconds: (performance.now() - from) / 1000 };
     })()`);
+    assert.ok(count >= 2, `${count} in ${seconds} s`);
     assert.ok(count <= 10 * seconds + 1, `${count} in ${seconds} s`);
   });
 
@@ -791,6 +816,25 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
     await click(".mute");
     await until(page, `window.part(".mute").ariaLabel === "Mute"`);
     assert.equal(await page.evaluate(`window.part("audio").muted`), false);
+  });
+
+  test("a muted viewer stays muted when another sound comes after some text, and its button says so", async () => {
+    await mount(steps(3, "0.8"));
+    await click(".mute");
+    await until(page, `window.part(".mute").ariaLabel === "Unmute"`);
+    await page.evaluate(`(async () => {
+      const { viewer } = window;
+      const { content } = viewer;
+      Object.assign(viewer, { contentType: "text/plain", content: "words" });
+      await viewer.updateComplete;
+      Object.assign(viewer, { contentType: "audio/wav", content });
+      await viewer.updateComplete;
+      await window.settled();
+    })()`);
+    assert.deepEqual(
+      await page.evaluate(`[window.part(".mute").ariaLabel, window.part("audio").muted]`),
+      ["Unmute", true],
+    );
   });
 
   test("two viewers play and move apart", async () => {
@@ -1429,14 +1473,29 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
     assert.deepEqual(await changes(), []);
   });
 
-  test("a viewer given another sound keeps its look", async () => {
+  test("a viewer given another sound shows it in the look chosen, from its start", async () => {
     await mount(TONES);
     await shaped();
     await page.evaluate("window.viewer.nextLook()");
+    await goTo(30);
     await page.evaluate(
       `(async () => { window.viewer.content = ${steps(20, "0.8")}; await window.viewer.updateComplete; })()`,
     );
+    await until(page, `window.part("input").max === "20"`);
+    await settled();
     assert.equal(await page.evaluate(`window.part(".look").ariaLabel`), "Look: Bars");
+    assert.equal((await slider()).value, 0);
+    const given = await url();
+    await page.evaluate("(window.viewer.remove(), window.viewer = undefined)");
+    await mount(steps(20, "0.8"), '{ look: "bars" }');
+    await shaped();
+    await settled();
+    assert.equal(given, await url(), "as a viewer that has shown no other shows it");
+    assert.deepEqual(
+      inkAt(await picture(), 0, 10_000),
+      ["heard", "ahead"],
+      "no line, as a wave has",
+    );
   });
 
   test("where the player can't load, the viewer shows all else, and a sound with the browser's own controls", async () => {

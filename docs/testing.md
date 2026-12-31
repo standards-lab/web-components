@@ -127,7 +127,9 @@ the behavior and layout each one holds to.
 
 - `sound.test.ts` reads the canvases' pixels, column by column, by the color nearest to each and how
   tall it stands. It counts pictures by the canvas's `clearRect`, and holds the reading by holding
-  `Blob.arrayBuffer`, whose calls it counts. The place heard is set by `currentTime` in a pause.
+  `Blob.arrayBuffer`, whose calls it counts. The place heard is set by `currentTime` in a pause. A
+  test that waits for a picture to settle waits until nothing was read, decoded, or drawn for a
+  quarter second, however slow the machine.
 - The hidden page is a `document.hidden` the test sets, since the page of a headless browser is never
   hidden. The length not known is a `duration` it sets, since the browser finds one for every WAV
   and MP3 Blob.
@@ -157,7 +159,8 @@ the behavior and layout each one holds to.
   12 kbit/s in ADTS, then `ffmpeg -c copy -bitexact`.
 - `test/fixtures/sounds.js` writes a FLAC with samples as they are, which lets a frame's head be
   placed among them, and numbers its blocks both ways, since neither `flac` nor ffmpeg varies them.
-- The random damage is tested on the cuts alone, without decoding, which takes most of the time.
+- The random damage is tested on the cuts alone, without decoding, which takes most of the time. Its
+  seed is fixed, and a cut without an end is what the suite's timeout stops.
 - Twelve hours are tested at 100 samples a second through `sound/shape.js` alone, which no browser
   plays, since a file it plays would be over 100 MB.
 

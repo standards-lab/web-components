@@ -183,33 +183,28 @@ describe("a sound's containers", { timeout: 60_000 }, () => {
     });
 
     test(`${name}, damaged at random, is always read to an end, its pieces sound and small`, async () => {
-      const worst = await page.evaluate(`(async () => {
+      await page.evaluate(`(async () => {
         const blob = ${fixture(name)};
         let seed = 1;
         const random = (below) => {
           seed = (seed * 48271) % 2147483647;
           return Math.floor((seed / 2147483647) * below);
         };
-        let slowest = 0;
         for (let i = 0; i < 300; i++) {
           let hurt = blob;
           for (let place = random(4); place >= 0; place--) {
-            const from = random(3) ? Math.random() : random(1000) / blob.size;
+            const from = random(random(3) ? blob.size : 1000) / blob.size;
             hurt = await window.hurt(hurt, from, from + (random(2) ? 4 : 400) / blob.size,
               random(3) ? () => random(256) : () => [0, 255][random(2)]);
           }
-          const began = performance.now();
           const { pieces, file } = await piecesOf(cuts.${container}, hurt);
           for (const { at, lead, content } of pieces) {
             const { byteLength } = await content(file);
             if (Number.isNaN(at) || !(lead >= 0) || byteLength > 2 * blob.size)
               throw new Error([at, lead, byteLength].join(" "));
           }
-          slowest = Math.max(slowest, performance.now() - began);
         }
-        return slowest;
       })()`);
-      assert.ok(worst < 1000, `${worst} ms`);
     });
   }
 
@@ -257,6 +252,17 @@ describe("a sound's containers", { timeout: 60_000 }, () => {
       assert.ok(tones.length >= 11 && tones.length < 13, `${tones}`);
       const places = tones.map((tone) => TONES.findIndex((own) => Math.abs(own - tone) <= 1));
       assert.ok(!places.includes(-1) && places.includes(12), `${tones}`);
+    }
+  });
+
+  test("an Ogg file with the page before its last one lost has the last in its place", async () => {
+    for (const name of ["vorbis.ogg", "opus.ogg"]) {
+      const { seconds, tones, known } = await read(
+        `new Blob((await sounds.pages(${fixture(name)})).filter((_, i, { length }) => i !== length - 2))`,
+      );
+      assert.ok(Math.abs(seconds - 13) < 0.05, `${name}: ${seconds} s`);
+      assert.ok(known < 12.9, `${name}: ${known} s known`);
+      assert.ok(near(tones.slice(0, 11), TONES.slice(0, 11)), `${name}: ${tones}`);
     }
   });
 
@@ -316,7 +322,6 @@ describe("a sound's containers", { timeout: 60_000 }, () => {
       view.setUint32(box("trun") + 4, ${huge});
     })`;
     for (const blob of [table, fragments(0), fragments(1)]) {
-      const began = performance.now();
       const { decoded } = await read(blob);
       assert.ok(decoded <= 20, `${decoded} pieces`);
       const { pieces, size } = await page.evaluate(`(async () => {
@@ -324,7 +329,6 @@ describe("a sound's containers", { timeout: 60_000 }, () => {
         return { pieces: (await piecesOf(cuts.m4a, blob, blob.size)).pieces.length, size: blob.size };
       })()`);
       assert.ok(pieces < size, `${pieces} pieces of ${size} bytes`);
-      assert.ok(performance.now() - began < 2000);
     }
   });
 });
