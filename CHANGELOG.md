@@ -9,8 +9,9 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 ### Added
 
 - `sl-artifact-viewer` shows a sound: a wave that passes a line in the middle as the sound plays,
-  over a slider whose track has the shape of the whole recording. WAV and MP3 have a shape. Any other
-  sound shows a flat line and a plain track, and plays as before.
+  over a slider whose track has the shape of the whole recording. WAV, MP3, FLAC, Ogg (Vorbis and
+  Opus), and MP4 (AAC) have a shape. Any other sound shows a flat line and a plain track, and plays
+  as before.
   [A sound](https://github.com/standards-lab/web-components/blob/main/docs/components.md#a-sound)
   says more.
 

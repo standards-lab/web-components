@@ -52,6 +52,30 @@ each sheet is laid out as it is.
   last frame fails to decode alone. The delay that the file's `LAME` tag gives is taken off, as the
   browser takes it off when it plays, so the picture is at the place heard. The time that damaged
   bytes took is worked out from the bytes a second takes around them.
+- Ogg, FLAC, and MP4 give their own parts, a page or a frame each, and `sound/parts.ts` cuts any run
+  of parts into pieces. A part says where the decoder's first sample stands when it starts there, so
+  a piece is placed by the file's own times and an encoder's delay never moves it. A piece keeps
+  offsets and never bytes: an hour of MP4 keeps 310 KB, two bytes a frame, and any other keeps a few
+  numbers a piece.
+- An Ogg page tells the time at its end alone. Its start is worked out from its packets: an Opus
+  packet's first byte tells its length, and a Vorbis packet's names a mode, whose block's size the
+  setup packet holds at its very end, so that is read backward. The decoder gives nothing for the
+  first Vorbis packet, and drops Opus's delay from each piece as it does from the file. The packets
+  that a stream starts with are given again to each piece, their comments left out, since a cover
+  picture may be among them.
+- An Ogg page counts only if its checksum holds, and a page lost, or a time that its packets don't
+  explain, ends the run. A seek in an Ogg file goes by the pages' times, so a file cut from a live
+  stream, whose first page isn't at zero, has a flat line before it.
+- A FLAC frame's start can turn up among its samples: the probe met one in an hour. So a cut counts
+  only where the next frame's number stands and the frame's own checksum holds. The head given to
+  each piece leaves out the length and the sum of the whole, which a piece hasn't.
+- An MP4's frames get an ADTS head each, which makes any run of them a stream. The start that its
+  edit list skips is taken off, as the browser takes it off. HE-AAC's delay, and an `iTunSMPB` tag,
+  move nothing in the browser either. Damage inside a frame can't be told from the file, and the
+  browser stops decoding at it, so the rest of that piece stays flat.
+- A file is never trusted. A table's rows are counted by the bytes it has, a frame must lie past the
+  one before and within the file, a piece ends at a fixed number of samples and of bytes, and a
+  search that keeps meeting false starts ends when it has read four times the file.
 - Each hundredth of a second keeps its loudest sample in one byte, 360 KB an hour, by its square
   root, so a quiet recording that is lifted keeps its detail. 0 is kept for what isn't known.
 - The height is set by the level that 1 in 100 of the sounding hundredths pass, so one click doesn't

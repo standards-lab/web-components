@@ -2,14 +2,17 @@
 // piece at a time. The artifact viewer's own, and no part of the package's interface.
 // See docs/internals.md
 
+import { flac } from "./flac.ts";
 import { mp3 } from "./mp3.ts";
+import { mp4 } from "./mp4.ts";
+import { ogg } from "./ogg.ts";
 import { Bytes, type Container, type Piece } from "./pieces.ts";
 import { wav } from "./wav.ts";
 
 /** The level of a stretch that isn't known: not read yet, or not to be had. */
 export const UNKNOWN = -1;
 
-const CONTAINERS: readonly Container[] = [wav, mp3];
+const CONTAINERS: readonly Container[] = [wav, ogg, flac, mp4, mp3];
 
 const RATE = 100;
 const LONGEST = 12 * 60 * 60;
@@ -43,7 +46,8 @@ export class Shape {
   }
 
   /** Adds a piece's samples, a channel each, from the time `at`, leaving out the first `lead`. */
-  add(channels: readonly Float32Array[], { at, lead, rate }: Omit<Piece, "content">): void {
+  add(channels: readonly Float32Array[], piece: Piece): void {
+    const { at, lead, rate } = piece;
     const [{ length }] = channels;
     const end = Math.min(LONGEST, at + length / rate);
     const last = Math.ceil(end * RATE);
@@ -120,8 +124,9 @@ async function decoded(piece: Piece, content: ArrayBuffer): Promise<Float32Array
   return Array.from({ length: sound.numberOfChannels }, (_, i) => sound.getChannelData(i));
 }
 
-async function samplesOf(piece: Piece): Promise<Float32Array[] | null> {
-  const { content } = piece;
+/** A piece's samples, a channel each, or null for one that the browser can't decode. */
+export async function samplesOf(piece: Piece, file: Bytes): Promise<Float32Array[] | null> {
+  const content = await piece.content(file);
   if (Array.isArray(content)) return content;
   return decoded(piece, content).catch(() => null);
 }
@@ -132,7 +137,7 @@ async function readPieces(file: Bytes, shape: Shape, learned: () => void): Promi
   if (!container) return;
   let failed = 0;
   for await (const piece of container.cut(file)) {
-    const samples = await samplesOf(piece);
+    const samples = await samplesOf(piece, file);
     failed = samples ? 0 : failed + 1;
     if (samples) shape.add(samples, piece);
     if (failed === MOST_FAILED || shape.seconds >= LONGEST) return;

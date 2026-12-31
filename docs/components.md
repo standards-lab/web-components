@@ -198,9 +198,22 @@ plays the sound, and the picture follows its place. The page sets nothing to get
   flat line stands for what isn't known. Bars come once the whole file or its first ten minutes are
   read, and a longer file may change height once more at its end. A quiet recording is drawn up to
   eight times as tall. Silence is a row of dots.
-- **WAV** of 8, 16, 24, or 32 bits or 32-bit floats, and **MP3**, have a shape. Any other sound the
-  browser plays keeps the flat line and a plain track, and so does what lies past twelve hours. A
-  damaged stretch is a flat line between the parts that could be read.
+- **These files have a shape**, whatever their name or content type says after `audio/`:
+
+  | File                | Its sound                                                                          |
+  | ------------------- | ---------------------------------------------------------------------------------- |
+  | WAV                 | 8, 16, 24, or 32 bits, or 32-bit floats                                            |
+  | MP3                 | any, of a constant or a variable rate                                              |
+  | FLAC                | any                                                                                |
+  | Ogg                 | Vorbis or Opus: the first of several side by side, each of several joined in a row |
+  | MP4, such as `.m4a` | AAC, HE-AAC too, with its table at either end or in fragments                      |
+
+- **Any other sound the browser plays** keeps the flat line and a plain track: another container, such
+  as WebM or bare AAC; another coding in these, such as FLAC in Ogg or Opus in MP4; and an MP4 whose
+  edit list joins several parts. So does what lies past twelve hours.
+- **A damaged stretch** is a flat line between the parts that could be read. In an MP4 it may be as
+  long as ten seconds, and an MP4 cut short has a shape only if its table comes first or it is in
+  fragments.
 - **A sound the browser can't play** shows the note "This sound can't be played."
 - **Colors** are `--color-accent` for what was heard, `--fg-3` for what comes, and `--fg` for the
   line. A change of theme redraws them, in a pause too. Forced colors use the system's.
