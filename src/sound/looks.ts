@@ -196,13 +196,18 @@ const HEAD = 18;
 const PAST_LINE = 4;
 const PALE = 0.5;
 
+const acrossOf =
+  ({ width }: Size, length: number) =>
+  (time: number) =>
+    SIDE + shareOf(time, length) * (width - 2 * SIDE);
+
 const spectrogram: Draw = (context, size, place, { shape, length }, inks) => {
   if (!shape.known || !length) {
     drawFlat(context, size, inks);
     return;
   }
   const box = { width: size.width - 2 * SIDE, height: size.height - 2 * HEAD };
-  const at = (time: number) => SIDE + shareOf(time, length) * box.width;
+  const at = acrossOf(size, length);
   const { canvas, seconds } = shape.spectra.picture(inks.heard, liftOf(shape.lift));
   const across = (seconds / length) * box.width;
   for (const [from, to, strength] of [
@@ -224,8 +229,8 @@ const spectrogram: Draw = (context, size, place, { shape, length }, inks) => {
   context.fillRect(at(place) - LINE / 2, HEAD - PAST_LINE, LINE, box.height + 2 * PAST_LINE);
 };
 
-const crossed = ({ width }: Size, from: number, to: number, length: number) => {
-  const at = (time: number) => SIDE + shareOf(time, length) * (width - 2 * SIDE);
+const crossed = (size: Size, from: number, to: number, length: number) => {
+  const at = acrossOf(size, length);
   return { left: at(Math.min(from, to)) - LINE, right: at(Math.max(from, to)) + LINE };
 };
 
