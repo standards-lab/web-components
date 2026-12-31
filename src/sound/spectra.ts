@@ -11,7 +11,7 @@ const MOST = 720;
 const FINEST = 0.04;
 const MOMENTS = 2;
 const BELOW = 0.3;
-const AT_ONCE = 64;
+const AT_ONCE_MS = 4;
 
 const WEAKEST = 0.12;
 const DEEPEST = 1.25;
@@ -43,7 +43,7 @@ export class Spectra {
   #changes = 0;
   #picture: { key: string; canvas: OffscreenCanvas } | null = null;
 
-  /** Adds a piece's samples, a few at a time, so the page's own work goes on between. */
+  /** Adds a piece's samples, some milliseconds' work at a time, so the page's own goes on. */
   async add(samples: readonly Float32Array[], { at, lead, rate }: Piece): Promise<void> {
     if (!this.#spectrum || this.#rate !== rate) this.#spectrum = new Spectrum(rate);
     this.#rate = rate;
@@ -55,8 +55,12 @@ export class Spectra {
     const step = Math.max(FINEST, this.#column / MOMENTS);
     const last = Math.max(0, length - spectrum.size);
     const first = Math.max(0, Math.ceil((at + lead) / step - 0.5));
+    let since = performance.now();
     for (let i = first; (i + 0.5) * step < end; i++) {
-      if (i > first && (i - first) % AT_ONCE === 0) await breath();
+      if (performance.now() - since > AT_ONCE_MS) {
+        await breath();
+        since = performance.now();
+      }
       const time = (i + 0.5) * step;
       const from = Math.round((time - at) * rate) - spectrum.size / 2;
       const strengths = spectrum.strengths(channels, Math.min(last, Math.max(0, from)), BANDS);
@@ -67,6 +71,7 @@ export class Spectra {
     }
     this.#seconds = Math.max(this.#seconds, end);
     this.#changes++;
+    await breath();
   }
 
   /** The stretches up to `length` that nothing is known of. */
