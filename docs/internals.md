@@ -52,11 +52,11 @@ each sheet is laid out as it is.
   last frame fails to decode alone. The delay that the file's `LAME` tag gives is taken off, as the
   browser takes it off when it plays, so the picture is at the place heard. The time that damaged
   bytes took is worked out from the bytes a second takes around them.
-- Ogg, FLAC, and MP4 give their own parts, a page or a frame each, and `sound/parts.ts` cuts any run
-  of parts into pieces. A part says where the decoder's first sample stands when it starts there, so
-  a piece is placed by the file's own times and an encoder's delay never moves it. A piece keeps
-  offsets and never bytes: an hour of MP4 keeps 310 KB, two bytes a frame, and any other keeps a few
-  numbers a piece.
+- MP3, Ogg, FLAC, and MP4 give their own parts, a page or a frame each, and `sound/parts.ts` cuts
+  any run of parts into pieces. A part says where the decoder's first sample stands when it starts
+  there, so a piece is placed by the file's own times and an encoder's delay never moves it. A piece
+  keeps offsets and never bytes: an hour of MP4 keeps 310 KB, two bytes a frame, and any other keeps
+  a few numbers a piece.
 - An Ogg page tells the time at its end alone. Its start is worked out from its packets: an Opus
   packet's first byte tells its length, and a Vorbis packet's names a mode, whose block's size the
   setup packet holds at its very end, so that is read backward. The decoder gives nothing for the

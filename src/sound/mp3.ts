@@ -3,16 +3,15 @@
 // artifact viewer's own, and no part of the package's interface.
 // See docs/internals.md
 
-import { ascii, type Bytes, type Container, type Piece, PIECE } from "./pieces.ts";
+import { gathered, type Part, type Stream } from "./parts.ts";
+import { ascii, type Bytes, type Container } from "./pieces.ts";
 
 const KBPS = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
 const KBPS_LOW = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
 const RATES = [44100, 48000, 32000];
 
-const LAST = 1;
 const LEADS = 10;
 const CHAIN = 3;
-const MOST_BYTES = 480_000;
 const FIRST = 64 * 1024;
 const INFO_FIELDS = [4, 4, 100, 4];
 const DECODER_DELAY = 529;
@@ -98,59 +97,43 @@ function delayOf(bytes: Uint8Array, { side }: Frame): number | null {
   return ((bytes[encoder + 21] << 4) | (bytes[encoder + 22] >> 4)) + DECODER_DELAY;
 }
 
-const between = (from: number, to: number) => async (file: Bytes) =>
-  (await file.read(from, to - from)).slice().buffer;
+const between = (parts: readonly Part[]) => {
+  const [from, to] = [parts[0].from, parts.at(-1)!.to];
+  return async (file: Bytes) => (await file.read(from, to - from)).slice().buffer;
+};
 
-async function* cut(file: Bytes): AsyncGenerator<Piece> {
+async function* partsOf(file: Bytes): AsyncGenerator<Part> {
   let at = await resync(file, await pastTags(file), null);
   if (at < 0) return;
   const head = await file.read(at, 4096);
   const first = frameAt(head, 0)!;
   const { rate } = first;
-  const length = first.samples / rate;
+  const seconds = first.samples / rate;
+  const lead = (LEADS - 0.5) * seconds;
+  const stream: Stream = { rate, channels: 2, lead, content: between };
   const delay = delayOf(head, first);
-  let time = 0;
-  if (delay !== null) {
-    at += first.size;
-    time = -delay / rate;
-  }
-  let before: number[] = [];
+  if (delay !== null) at += first.size;
+  let time = -(delay ?? 0) / rate;
+  let run = { at, time };
   while (at >= 0 && at < file.size) {
-    const begun = at;
-    const from = before[0] ?? begun;
-    const bytes = await file.read(from, MOST_BYTES);
-    const starts = [...before];
-    const most = before.length + Math.ceil((PIECE + LAST) / length);
-    let end = begun - from;
-    while (starts.length < most) {
-      const frame = frameAt(bytes, end);
-      if (!frame || frame.rate !== rate || end + frame.size > bytes.length) break;
-      starts.push(from + end);
-      end += frame.size;
+    const frame = frameAt(await file.read(at, 4), 0);
+    const to = at + (frame?.size ?? 0);
+    if (frame?.rate === rate && to <= file.size) {
+      const follows = at > run.at;
+      yield { stream, from: at, to, at: time, ends: time + seconds, seconds, follows };
+      time += seconds;
+      at = to;
+      continue;
     }
-    const goesOn = starts.length === most;
-    if (goesOn) {
-      starts.length = before.length + Math.ceil(PIECE / length) + 1;
-      end = starts.pop()! - from;
-    }
-    const lead = before.length * length;
-    const seconds = starts.length * length - lead;
-    if (seconds > 0) yield { at: time - lead, lead, rate, content: between(from, from + end) };
-    time += seconds;
-    const stop = from + end;
-    if (goesOn) {
-      before = starts.slice(-LEADS);
-      at = stop;
-    } else {
-      before = [];
-      at = await resync(file, stop + 1, rate);
-      if (at >= 0 && seconds > 0) time += ((at - stop) * seconds) / (stop - begun);
-    }
+    const next = await resync(file, at + 1, rate);
+    if (at > run.at) time += ((next - at) * (time - run.time)) / (at - run.at);
+    at = next;
+    run = { at, time };
   }
 }
 
 /** The MP3 container, which is none: frames, after the tags a file may start with. */
 export const mp3: Container = {
   opens: (head) => ascii(head, 0, 3) === "ID3" || nextFrame(head) >= 0,
-  cut,
+  cut: (file) => gathered(partsOf(file)),
 };
