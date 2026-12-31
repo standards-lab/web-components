@@ -442,8 +442,9 @@ async function textOf(blob: Blob): Promise<string | null> {
  * and MP4 have one; a flat line stands for what isn't known, and for all of any other file. The
  * picture is drawn only while the sound plays in view, and once for each change in a pause. With
  * less motion, the whole recording stands still and only the line moves. A sound the browser can't
- * play has a note saying so. Its colors are the accent hook's for what was heard and the page's
- * text colors.
+ * play has a note saying so. One that breaks off at damage pauses there and says so over the
+ * picture, and plays on from past it or from wherever the slider is moved. Its colors are the
+ * accent hook's for what was heard and the page's text colors.
  *
  * `look` sets the picture's look: the wave; bars, the strength of its tones from low to high; the
  * line of its movement; the bars round a ring; or a spectrogram of the whole. A person changes it

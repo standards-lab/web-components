@@ -260,7 +260,12 @@ plays the sound, and the picture follows its place. The page sets nothing to get
 - **A damaged stretch** is a flat line between the parts that could be read. In an MP4 it may be as
   long as ten seconds, and an MP4 cut short has a shape only if its table comes first or it is in
   fragments.
-- **A sound the browser can't play** shows the note "This sound can't be played."
+- **Where the browser stops at damage**, as it may in a FLAC or an MP4, the sound pauses, and a line
+  over the foot of the picture says "The recording is damaged here." and what to do. All else stays.
+  It can stop some three seconds early, since the browser reads ahead. The slider goes to either side
+  of the damage, and Play goes on from the next part that has a shape. Where none is known, Play stops
+  there again and says so.
+- **A sound the browser can't play** at all shows the note "This sound can't be played."
 - **Colors** are `--color-accent` for what was heard, `--fg-3` for what comes, and `--fg` for the
   line. A change of theme redraws them, in a pause too. Forced colors use the system's.
 - The picture is `min(24rem, 50svh)` tall. A viewer held to a height gives the strip its own and the
@@ -276,7 +281,8 @@ plays the sound, and the picture follows its place. The page sets nothing to get
 
 A person chooses a look from the strip's last button, which names the one shown, or goes to the next
 with <kbd>V</kbd> while the focus is in the viewer, on the slider too. The viewer marks that key
-handled, so a page's own <kbd>V</kbd> stays silent. With Control, Alt, or Meta it is the browser's,
+handled, its repeats too while it is held, so a page's own <kbd>V</kbd> stays silent, and a held
+<kbd>V</kbd> changes the look once. With Control, Alt, or Meta it is the browser's,
 and it does nothing while the foundation's character keys are off.
 
 The viewer keeps no choice from one page to the next. It sets its `look` and sends `look-change`,

@@ -38,7 +38,9 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
   and the look, in place of the browser's, and is taller: `min(24rem, 50svh)` and its strip, unless
   the page holds the viewer to a height. A test that finds the `audio` element's `controls` must
   change.
-- **A sound the browser can't play** shows the note "This sound can't be played."
+- **A sound the browser can't play** shows the note "This sound can't be played." One that breaks off
+  at damage keeps its player, pauses there, and says so. Play goes on after the damage where the
+  viewer knows its end, and the slider goes to either side.
 - **A page with an import map that shows sounds must map nine icons**: `broadcast-16`,
   `graph-bar-horizontal-16`, `graph-stacked-area-16`, `mute-16`, `pause-16`, `play-16`, `pulse-16`,
   `sun-16`, and `unmute-16`, each under `@standards-lab/web-icons/octicon/`. web-icons 0.1.0, the

@@ -27,6 +27,7 @@ const LOUD = 0.99;
 const MOST_GAIN = 8;
 
 const NEARLY = 0.25;
+const GAP = 0.01;
 
 const loudnessOf = (level: number) => ((level - SILENT) / (FULL - SILENT)) ** 2;
 
@@ -67,6 +68,19 @@ export class Shape {
   /** Whether it shows at a time, or a quarter second from it. */
   knows(time: number): boolean {
     return this.level(time - NEARLY, time + NEARLY) !== UNKNOWN;
+  }
+
+  /**
+   * Where the sound goes on after the damage at `place`, or that starts up to `ahead` seconds after
+   * it: null where nothing past any was read.
+   */
+  past(place: number, ahead: number): number | null {
+    let known = 0;
+    for (const { from, to } of this.stretches) {
+      if (from > known + GAP && from > place) return known <= place + ahead ? from : null;
+      known = Math.max(known, to);
+    }
+    return null;
   }
 
   /** Adds a piece's samples, a channel each, from the time `at`, leaving out the first `lead`. */

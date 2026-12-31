@@ -140,6 +140,7 @@
   transition-duration: 1ms;
 }
 .strip {
+  position: relative;
   flex: none;
   display: flex;
   align-items: center;
@@ -152,6 +153,19 @@
   font-family: var(--font-ui);
   font-size: var(--text-s);
   line-height: var(--leading-ui);
+}
+.words {
+  position: absolute;
+  inset-block-end: calc(100% + var(--line-s));
+  inset-inline: 0;
+  margin: 0;
+  background-color: var(--bg-1);
+  color: var(--fg);
+  text-align: center;
+}
+.words:not(:empty) {
+  padding: var(--space-2xs) var(--space-s);
+  border-block-start: var(--line-s) solid var(--border);
 }
 .strip > .glyph-button {
   flex: none;

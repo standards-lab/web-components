@@ -27,6 +27,11 @@ import { readShape, Shape } from "./shape.ts";
 
 const LEARNING = 100;
 const EDGE = 0.35;
+const READ_AHEAD = 4;
+
+const DAMAGED = "The recording is damaged here.";
+const SKIPS = `${DAMAGED} Play goes on after it.`;
+const STOPS = `${DAMAGED} Move the slider to go on from another place.`;
 
 const NAMES: Record<SoundLook, { name: string; glyph: string }> = {
   wave: { name: "Wave", glyph: waves },
@@ -109,6 +114,9 @@ class Showing {
   #stale = true;
   #frame = 0;
   #learning = 0;
+  #seconds = 0;
+  #loaded = false;
+  #halted = false;
   #ended = new AbortController();
 
   constructor(root: HTMLElement, blob: Blob, look: SoundLook, shapeless: () => void) {
@@ -126,6 +134,7 @@ class Showing {
     this.#near = new Near(file, this.#shape.stretches, this.#redraw);
     for (const type of ["durationchange", "timeupdate", "seeking", "play", "ended", "emptied"])
       this.#audio.addEventListener(type, this.#follow, { signal });
+    this.#audio.addEventListener("loadedmetadata", () => (this.#loaded = true), { signal });
     this.#slider.addEventListener("input", this.#seek, { signal });
     this.#picture.addEventListener("transitionend", this.#recolor, { signal });
     this.#still.addEventListener("change", this.#redraw, { signal });
@@ -155,6 +164,30 @@ class Showing {
     this.#redraw();
   }
 
+  /** Stops where the sound broke off and gives the words for it, or null if it never loaded. */
+  halt(): string | null {
+    if (!this.#loaded) return null;
+    this.#halted = true;
+    this.#audio.pause();
+    return this.#past === null ? STOPS : SKIPS;
+  }
+
+  /** Plays from the place, or, where the sound broke off, from past the damage if it is known. */
+  play(): void {
+    if (this.#halted) this.#goTo(this.#past ?? this.#audio.currentTime);
+    void this.#audio.play().catch(() => undefined);
+  }
+
+  get #past(): number | null {
+    return this.#shape.past(this.#audio.currentTime, READ_AHEAD);
+  }
+
+  #goTo(place: number): void {
+    if (this.#halted) this.#audio.load();
+    this.#halted = false;
+    this.#audio.currentTime = place;
+  }
+
   end(): void {
     this.#ended.abort();
     if (this.#audio.isConnected) return;
@@ -164,8 +197,8 @@ class Showing {
 
   get #duration(): number {
     const { duration } = this.#audio;
-    if (Number.isFinite(duration)) return duration;
-    return this.#shape.whole ? this.#shape.seconds : 0;
+    if (!Number.isNaN(duration)) this.#seconds = Number.isFinite(duration) ? duration : 0;
+    return this.#seconds || (this.#shape.whole ? this.#shape.seconds : 0);
   }
 
   #tell(): void {
@@ -189,7 +222,7 @@ class Showing {
   };
 
   #seek = (): void => {
-    this.#audio.currentTime = this.#slider.valueAsNumber;
+    this.#goTo(this.#slider.valueAsNumber);
     this.#follow();
   };
 
@@ -267,6 +300,7 @@ export class SoundPlayer implements ReactiveController {
   #playing = false;
   #muted = false;
   #shapeless = false;
+  #words = "";
 
   /** `fail` is called when the browser can't play the sound. */
   constructor(host: Host, fail: () => void) {
@@ -328,10 +362,10 @@ export class SoundPlayer implements ReactiveController {
   }
 
   #key = (event: KeyboardEvent): void => {
-    if (event.defaultPrevented || event.repeat || event.isComposing) return;
+    if (event.defaultPrevented || event.isComposing) return;
     if (!this.#offers || !matches(V, event) || !settings().enabled) return;
     event.preventDefault();
-    this.next();
+    if (!event.repeat) this.next();
   };
 
   #menuToggles = ({ currentTarget, newState }: ToggleEvent): void => {
@@ -353,6 +387,27 @@ export class SoundPlayer implements ReactiveController {
     if (to === undefined) return;
     event.preventDefault();
     items[to].focus();
+  };
+
+  #say(words: string): void {
+    if (words === this.#words) return;
+    this.#words = words;
+    this.#host.requestUpdate();
+  }
+
+  #break = (event: Event): void => {
+    const words = this.#showing?.halt();
+    if (!words) {
+      this.#fail();
+      return;
+    }
+    this.#say(words);
+    this.#heed(event);
+  };
+
+  #play = (): void => {
+    this.#say("");
+    this.#showing?.play();
   };
 
   #heed = ({ currentTarget }: Event): void => {
@@ -413,7 +468,10 @@ export class SoundPlayer implements ReactiveController {
   /** The player of a Blob that plays from the URL. */
   render(blob: Blob, url: string) {
     this.#given = { blob, url };
-    if (url !== this.#shown) this.#shapeless = false;
+    if (url !== this.#shown) {
+      this.#shapeless = false;
+      this.#words = "";
+    }
     return html`<div class="sound">
       <audio
         preload="metadata"
@@ -423,23 +481,19 @@ export class SoundPlayer implements ReactiveController {
         @pause=${this.#heed}
         @emptied=${this.#heed}
         @volumechange=${this.#heed}
-        @error=${this.#fail}
+        @error=${this.#break}
       ></audio>
       <canvas class="picture" aria-hidden="true"></canvas>
       <div class="strip ${this.#muted ? "muted" : ""}">
+        <p class="words" role="status">${this.#words}</p>
         ${
           this.#playing
             ? this.#button("play", "Pause", pause, (audio) => audio.pause())
-            : this.#button(
-                "play",
-                "Play",
-                play,
-                (audio) => void audio.play().catch(() => undefined),
-              )
+            : this.#button("play", "Play", play, this.#play)
         }
         <div class="slider">
           <canvas class="track" aria-hidden="true"></canvas>
-          <input type="range" min="0" max="0" step="any" aria-label="Place in the recording" />
+          <input type="range" min="0" max="0" step="any" aria-label="Place in the recording" @input=${() => this.#say("")} />
         </div>
         <span class="time text-numeric"><span class="place"></span><span class="length"></span></span>
         ${

@@ -813,6 +813,147 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
     assert.equal(await page.evaluate(`window.part("audio").muted`), false);
   });
 
+  const DAMAGED = "The recording is damaged here.";
+  const SKIPS = `${DAMAGED} Play goes on after it.`;
+  const STOPS = `${DAMAGED} Move the slider to go on from another place.`;
+  const TONE = `(await import("/test/fixtures/sounds.js")).flac({
+    seconds: 30, sample: (time) => 0.4 * ${LOUD} })`;
+  const M4A = `await (await import("/test/fixtures/sounds.js")).file("table-first.m4a")`;
+  const [FLAC, MP4] = ['{ contentType: "audio/flac" }', '{ contentType: "audio/mp4" }'];
+  const hurt = (sound: string, at: number) => `await (async () => {
+    const bytes = new Uint8Array(await (${sound}).arrayBuffer());
+    const from = Math.round(bytes.length * ${at});
+    for (let i = from; i < from + bytes.length / 25; i++) bytes[i] = (i * 7919) >> 3;
+    return new Blob([bytes]);
+  })()`;
+  const words = (): Promise<string> => page.evaluate(`window.part(".words").textContent`);
+  const says = (text: string) =>
+    until(page, `window.part(".words").textContent === ${JSON.stringify(text)}`);
+  const slide = async (time: number) => {
+    await until(page, `window.part("input").max !== "0"`);
+    await page.evaluate(`(async () => {
+      const slider = window.part("input");
+      slider.value = ${time};
+      slider.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
+      await window.frames(3);
+    })()`);
+  };
+  const standing = () =>
+    page.evaluate(`({
+      boxes: [".frame", ".picture", ".strip", ".slider", ".time", ".play", ".mute", ".look"]
+        .map((part) => JSON.stringify(window.part(part).getBoundingClientRect())),
+      track: window.columns(".track").reduce((sum, { tall }) => sum + tall, 0) > 2000,
+      look: window.part(".look").ariaLabel,
+      mute: [window.part(".mute").ariaLabel, window.part("audio").muted],
+      max: window.part("input").max,
+      same: window.kept === window.part("audio"),
+      focus: window.viewer.shadowRoot.activeElement?.className,
+      revoked: window.urls.revoked.length,
+    })`);
+
+  for (const [name, sound, type, at, near, from, after] of [
+    ["a FLAC damaged early", TONE, FLAC, 0.2, 6, 1, 7.2],
+    ["a FLAC damaged in the middle", TONE, FLAC, 0.5, 15, 11, 16.2],
+    ["a FLAC damaged near its end", TONE, FLAC, 0.9, 27, 23, 28.2],
+    ["an MP4 damaged early", M4A, MP4, 0.3, 3, 0, 9],
+    ["an MP4 damaged in the middle", M4A, MP4, 0.55, 6.5, 4, 9],
+    ["an MP4 damaged near its end", M4A, MP4, 0.9, 11.5, 10, null],
+  ] as const) {
+    test(`${name} stops there and says so, all else as it was, and Play ${after ? "goes on after it" : "says it again, as nothing after it is known"}`, async () => {
+      await mount(hurt(sound, at), type);
+      await shaped();
+      await page.evaluate("window.viewer.nextLook()");
+      await click(".mute");
+      await slide(from);
+      await settled();
+      await page.evaluate(`(() => {
+        window.kept = window.part("audio");
+        window.part(".play").focus();
+        window.said = [];
+        new MutationObserver(() => {
+          const { textContent } = window.part(".words");
+          if (textContent) window.said.push(textContent);
+        }).observe(window.part(".words"), { childList: true, characterData: true, subtree: true });
+      })()`);
+      const before = await standing();
+      await click(".play");
+      const told = after ? SKIPS : STOPS;
+      await says(told);
+      await settled();
+      assert.deepEqual(await standing(), before);
+      const { value } = await slider();
+      assert.ok(value >= from && value < near + 1, `stopped at ${value}`);
+      const still = `[window.part("audio").paused, window.part(".play").ariaLabel]`;
+      assert.deepEqual(await page.evaluate(still), [true, "Play"]);
+      assert.deepEqual(await page.evaluate("window.said"), [told], "said once");
+      await press("Enter", 13);
+      if (after) {
+        await until(page, `window.part("audio").currentTime > ${after}`);
+        await until(page, `!window.part("audio").paused`);
+        assert.equal(await words(), "");
+        await click(".play");
+      } else {
+        await until(page, "window.said.length === 2");
+        await settled();
+        assert.deepEqual(await page.evaluate("window.said"), [told, told]);
+        assert.deepEqual(await page.evaluate(still), [true, "Play"]);
+        assert.ok(Math.abs((await slider()).value - value) < 0.5, "it stays where it stopped");
+        assert.deepEqual(await standing(), before);
+      }
+    });
+  }
+
+  for (const [name, sound, type, at, into, after] of [
+    ["a FLAC", TONE, FLAC, 0.5, 15.5, 20],
+    ["an MP4", M4A, MP4, 0.55, null, 11],
+  ] as const) {
+    test(`a seek straight into the damage of ${name} says so, and a seek to either side of it plays`, async () => {
+      await mount(hurt(sound, at), type);
+      await shaped();
+      await settled();
+      const place =
+        into ??
+        (await page.evaluate(`(async () => {
+          for (let time = 5; time < 9; time += 0.1) {
+            const audio = new Audio(window.part("audio").src);
+            audio.currentTime = time;
+            await new Promise((done) => (audio.onseeked = audio.onerror = done));
+            await window.pause(50);
+            if (audio.error) return time;
+          }
+        })()`));
+      for (const side of [1, after]) {
+        await slide(place);
+        await says(SKIPS);
+        assert.ok(Math.abs((await slider()).value - place) < 0.1, "it stands in the damage");
+        await slide(side);
+        assert.equal(await words(), "");
+        assert.ok(Math.abs((await slider()).value - side) < 0.1);
+        assert.equal(await page.evaluate(`window.part("audio").paused`), true);
+        await click(".play");
+        await until(page, `window.part("audio").currentTime > ${side} + 0.1`);
+        assert.equal(await words(), "");
+        await click(".play");
+        await until(page, `window.part("audio").paused`);
+      }
+    });
+  }
+
+  test("the words of a damaged sound go when another sound comes", async () => {
+    await mount(hurt(TONE, 0.5), FLAC);
+    await shaped();
+    await slide(15.5);
+    await says(SKIPS);
+    await page.evaluate(
+      `(async () => { window.viewer.content = ${TONE}; await window.viewer.updateComplete; })()`,
+    );
+    assert.equal(await words(), "");
+    await shaped();
+    await click(".play");
+    await until(page, `window.part("audio").currentTime > 0.1`);
+    assert.equal(await words(), "");
+  });
+
   test("a muted viewer stays muted when another sound comes after some text, and its button says so", async () => {
     await mount(steps(3, "0.8"));
     await click(".mute");
@@ -1392,7 +1533,7 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
     assert.equal(await lookNow(), "bars", "the viewer binds none on the page");
   });
 
-  test("V with Control, Alt, or Meta is the browser's, a held V counts once, and with character keys off it does nothing", async () => {
+  test("V with Control, Alt, or Meta is the browser's, a held V counts once and is all the viewer's, and with character keys off it does nothing", async () => {
     await mount(TONES);
     await shaped();
     await page.evaluate(`(() => {
@@ -1402,7 +1543,6 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
       document.addEventListener("keydown", window.note);
     })()`);
     for (const modifiers of [1, 2, 4]) await press("v", 86, { code: "KeyV", modifiers });
-    await press("v", 86, { code: "KeyV", autoRepeat: true });
     assert.equal(await lookNow(), "wave");
     const settings = (enabled: boolean) =>
       page.evaluate(`import("@standards-lab/web-foundation/keys.js").then(({ changeSettings }) =>
@@ -1412,15 +1552,10 @@ describe("artifact viewer, a sound", { timeout: 180_000 }, () => {
     assert.equal(await lookNow(), "wave");
     await settings(true);
     await press("v", ...V);
+    for (const autoRepeat of [true, true]) await press("v", 86, { code: "KeyV", autoRepeat });
     assert.equal(await lookNow(), "bars");
-    assert.deepEqual(await page.evaluate("window.taken"), [
-      false,
-      false,
-      false,
-      false,
-      false,
-      true,
-    ]);
+    const [others, held] = [Array(4).fill(false), Array(3).fill(true)];
+    assert.deepEqual(await page.evaluate("window.taken"), [...others, ...held]);
     await page.evaluate(`document.removeEventListener("keydown", window.note)`);
   });
 

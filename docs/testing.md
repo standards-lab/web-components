@@ -133,6 +133,8 @@ the behavior and layout each one holds to.
 - The hidden page is a `document.hidden` the test sets, since the page of a headless browser is never
   hidden. The length not known is a `duration` it sets, since the browser finds one for every WAV
   and MP3 Blob.
+- The damaged sounds are a FLAC of 30 seconds and the 13 of `table-first.m4a`, with one twenty-fifth
+  of the bytes replaced in a row. Where the browser stops in the MP4 is found by a bare `audio` element.
 - The looks that show tones are tested with 200 Hz and then 3 kHz, so a tone's place in the picture
   can be told. The spectrogram's strips are compared with the same picture painted whole.
 - The player that can't load is one whose icon the browser is told to block.

@@ -76,6 +76,11 @@ each sheet is laid out as it is.
 - A file is never trusted. A table's rows are counted by the bytes it has, a frame must lie past the
   one before and within the file, a piece ends at a fixed number of samples and of bytes, and a
   search that keeps meeting false starts ends when it has read four times the file.
+- An `audio` element that met damage plays nothing more until `load()`. The player calls it with the
+  next seek or Play and not at once, so the place stays and nothing is tried again by itself. The end
+  of the damage is the start of the next stretch of the shape, which was decoded, so it is known to
+  play. The gap may start up to four seconds after the place, since the browser fails when it reads
+  the damage and not when it plays it.
 - Each hundredth of a second keeps its loudest sample in one byte, 360 KB an hour, by its square
   root, so a quiet recording that is lifted keeps its detail. 0 is kept for what isn't known.
 - The height is set by the level that 1 in 100 of the sounding hundredths pass, so one click doesn't
