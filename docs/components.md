@@ -86,7 +86,51 @@ the tests measure as they do.
   reads both settings again as it connects, as its dialog opens, and at each `change` in the
   document and each `storage` event; as its dialog opens it focuses the first row's checked radio,
   unless an element in the dialog has `autofocus`. Its shadow root adopts the foundation's meta and
-  structure sheets too, for the preview card's blue button and field.
+  structure sheets too, for the preview card's blue button and field. `rows` adds an app's own rows
+  after Code lines, as [An app's own settings](#an-apps-own-settings) says.
+
+### An app's own settings
+
+`sl-settings` takes `rows`, a list of `SettingRow`, `{ name, label, options, value }`, each option a
+`SettingOption`, `{ value, label }`, whose `value` shows where it has no `label`. They stand after
+Code lines in the order given, and look and step as the element's own rows do: the keys and the
+arrows treat them all as one list. With none, the element shows its own rows alone.
+
+```js
+const settings = document.querySelector("sl-settings");
+const show = (value) => {
+  document.documentElement.dataset.layout = value;
+  const options = [{ value: "standard" }, { value: "places" }];
+  settings.rows = [{ name: "layout", label: "Layout", options, value }];
+};
+show(localStorage.getItem("layout") ?? "standard");
+settings.addEventListener("row-choose", ({ detail }) => {
+  localStorage.setItem(detail.name, detail.value);
+  show(detail.value);
+});
+addEventListener("storage", ({ key, newValue }) => {
+  if (key === "layout") show(newValue ?? "standard");
+});
+```
+
+- A choice shows at once and fires a bubbling, composed `row-choose`, its detail a
+  `RowChooseDetail`, `{ name, value }`. The element neither applies nor stores it; the app does
+  both. The element's `change` never fires for an app's row, nor `row-choose` for its own.
+- The choice shows until the app next sets `rows`, and then each row shows the `value` it is given.
+  So an app sets `rows` to follow another tab, or to take a choice back, and needn't set it to
+  confirm one. Setting it for one row sets them all, so give each the value that applies by then,
+  not the one it had when the page loaded. Changing a row in place does nothing until `rows` is set
+  again.
+- A row may have the name of one of the element's own, such as `color`. Both show, and the event's
+  type tells them apart.
+- A `value` that isn't among the options shows as it is, or "not set" where it is blank, until an
+  option is chosen: H then takes the last option, and L the first.
+- A row with no options shows "No options" in place of its value, after the value if it has one.
+- The second of two rows of one name shows "Another row is named …" in place of its value, since
+  `row-choose` couldn't tell them apart; the first works.
+- The keys, Tab among them, pass over a row that shows no options or a repeated name; a screen
+  reader reads it as a group, its label and then what is wrong, as it reads the dialog through.
+- An app needs no `autofocus` on a row: the dialog opens on the first row, Color.
 
 ## Rendering
 
@@ -117,12 +161,13 @@ the tests measure as they do.
   content is text: "can't be shown" is left for bytes that aren't. The `content-type` decides the
   view, never a Blob's own type, and the Blob's bytes are shown as that type. The viewer owns the
   object URL of the Blob it holds: it makes it while connected and revokes it as the content or its
-  type changes and as it disconnects. It sends no event. It imports `./markdown.js`, so its page
-  maps marked too. Text, source, and JSON wrap their long lines; while the root's `data-code-lines`
-  is `scroll`, each line stays whole and the region scrolls sideways. The viewer follows the root's
-  attribute through `./code-lines.js`. Markdown keeps its code blocks' lines whole. With `preview`,
-  HTML and SVG render, as [Rendering HTML and SVG](#rendering-html-and-svg) says, and so does a
-  `page` the host made from any text, as [A page the host makes](#a-page-the-host-makes) says.
+  type changes and as it disconnects. It sends one event, a sound's `look-change`. It imports
+  `./markdown.js`, so its page maps marked too. Text, source, and JSON wrap their long lines; while
+  the root's `data-code-lines` is `scroll`, each line stays whole and the region scrolls sideways.
+  The viewer follows the root's attribute through `./code-lines.js`. Markdown keeps its code blocks'
+  lines whole. With `preview`, HTML and SVG render, as
+  [Rendering HTML and SVG](#rendering-html-and-svg) says, and so does a `page` the host made from any
+  text, as [A page the host makes](#a-page-the-host-makes) says.
 
   | Content type, its parameters and case aside     | View                                              | Content |
   | :---------------------------------------------- | :------------------------------------------------ | :------ |
@@ -133,7 +178,7 @@ the tests measure as they do.
   | a subtype ending in +xml or +yaml, SVG included | its source as preformatted text                   | string  |
   | application/pdf                                 | an iframe, the browser's own PDF viewer           | Blob    |
   | image/*, but image/svg+xml                      | an img, at its natural size or narrower, its alt  | Blob    |
-  | audio/*                                         | an audio with controls, the viewer's width        | Blob    |
+  | audio/*                                         | [a picture over a strip that plays it](#a-sound)  | Blob    |
   | video/*                                         | a video with controls, the viewer's width         | Blob    |
   | anything else, `unknown`                        | text if its bytes are; else a note and a download | Blob    |
 
@@ -180,6 +225,83 @@ the tests measure as they do.
   line, and the controls together. Held to a height, the entries scroll inside the pagination while
   its summary, the status line, and its controls stay in view; unheld, it is as tall as its content.
   It exports its document type and binds no key.
+
+### A sound
+
+An `audio/*` Blob shows as a picture of the sound over a strip that plays it. An `audio` element
+plays the sound, and the picture follows its place. The page sets nothing to get this.
+
+- **The picture** has one of the five looks below. It follows the place heard, and stands still in a
+  pause. With `prefers-reduced-motion`, whatever the look, the whole recording stands still and only
+  a line moves.
+- **The strip** holds Play, a slider named "Place in the recording", the time, Mute, and the look.
+  The slider's track has the shape of the whole recording. It is a native range, and its value is
+  told in words: "2:10 of 10:00". In a strip narrower than 28rem, Mute and the length go, and the
+  controls are at least 44px tall. A sound muted before the strip narrowed keeps its Unmute, and
+  a viewer stays muted from one sound to the next.
+- **The shape** is read from the file, a few seconds at a time, while the sound can already play. A
+  flat line stands for what isn't known. Bars come once the whole file or its first ten minutes are
+  read, and a longer file may change height once more at its end. A quiet recording is drawn up to
+  eight times as tall. Silence is a row of dots.
+- **These files have a shape**, whatever their name or content type says after `audio/`:
+
+  | File                | Its sound                                                                          |
+  | ------------------- | ---------------------------------------------------------------------------------- |
+  | WAV                 | 8, 16, 24, or 32 bits, or 32-bit floats                                            |
+  | MP3                 | any, of a constant or a variable rate                                              |
+  | FLAC                | any                                                                                |
+  | Ogg                 | Vorbis or Opus: the first of several side by side, each of several joined in a row |
+  | MP4, such as `.m4a` | AAC, HE-AAC too, with its table at either end or in fragments                      |
+
+- **Any other sound the browser plays** keeps the flat line and a plain track, with no look to choose:
+  another container, such as WebM or bare AAC; another coding in these, such as FLAC in Ogg or Opus
+  in MP4; and an MP4 whose edit list joins several parts. What lies past twelve hours is a flat line
+  too.
+- **A damaged stretch** is a flat line between the parts that could be read. In an MP4 it may be as
+  long as ten seconds, and an MP4 cut short has a shape only if its table comes first or it is in
+  fragments.
+- **Where the browser stops at damage**, as it may in a FLAC or an MP4, the sound pauses, and a line
+  over the foot of the picture says "The recording is damaged here." and what to do. All else stays.
+  It can stop some three seconds early, since the browser reads ahead. The slider goes to either side
+  of the damage, and Play goes on from the next part that has a shape. Where none is known, Play stops
+  there again and says so.
+- **A sound the browser can't play** at all shows the note "This sound can't be played."
+- **Colors** are `--color-accent` for what was heard, `--fg-3` for what comes, and `--fg` for the
+  line. A change of theme redraws them, in a pause too. Forced colors use the system's.
+- The picture is `min(24rem, 50svh)` tall. A viewer held to a height gives the strip its own and the
+  picture the rest.
+
+| `look`        | What it shows                                                                      |
+| :------------ | :--------------------------------------------------------------------------------- |
+| `wave`        | a wave that passes a line in the middle: left of it what was heard, then the rest  |
+| `bars`        | how strong the tones are at the place heard, low at the left and high at the right |
+| `line`        | the movement of the air at the place heard, a few hundredths of a second of it     |
+| `ring`        | the bars round a ring, which swells with the low tones                             |
+| `spectrogram` | the tones of the whole recording, low to high, under a line that moves             |
+
+A person chooses a look from the strip's last button, which names the one shown, or goes to the next
+with <kbd>V</kbd> while the focus is in the viewer, on the slider too. The viewer marks that key
+handled, its repeats too while it is held, so a page's own <kbd>V</kbd> stays silent, and a held
+<kbd>V</kbd> changes the look once. With Control, Alt, or Meta it is the browser's,
+and it does nothing while the foundation's character keys are off.
+
+The viewer keeps no choice from one page to the next. It sets its `look` and sends `look-change`,
+whose detail is `{ look }`, and the page stores it:
+
+```js
+viewer.look = localStorage.getItem("look") ?? "wave";
+viewer.addEventListener("look-change", ({ detail }) => localStorage.setItem("look", detail.look));
+```
+
+A `look` that the page sets sends no event, and a name that isn't one of the five shows the wave. The
+viewer binds no key on the page. For one that works wherever the focus is, a page binds its own to
+`nextLook()`, which does what <kbd>V</kbd> does, and nothing while no sound with looks shows.
+
+The player loads when the viewer gets its first sound. A page with an import map maps its icons,
+`broadcast-16`, `graph-bar-horizontal-16`, `graph-stacked-area-16`, `mute-16`, `pause-16`,
+`play-16`, `pulse-16`, `sun-16`, and `unmute-16`, each under `@standards-lab/web-icons/octicon/`.
+Where the player can't load, a sound has the browser's own controls, and all else shows as before.
+The modules under `sound/` in `dist/` are the viewer's own, and change without notice.
 
 ### Rendering HTML and SVG
 

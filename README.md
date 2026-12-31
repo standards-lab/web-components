@@ -20,9 +20,9 @@ and the components share one copy of each, and a restyle of the foundation's she
 name reaches the components' shadow roots. Install all three by tag:
 
 ```
-pnpm add github:standards-lab/web-components#v0.17.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
-bun add github:standards-lab/web-components#v0.17.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
-npm install --allow-git=root github:standards-lab/web-components#v0.17.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+pnpm add github:standards-lab/web-components#v0.18.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+bun add github:standards-lab/web-components#v0.18.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
+npm install --allow-git=root github:standards-lab/web-components#v0.18.0 github:standards-lab/web-foundation#v0.6.0 github:standards-lab/web-icons#v0.1.0
 ```
 
 npm 12 refuses git dependencies unless `--allow-git` allows them; `root` allows the ones the
@@ -61,8 +61,8 @@ and links the foundation's `page.css`:
   below, or in the modal drawer at every width with `modal`; `frameless` docks them with no frame
   and no visible heading, and `initial-focus` names the child the modal drawer opens on.
 - `./shortcuts.js`: `sl-shortcuts`, the keyboard shortcuts of the dialog that holds it, as a table.
-- `./settings.js`: `sl-settings`, the reader's theme, code-lines, and keyboard settings, applied
-  and stored at once.
+- `./settings.js`: `sl-settings`, the reader's settings, applied and stored at once, and an app's
+  own `rows`.
 - `./markdown.js`: `markdown(source, { breaks, codeLines })`, a Markdown string as a Lit template
   of plain elements, and `linkable(url)`, whether a URL may be a link's href.
 - `./code-lines.js`: `CodeLines`, a Lit controller that mirrors the root's `data-code-lines` onto

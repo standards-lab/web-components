@@ -4,6 +4,64 @@ All notable changes to `@standards-lab/web-components` are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.0] - 2026-12-31
+
+This minor release shows a sound as a picture, in five looks, over a slider with the shape of the
+whole recording, and `sl-settings` takes an app's own settings as rows among its own. A page that
+shows sounds has new controls, more height, and maybe icons to map, so read "Changed" before taking
+it.
+
+### Added
+
+- `sl-artifact-viewer` shows a sound as it plays, over a slider whose track has the shape of the
+  whole recording. It has five looks: a wave that passes a line in the middle, bars, a line, a ring,
+  and a spectrogram. WAV, MP3, FLAC, Ogg (Vorbis and Opus), and MP4 (AAC) have a shape. Any other
+  sound shows a flat line and a plain track, and plays as before.
+  [A sound](https://github.com/standards-lab/web-components/blob/main/docs/components.md#a-sound)
+  says more.
+- `sl-artifact-viewer` takes `look`, fires `look-change`, and has `nextLook()`. A person chooses the
+  look from the strip or with V while the focus is in the viewer. The page stores what `look-change`
+  tells it and sets `look`, or each viewer opens on the wave. `nextLook()` is for a key of the page's
+  own. The module exports the types `SoundLook` and `LookChangeDetail`.
+- `sl-settings` takes `rows`, an app's own settings, each `{ name, label, options, value }`, exported
+  as `SettingRow` and `SettingOption`. They stand after Code lines in the order given, and look and
+  step as the element's own rows do, by the same keys and arrows, in one list. Without `rows` the
+  element shows its own rows alone.
+- A choice in an app's row shows at once and fires `row-choose`, its detail exported as
+  `RowChooseDetail`, `{ name, value }`. The app applies and stores it: the element does neither, and
+  fires no `change` for it. Setting `rows` again shows the values given, in every row, as when
+  another tab changed one, so give each row its current value.
+- A value that isn't among its row's options shows as it is. A row with no options, or with an
+  earlier row's name, says so in place of its value.
+  [An app's own settings](https://github.com/standards-lab/web-components/blob/main/docs/components.md#an-apps-own-settings)
+  shows a page that uses them.
+- A page that drew its own row beside `sl-settings` can drop it, and the `autofocus` on it.
+
+### Changed
+
+- **Audio in `sl-artifact-viewer` has the viewer's own controls**, Play, the slider, the time, Mute,
+  and the look, in place of the browser's, and is taller: `min(24rem, 50svh)` and its strip, unless
+  the page holds the viewer to a height. A test that finds the `audio` element's `controls` must
+  change.
+- **A sound the browser can't play** shows the note "This sound can't be played." One that breaks off
+  at damage keeps its player, pauses there, and says so. Play goes on after the damage where the
+  viewer knows its end, and the slider goes to either side.
+- **A page with an import map that shows sounds must map nine icons**: `broadcast-16`,
+  `graph-bar-horizontal-16`, `graph-stacked-area-16`, `mute-16`, `pause-16`, `play-16`, `pulse-16`,
+  `sun-16`, and `unmute-16`, each under `@standards-lab/web-icons/octicon/`. web-icons 0.1.0, the
+  peer already required, has them. A map that lists lit's modules one by one also adds
+  `lit/directives/unsafe-html.js`. Without them a sound keeps the browser's own controls. A page that
+  shows no sound needs none, and neither does a bundled one.
+- **The player is loaded by a dynamic `import()`** when the first sound comes. A bundler that splits
+  code makes a file of its own for it, which the page's server must serve too.
+
+### Fixed
+
+- When another tab changes the `sl-settings` row that has the focus, the focus goes to the option
+  now checked; it stayed on the one before.
+- On a row whose value isn't registered on the page, H takes the last option; it took the one before
+  the last.
+
 ## [0.17.0] - 2026-12-30
 
 This minor release gives every list one row, which a page can use for its own lists too. A call that
@@ -644,6 +702,7 @@ that measured or padded around them checks its layout.
 - Releases by tag: each `v<version>` tag marks a pack commit whose tree is the pack, the build
   included, and whose one parent is main's merge commit; its GitHub release carries the tarball.
 
+[0.18.0]: https://github.com/standards-lab/web-components/releases/tag/v0.18.0
 [0.17.0]: https://github.com/standards-lab/web-components/releases/tag/v0.17.0
 [0.16.0]: https://github.com/standards-lab/web-components/releases/tag/v0.16.0
 [0.15.0]: https://github.com/standards-lab/web-components/releases/tag/v0.15.0

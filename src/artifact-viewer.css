@@ -2,9 +2,9 @@
  * The artifact viewer's shadow-root sheet: a header of the name and content type, on the
  * utilities' head row, and, on another, the switch between a preview and its source beside the
  * scripts' button, over one frame that holds a note, the utilities' scrolling frame as the region,
- * a page, or a native view.
- * Unlayered, above the foundation's reset, elements, and utilities sheets; it reads only the
- * baseline tokens.
+ * a page, a native view, or a sound's picture over its strip, whose buttons are glyph buttons and
+ * whose choice of looks is a popover above it. Unlayered, above the foundation's reset, elements,
+ * utilities, and glyph-button sheets; it reads only the baseline tokens.
  * See docs/layout.md
  */
 
@@ -111,9 +111,187 @@
   align-self: start;
   object-fit: contain;
 }
-.audio,
-.video {
+.video,
+.audio {
   inline-size: 100%;
+}
+.sound {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  border-radius: inherit;
+  container-type: inline-size;
+  contain-intrinsic-inline-size: 20rem;
+}
+.picture,
+.track {
+  inline-size: 100%;
+  max-inline-size: none;
+}
+.picture {
+  flex: 1 1 auto;
+  block-size: min(24rem, 50svh);
+  min-block-size: 0;
+  color: var(--fg);
+  fill: var(--color-accent, var(--magenta));
+  stroke: var(--fg-3);
+  transition-property: color, fill, stroke;
+  transition-duration: 1ms;
+}
+.strip {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  padding: var(--space-3xs) var(--space-2xs);
+  border-block-start: var(--line-s) solid var(--border);
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+  background-color: var(--bg-1);
+  font-family: var(--font-ui);
+  font-size: var(--text-s);
+  line-height: var(--leading-ui);
+}
+.words {
+  position: absolute;
+  inset-block-end: calc(100% + var(--line-s));
+  inset-inline: 0;
+  margin: 0;
+  background-color: var(--bg-1);
+  color: var(--fg);
+  text-align: center;
+}
+.words:not(:empty) {
+  padding: var(--space-2xs) var(--space-s);
+  border-block-start: var(--line-s) solid var(--border);
+}
+.strip > .glyph-button {
+  flex: none;
+  justify-content: center;
+}
+.slider {
+  flex: 1 1 0;
+  position: relative;
+  min-inline-size: 0;
+  block-size: var(--control-block-size);
+  direction: ltr;
+}
+.slider > * {
+  position: absolute;
+  inset: 0;
+  block-size: 100%;
+}
+.slider > input {
+  appearance: none;
+  inline-size: 100%;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+.slider > input::-webkit-slider-thumb {
+  appearance: none;
+  inline-size: 4px;
+  block-size: 100%;
+  opacity: 0;
+}
+.slider > input::-moz-range-thumb {
+  inline-size: 4px;
+  block-size: 100%;
+  border: 0;
+  opacity: 0;
+}
+.time {
+  flex: none;
+  min-inline-size: calc((2 * var(--digits) + 3) * 1ch);
+  text-align: end;
+}
+.looks {
+  position-area: block-start span-inline-start;
+  position-try-fallbacks: flip-block;
+  position-try-order: most-block-size;
+  inset: auto;
+  min-inline-size: 11rem;
+  max-block-size: calc(100% - 2 * var(--space-3xs));
+  margin: 0;
+  margin-block: var(--space-3xs);
+  padding: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border: var(--line-s) solid var(--border-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-1);
+  color: var(--fg);
+}
+.looks > button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  inline-size: 100%;
+  min-block-size: var(--control-block-size);
+  padding: var(--space-3xs) var(--space-s);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+}
+.looks > button:hover {
+  background-color: var(--bg-2);
+}
+.looks > button:focus-visible {
+  outline-offset: calc(-1 * var(--line-m));
+}
+.looks > [aria-checked="true"] {
+  background-color: color-mix(
+    in srgb,
+    var(--color-accent, var(--magenta)) var(--tint),
+    transparent
+  );
+}
+.looks > [aria-checked="true"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: calc(2 * var(--line-m));
+  background-color: var(--color-accent, var(--magenta));
+}
+@container (inline-size < 28rem) {
+  .strip {
+    gap: var(--space-3xs);
+    padding-inline: var(--space-3xs);
+  }
+  .strip > .glyph-button {
+    min-inline-size: max(44px, var(--control-block-size));
+    min-block-size: max(44px, var(--control-block-size));
+  }
+  .looks > button {
+    min-block-size: 44px;
+  }
+  .strip:not(.muted) > .mute,
+  .length {
+    display: none;
+  }
+  .slider {
+    block-size: max(44px, var(--control-block-size));
+  }
+  .time {
+    min-inline-size: calc(var(--digits) * 1ch);
+  }
+}
+@media (forced-colors: active) {
+  .picture {
+    forced-color-adjust: none;
+    color: CanvasText;
+    fill: Highlight;
+    stroke: CanvasText;
+  }
+  .looks > [aria-checked="true"]::before {
+    background-color: Highlight;
+  }
 }
 .video {
   object-fit: contain;

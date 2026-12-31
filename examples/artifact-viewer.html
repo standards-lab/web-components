@@ -18,7 +18,16 @@
           "@lit/reactive-element": "/deps/@lit/reactive-element/reactive-element.js",
           "@lit/reactive-element/": "/deps/@lit/reactive-element/",
           "marked": "/deps/marked/lib/marked.esm.js",
-          "@standards-lab/web-foundation/": "/deps/@standards-lab/web-foundation/dist/"
+          "@standards-lab/web-foundation/": "/deps/@standards-lab/web-foundation/dist/",
+          "@standards-lab/web-icons/octicon/mute-16": "/deps/@standards-lab/web-icons/dist/octicon/mute-16.js",
+          "@standards-lab/web-icons/octicon/broadcast-16": "/deps/@standards-lab/web-icons/dist/octicon/broadcast-16.js",
+          "@standards-lab/web-icons/octicon/graph-bar-horizontal-16": "/deps/@standards-lab/web-icons/dist/octicon/graph-bar-horizontal-16.js",
+          "@standards-lab/web-icons/octicon/graph-stacked-area-16": "/deps/@standards-lab/web-icons/dist/octicon/graph-stacked-area-16.js",
+          "@standards-lab/web-icons/octicon/pulse-16": "/deps/@standards-lab/web-icons/dist/octicon/pulse-16.js",
+          "@standards-lab/web-icons/octicon/sun-16": "/deps/@standards-lab/web-icons/dist/octicon/sun-16.js",
+          "@standards-lab/web-icons/octicon/pause-16": "/deps/@standards-lab/web-icons/dist/octicon/pause-16.js",
+          "@standards-lab/web-icons/octicon/play-16": "/deps/@standards-lab/web-icons/dist/octicon/play-16.js",
+          "@standards-lab/web-icons/octicon/unmute-16": "/deps/@standards-lab/web-icons/dist/octicon/unmute-16.js"
         }
       }
     </script>
@@ -27,6 +36,13 @@
       import "../dist/artifact-viewer.js";
       import { figure, make, specimens } from "./specimen.js";
       import * as media from "../test/fixtures/media.js";
+
+      const loudness = (time) =>
+        Math.max(0, Math.sin(time * 1.3)) * (0.35 + 0.3 * Math.abs(Math.sin(time * 9)));
+      const voice = media.sound({
+        seconds: 12,
+        sample: (time) => loudness(time) * Math.sin(2 * Math.PI * 180 * time),
+      });
 
       const document_ = [
         "# Release notes",
@@ -292,8 +308,21 @@
             build: () => make("sl-artifact-viewer", { name: "chart.png", contentType: "image/png", content: media.png() }),
           },
           {
-            label: "Audio: audio/wav from a Blob, a quarter second of silence, with its controls",
+            label: "Audio: audio/wav from a Blob, twelve seconds in the shape of speech, as a wave over its strip",
+            build: () => make("sl-artifact-viewer", { name: "voice.wav", contentType: "audio/wav", content: voice }),
+          },
+          ...["bars", "line", "ring", "spectrogram"].map((look) => ({
+            label: `Audio, with the look ${look}`,
+            build: () =>
+              make("sl-artifact-viewer", { name: "voice.wav", contentType: "audio/wav", content: voice, look }),
+          })),
+          {
+            label: "Audio, silent: a quarter second of silence, a row of dots",
             build: () => make("sl-artifact-viewer", { name: "silence.wav", contentType: "audio/wav", content: media.wav() }),
+          },
+          {
+            label: "Audio the browser can't play: a note in place of the player",
+            build: () => make("sl-artifact-viewer", { name: "broken.mp3", contentType: "audio/mpeg", content: new Blob(["no sound"]) }),
           },
           {
             label: "Video: video/webm from a Blob, a second of 64 by 36, the viewer's width at its aspect",

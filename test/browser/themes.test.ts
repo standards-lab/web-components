@@ -93,7 +93,7 @@ const READ = `async (choice) => {
       if (element.shadowRoot) walk(element.shadowRoot, path + " " + element.localName);
       if (root === document) continue;
       const shows = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim())
-        || (element.matches("textarea, input:not([type=radio], [type=checkbox])") && (element.value || element.placeholder));
+        || (element.matches("textarea, input:not([type=radio], [type=checkbox], [type=range])") && (element.value || element.placeholder));
       if (!shows || element.getClientRects().length === 0) continue;
       const style = getComputedStyle(element);
       if (style.visibility !== "visible") continue;

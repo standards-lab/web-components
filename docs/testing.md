@@ -125,6 +125,47 @@ the behavior and layout each one holds to.
   link would. Each URL is a Blob of a `text/html` page that would set `ran` on the frame's parent;
   a URL the test makes of the Blob itself first shows such a page would run.
 
+- `sound.test.ts` reads the canvases' pixels, column by column, by the color nearest to each and how
+  tall it stands. It counts pictures by the canvas's `clearRect`, and holds the reading by holding
+  `Blob.arrayBuffer`, whose calls it counts. The place heard is set by `currentTime` in a pause. A
+  test that waits for a picture to settle waits until nothing was read, decoded, or drawn for a
+  quarter second, however slow the machine.
+- The hidden page is a `document.hidden` the test sets, since the page of a headless browser is never
+  hidden. The length not known is a `duration` it sets, since the browser finds one for every WAV
+  and MP3 Blob.
+- The damaged sounds are a FLAC of 30 seconds and the 13 of `table-first.m4a`, with one twenty-fifth
+  of the bytes replaced in a row. Where the browser stops in the MP4 is found by a bare `audio` element.
+- The looks that show tones are tested with 200 Hz and then 3 kHz, so a tone's place in the picture
+  can be told. The spectrogram's strips are compared with the same picture painted whole.
+- The player that can't load is one whose icon the browser is told to block.
+- The MP3 is one pulse, half tone and half silence, whose frames lean on none before them, so any
+  number of them in a row is a valid file, and a piece out of place shows as a pulse out of place.
+- `sound-formats.test.ts` reads the files of `test/fixtures/sounds/`, which `served.ts` answers for
+  under `/media/sounds/`: 13 seconds each, since a sound under 11 is one piece and has no cut. Each
+  second holds one tone, a little later than in the second before, so a piece out of place shows. The
+  expected places come from the browser's own decoding of the whole file, and in all but HE-AAC they
+  are also the places the tones were made at. The commands, after
+  `S="aevalsrc='if(between(mod(t,1),0.1+0.05*floor(t),0.2+0.05*floor(t)),0.8,0)*sin(2*PI*1000*t)':s=32000:d=13"`
+  and `ffmpeg -f lavfi -i "$S" -bitexact s.wav`, are `ffmpeg -i s.wav -map_metadata -1 -bitexact` with:
+
+  | File              | Options                                                                          |
+  | ----------------- | -------------------------------------------------------------------------------- |
+  | `vorbis.ogg`      | `-c:a libvorbis -q:a -1`                                                         |
+  | `opus.ogg`        | `-c:a libopus -b:a 16k`                                                          |
+  | `frames.flac`     | `-c:a flac -ar 16000`                                                            |
+  | `table-last.m4a`  | `-c:a aac -b:a 24k`                                                              |
+  | `table-first.m4a` | `-c:a aac -b:a 24k -movflags faststart`                                          |
+  | `fragments.m4a`   | `-c:a aac -b:a 24k -movflags empty_moov+delay_moov -frag_duration 2000000`       |
+
+  ffmpeg here makes no HE-AAC: `he-aac.m4a` is `s.wav` through libfdk-aac's encoder, object type 5 at
+  12 kbit/s in ADTS, then `ffmpeg -c copy -bitexact`.
+- `test/fixtures/sounds.js` writes a FLAC with samples as they are, which lets a frame's head be
+  placed among them, and numbers its blocks both ways, since neither `flac` nor ffmpeg varies them.
+- The random damage is tested on the cuts alone, without decoding, which takes most of the time. Its
+  seed is fixed, and a cut without an end is what the suite's timeout stops.
+- Twelve hours are tested at 100 samples a second through `sound/shape.js` alone, which no browser
+  plays, since a file it plays would be over 100 MB.
+
 - A rendered page is tested in a host served with `frame-src 'none'` and in one with no policy,
   since the difference between them is what the host's header does. A second server is the outside
   address, and counts what reaches it. The same loads in an unsealed frame all reach it, which shows

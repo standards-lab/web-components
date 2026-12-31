@@ -41,6 +41,71 @@ each sheet is laid out as it is.
   read whole; a read that ends after the content changed is dropped.
 - A state that shows a note alone names the frame around it as the artifact's region, as the
   scrolling region is named in the states that show content, so no region nests in another.
+- An `audio` element plays a sound, and never through Web Audio: a sound routed there falls silent
+  where its context may not start. So the shape can't come from what plays, and the file is read a
+  second time.
+- The shape is read in pieces of some ten seconds, each made a complete stream for
+  `decodeAudioData` of an `OfflineAudioContext`, which needs no press. An hour decoded whole would
+  take over a gigabyte. A WAV's samples are read as they are.
+- An MP3 is cut between frames. A frame may use bits of the ones before it, so each piece starts ten
+  frames early and those are left out. The last second is never a piece of its own, since an MP3's
+  last frame fails to decode alone. The delay that the file's `LAME` tag gives is taken off, as the
+  browser takes it off when it plays, so the picture is at the place heard. The time that damaged
+  bytes took is worked out from the bytes a second takes around them.
+- MP3, Ogg, FLAC, and MP4 give their own parts, a page or a frame each, and `sound/parts.ts` cuts
+  any run of parts into pieces. A part says where the decoder's first sample stands when it starts
+  there, so a piece is placed by the file's own times and an encoder's delay never moves it. A piece
+  keeps offsets and never bytes: an hour of MP4 keeps 310 KB, two bytes a frame, and any other keeps
+  a few numbers a piece.
+- An Ogg page tells the time at its end alone. Its start is worked out from its packets: an Opus
+  packet's first byte tells its length, and a Vorbis packet's names a mode, whose block's size the
+  setup packet holds at its very end, so that is read backward. The decoder gives nothing for the
+  first Vorbis packet, and drops Opus's delay from each piece as it does from the file. The packets
+  that a stream starts with are given again to each piece, their comments left out, since a cover
+  picture may be among them.
+- An Ogg page counts only if its checksum holds, and a page lost, or a time that its packets don't
+  explain, ends the run. A seek in an Ogg file goes by the pages' times, so a file cut from a live
+  stream, whose first page isn't at zero, has a flat line before it.
+- A FLAC frame's start can turn up among its samples: the probe met one in an hour. So a cut counts
+  only where the next frame's number stands and the frame's own checksum holds. The head given to
+  each piece leaves out the length and the sum of the whole, which a piece hasn't.
+- An MP4's frames get an ADTS head each, which makes any run of them a stream. The start that its
+  edit list skips is taken off, as the browser takes it off. HE-AAC's delay, and an `iTunSMPB` tag,
+  move nothing in the browser either. Damage inside a frame can't be told from the file, and the
+  browser stops decoding at it, so the rest of that piece stays flat.
+- A file is never trusted. A table's rows are counted by the bytes it has, a frame must lie past the
+  one before and within the file, a piece ends at a fixed number of samples and of bytes, and a
+  search that keeps meeting false starts ends when it has read four times the file.
+- An `audio` element that met damage plays nothing more until `load()`. The player calls it with the
+  next seek or Play and not at once, so the place stays and nothing is tried again by itself. The end
+  of the damage is the start of the next stretch of the shape, which was decoded, so it is known to
+  play. The gap may start up to four seconds after the place, since the browser fails when it reads
+  the damage and not when it plays it.
+- Each hundredth of a second keeps its loudest sample in one byte, 360 KB an hour, by its square
+  root, so a quiet recording that is lifted keeps its detail. 0 is kept for what isn't known.
+- The height is set by the level that 1 in 100 of the sounding hundredths pass, so one click doesn't
+  keep a quiet recording low. It is set at most twice, as the bars would otherwise pump while the
+  file is read.
+- A container is a module under `sound/` that says whether a file is its own and cuts it. A piece
+  holds no bytes, only how to read them, so any piece can be read again at once: a cut can only go
+  from the file's start.
+- A look is a function of the canvas, its size, the place, what is known, and the colors. Bars, ring,
+  and line need the samples at the place, so the piece it is in and the nearer of its neighbors are
+  decoded again, and only those two are kept. Until they are there, the canvas keeps what it showed.
+- The bars rise quickly and fall slowly. That is worked out anew from the half second before the
+  place, at sixty places a second, and not from the last picture, so one place has one picture. The
+  two channels go through one transform and the stronger counts, since a sum would be silent where
+  one is turned against the other.
+- The spectrogram is gathered as the shape is read, in 360 to 720 columns: when the columns run out,
+  each two become one. So it needs no length first, and 12 hours take as much as a minute. While only
+  the place changes, only the strip between the old line and the new is painted.
+- The player and its icons load with the first sound, so a page that shows none needs none of them.
+- The canvas takes its colors from its own `fill`, `stroke`, and `color`, which the sheet sets from
+  the tokens. The three have a transition of a millisecond, whose end tells the viewer of any change
+  of theme, on whatever ancestor it was made.
+- The player's text, slider, and pictures are written outside Lit's update, since they change with
+  each frame. The controller asks for a frame only while the sound plays in view, or when something
+  changed since the last picture.
 - `preview` is off by default because its safety rests on a header only the host can send, so an
   upgrade never renders a page in a host that hasn't chosen to.
 - `viewOf()` gives HTML and SVG as `text`, whether `preview` is set or not: both are rendered from

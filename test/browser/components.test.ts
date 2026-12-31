@@ -192,6 +192,7 @@ describe("components", { timeout: 60_000 }, () => {
           "sl-upload-dropzone": [...base, "utilities", "motion", "own"],
           "sl-chat-thread": [...base, "utilities", "glyph-button", "motion", "own"],
           "sl-composer": [...base, "utilities", "glyph-button", "own"],
+          "sl-artifact-viewer": [...base, "utilities", "glyph-button", "own"],
           "sl-search-results": [...base, "utilities", "row", "own"],
           "sl-entry": [...base, "utilities", "row", "own"],
           "sl-status-badge": [...base, "own"],
@@ -1524,14 +1525,14 @@ describe("components", { timeout: 60_000 }, () => {
       const shown = (${VIEWERS})("main").map((viewer) => {
         const root = viewer.shadowRoot;
         const box = viewer.getBoundingClientRect();
-        const parts = [...root.querySelectorAll(".header, .name, .type, .controls, .view, .scripts, .frame, .note, .body, .media")];
+        const parts = [...root.querySelectorAll(".header, .name, .type, .controls, .view, .scripts, .frame, .note, .body, .media, .picture, .strip")];
         const region = root.querySelector(".body");
         return {
           name: viewer.name,
           narrow: viewer.closest(".narrow") !== null,
           header: root.querySelector(".header") !== null,
           noHeader: viewer.noHeader,
-          shown: root.querySelector(".body, .note, .media") !== null,
+          shown: root.querySelector(".body, .note, .media, .sound") !== null,
           held: viewer.classList.contains("held"),
           height: box.height / rem,
           outside: parts
@@ -1565,8 +1566,8 @@ describe("components", { timeout: 60_000 }, () => {
       assert.ok(overflow <= 0, `${profile}: the states overflow the column by ${overflow}`);
       assert.equal(
         shown.length,
-        86,
-        `${profile}: forty-one states twice, the three fits, and the focus state`,
+        98,
+        `${profile}: forty-seven states twice, the three fits, and the focus state`,
       );
       for (const {
         name,

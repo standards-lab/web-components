@@ -1,9 +1,10 @@
 // The artifact viewer, Lit with a shadow root: one artifact's content, by its content type, as
 // rendered Markdown, JSON formatted from its own tokens, or preformatted text, in a region that
-// scrolls; or, from a Blob, as the browser renders it natively: a PDF in a frame, an image, audio,
-// or video; or, for a type that names no view, as text when its bytes are text. Only content that
-// is binary by those rules can't be shown. With `preview`, HTML renders as a page in a sealed frame
-// and SVG as an image, each beside its source, and so does a page the host made from any text.
+// scrolls; or, from a Blob, as the browser renders it natively: a PDF in a frame, an image, or
+// video; or a sound, as a picture of it over a strip that plays it; or, for a type that names no
+// view, as text when its bytes are text. Only content that is binary by those rules can't be shown.
+// With `preview`, HTML renders as a page in a sealed frame and SVG as an image, each beside its
+// source, and so does a page the host made from any text.
 // See docs/internals.md
 
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from "lit";
@@ -11,12 +12,17 @@ import { live } from "lit/directives/live.js";
 
 import elements from "@standards-lab/web-foundation/baseline/elements.css" with { type: "css" };
 import reset from "@standards-lab/web-foundation/baseline/reset.css" with { type: "css" };
+import glyphButton from "@standards-lab/web-foundation/glyph-button.css" with { type: "css" };
 import utilities from "@standards-lab/web-foundation/utilities.css" with { type: "css" };
 import { define } from "@standards-lab/web-foundation/dom.js";
 import { type FormattedJson, tryFormatJson } from "@standards-lab/web-foundation/format.js";
 import { CodeLines } from "./code-lines.ts";
 import { markdown } from "./markdown.ts";
+import type { SoundLook } from "./sound/choice.ts";
+import type { LookChangeDetail, SoundPlayer } from "./sound/player.ts";
 import styles from "./artifact-viewer.css" with { type: "css" };
+
+export type { LookChangeDetail, SoundLook };
 
 /** The tag the element defines. */
 export const tagName = "sl-artifact-viewer";
@@ -414,11 +420,11 @@ async function textOf(blob: Blob): Promise<string | null> {
  * parse shows its raw text under a note saying so, and empty content a note saying so. Long content
  * scrolls inside the viewer, in a region the keyboard reaches.
  *
- * A PDF, an image, audio, or video shows from a Blob, natively: a PDF in an iframe, the browser's
- * own viewer, as tall as the viewer allows; an image no wider than the viewer and never past its
- * natural size; audio, and video, which keeps its aspect, the viewer's width, with their controls.
- * The `content-type` decides the view, never the Blob's own type, and the bytes are shown as that
- * type. Until the Blob is given, the view shows the loading note. An unknown type's Blob shows the
+ * A PDF, an image, or video shows from a Blob, natively: a PDF in an iframe, the browser's own
+ * viewer, as tall as the viewer allows; an image no wider than the viewer and never past its
+ * natural size; and video, which keeps its aspect, the viewer's width, with its controls. The
+ * `content-type` decides the view, never the Blob's own type, and the bytes are shown as that type.
+ * Until the Blob is given, the view shows the loading note. An unknown type's Blob shows the
  * loading note until its bytes are read, then as text when they are text, by `SNIFF_BYTES`'s rule,
  * and only when they aren't, a note in place of them and a link that downloads them under the
  * artifact's name; a string given for an unknown type shows as text unless it holds a control
@@ -428,6 +434,24 @@ async function textOf(blob: Blob): Promise<string | null> {
  * itself and follows its changes. The viewer owns each object URL it shows: it makes one for the
  * Blob it holds while connected, and revokes it when the content or its type changes and when it
  * disconnects.
+ *
+ * Audio shows from a Blob as a wave that passes a line in the middle, the place heard, over a strip
+ * of Play, a slider whose track has the whole recording's shape, the time, Mute, which goes where
+ * the strip is narrow, and the choice of the picture's look. The viewer reads the file a second
+ * time for the shape, a few seconds at a time, and the sound plays meanwhile. WAV, MP3, FLAC, Ogg,
+ * and MP4 have one; a flat line stands for what isn't known, and for all of any other file. The
+ * picture is drawn only while the sound plays in view, and once for each change in a pause. With
+ * less motion, the whole recording stands still and only the line moves. A sound the browser can't
+ * play has a note saying so. One that breaks off at damage pauses there and says so over the
+ * picture, and plays on from past it or from wherever the slider is moved. Its colors are the
+ * accent hook's for what was heard and the page's text colors.
+ *
+ * `look` sets the picture's look: the wave; bars, the strength of its tones from low to high; the
+ * line of its movement; the bars round a ring; or a spectrogram of the whole. A person changes it
+ * from the strip's last button or with V while the focus is in the viewer, unless the foundation's
+ * character keys are off, and each choice sets `look` and sends `look-change`, `{ look }`, so a
+ * page can keep it. A sound with no shape has no choice. The player loads with the first sound, and
+ * one that fails to load leaves the sound the browser's own controls.
  *
  * With `preview`, text/html and image/svg+xml, parameters aside, open rendered, under a switch
  * between Preview and Source, the exact text, and new content opens on Preview again. HTML shows in
@@ -454,10 +478,10 @@ async function textOf(blob: Blob): Promise<string | null> {
  *
  * In every state, header or not, one region named `<name> content` holds what the viewer shows: the
  * scrolling region, which the invalid JSON's note describes, or the frame around a note, a page, or
- * a native element. Display-only: it sends no event.
+ * a native element. It is display-only, but for a sound's `look-change`.
  */
 export class ArtifactViewer extends LitElement {
-  static styles = [reset, elements, utilities, styles];
+  static styles = [reset, elements, utilities, glyphButton, styles];
 
   static properties = {
     name: { type: String },
@@ -467,6 +491,7 @@ export class ArtifactViewer extends LitElement {
     message: { type: String },
     noHeader: { type: Boolean, reflect: true, attribute: "no-header" },
     preview: { type: Boolean, reflect: true },
+    look: { type: String },
     libraries: {
       attribute: false,
       hasChanged: (now?: readonly string[], before?: readonly string[]) =>
@@ -519,6 +544,10 @@ export class ArtifactViewer extends LitElement {
    * artifact's content, since it stays until it is set again. */
   declare page: ArtifactPage | null;
 
+  /** The look a sound shows in, the wave by default: a `SoundLook`, and any other name is the wave.
+   * It stays as set whatever the content, and a person's choice sets it before `look-change`. */
+  declare look: SoundLook;
+
   #json: FormattedJson | null = null;
   #url = "";
   #held: string | Blob | null = null;
@@ -532,6 +561,9 @@ export class ArtifactViewer extends LitElement {
   #text: string | null = "";
   #sealed: SealedPage | null = null;
   #pageFrame: HTMLIFrameElement | null = null;
+  #sound: SoundPlayer | null = null;
+  #soundless = false;
+  #fetching: Promise<void> | null = null;
 
   constructor() {
     super();
@@ -543,8 +575,15 @@ export class ArtifactViewer extends LitElement {
     this.message = "";
     this.noHeader = false;
     this.preview = false;
+    this.look = "wave";
     this.libraries = [];
     this.page = null;
+  }
+
+  /** Goes to a sound's next look, for a page to bind to a key of its own, and sends `look-change`
+   * as a person's choice does. While no sound that has looks shows, it does nothing. */
+  nextLook(): void {
+    this.#sound?.next();
   }
 
   connectedCallback(): void {
@@ -572,6 +611,7 @@ export class ArtifactViewer extends LitElement {
     this.#text = this.#readText();
     this.#sync();
     this.#syncPage();
+    if (this.#url && viewOf(this.contentType).view === "audio") this.#fetchPlayer();
   }
 
   #readText(): string | null {
@@ -669,10 +709,24 @@ export class ArtifactViewer extends LitElement {
     })();
   }
 
+  #fetchPlayer(): void {
+    if (this.#sound || this.#soundless) return;
+    this.#fetching ??= (async () => {
+      try {
+        const { SoundPlayer } = await import("./sound/player.ts");
+        this.#sound = new SoundPlayer(this, this.#fail);
+      } catch {
+        this.#soundless = true;
+      }
+      this.#fetching = null;
+      this.requestUpdate();
+    })();
+  }
+
   protected override async getUpdateComplete(): Promise<boolean> {
     let complete = await super.getUpdateComplete();
-    while (this.#reading) {
-      await this.#reading;
+    while (this.#reading ?? this.#fetching) {
+      await (this.#reading ?? this.#fetching);
       complete = await super.getUpdateComplete();
     }
     return complete;
@@ -706,10 +760,14 @@ export class ArtifactViewer extends LitElement {
     if (this.#url) URL.revokeObjectURL(this.#url);
   };
 
-  #breakImage = (): void => {
-    this.#revoke();
+  #fail = (): void => {
     this.#broken = true;
     this.requestUpdate();
+  };
+
+  #breakImage = (): void => {
+    this.#revoke();
+    this.#fail();
   };
 
   get #label(): string {
@@ -755,7 +813,14 @@ export class ArtifactViewer extends LitElement {
       case "image":
         return html`<img class="media image" src=${url} alt=${name} />`;
       case "audio":
-        return html`<audio class="media audio" controls src=${url} aria-label=${name}></audio>`;
+        if (this.#broken) return this.#note("error", "This sound can't be played.");
+        if (this.#sound) return this.#sound.render(this.content as Blob, url);
+        return this.#soundless
+          ? html`<audio class="media audio" controls src=${url} aria-label=${name} @error=${this.#fail}></audio>`
+          : html`<div class="sound">
+              <div class="picture"></div>
+              <div class="strip"><div class="slider"></div></div>
+            </div>`;
       default:
         return html`<video class="media video" controls src=${url} aria-label=${name}></video>`;
     }
